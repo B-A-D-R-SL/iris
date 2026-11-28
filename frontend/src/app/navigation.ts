@@ -59,6 +59,12 @@ export const NAVIGATION: Record<Area, readonly NavItem[]> = {
       icon: IconCirclePlus,
       roles: AREA_ROLES.store,
     },
+    {
+      path: "/store/profile",
+      labelKey: "app.storeNav.profile",
+      icon: IconBuildingStore,
+      roles: ["store_manager"],
+    },
   ],
   staff: [
     {

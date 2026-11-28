@@ -17,6 +17,7 @@ from django.utils.translation import gettext_lazy as _
 
 from modules.categories import queries as category_queries
 from modules.notifications import services as notification_services
+from modules.stores import store_updates
 from modules.stores.domain import store_rules
 from modules.stores.models import (
     ApplicationLanguage,
@@ -24,6 +25,7 @@ from modules.stores.models import (
     PartnerApplication,
     Store,
 )
+from modules.stores.permissions import manager_store_id
 
 logger = logging.getLogger("iris.stores")
 
@@ -290,30 +292,8 @@ def reject_application(
 
 # Every field an admin may change; is_badr, application, is_active, the id and
 # the timestamps are never edited here (is_active only through (de)activation).
-EDITABLE_STORE_FIELDS = frozenset(
-    {
-        "name",
-        "street_number",
-        "street_name",
-        "unit",
-        "city",
-        "postal_code",
-        "phone",
-        "email",
-        "opening_hours",
-        "pickup_instructions",
-    }
-)
-_OPTIONAL_TEXT_FIELDS = frozenset({"unit", "pickup_instructions"})
+EDITABLE_STORE_FIELDS = store_updates.EDITABLE_STORE_FIELDS
 
-HOURS_MESSAGES = {
-    store_rules.HOURS_NOT_A_WEEK: _("Enter the opening hours for every day."),
-    store_rules.HOURS_INVALID_TIME: _("Enter times as HH:MM."),
-    store_rules.HOURS_CLOSE_BEFORE_OPEN: _(
-        "The closing time must be after the opening time."
-    ),
-    store_rules.HOURS_NO_OPEN_DAY: _("The store must be open at least one day."),
-}
 REASON_MESSAGES = {
     store_rules.REASON_REQUIRED: _("Enter a reason."),
     store_rules.REASON_TOO_LONG: _("Enter a reason of at most 500 characters."),
@@ -354,59 +334,35 @@ def _locked_store(store_id: UUID) -> Store:
     return Store.objects.select_for_update().get(pk=store_id)
 
 
-def _hours_errors(value: object) -> dict[str, list[str]]:
-    codes = store_rules.weekly_hours_errors(value)
-    if not codes:
-        return {}
-    return {"opening_hours": [str(HOURS_MESSAGES[code]) for code in codes.values()]}
-
-
-def _apply_changes(store: Store, changes: Mapping[str, Any]) -> None:
-    unknown = sorted(set(changes) - EDITABLE_STORE_FIELDS)
-    if unknown:
-        raise ValidationError(
-            {field: _("This field cannot be changed.") for field in unknown}
-        )
-    for field, value in changes.items():
-        if field == "opening_hours":
-            if errors := _hours_errors(value):
-                raise ValidationError(errors)
-            value = store_rules.schedule_with_notes(value, store.opening_hours)
-        elif isinstance(value, str):
-            value = value.strip()
-            if field in _OPTIONAL_TEXT_FIELDS and not value:
-                value = None
-        setattr(store, field, value)
+@transaction.atomic
+def update_store(store_id: UUID, changes: Mapping[str, Any], admin: Any) -> Store:
+    """Admin-only edits; shared persistence records changed field names only."""
+    _require_active_admin(admin)
+    store, changed = store_updates.update_fields(
+        _locked_store(store_id), changes, admin, EDITABLE_STORE_FIELDS
+    )
+    if changed:
+        _log_store_event("store_updated", store.pk)
+    return store
 
 
 @transaction.atomic
-def update_store(store_id: UUID, changes: Mapping[str, Any], admin: Any) -> Store:
-    """Change store fields; audit the changed field names, never their values.
-
-    rule: BR-STORE-001 admin only, editable fields only, nothing recorded when
-    nothing changes. Address edits show on every listing of the store.
-    """
-    from modules.audit import services as audit_services
-
-    _require_active_admin(admin)
-    store = _locked_store(store_id)
-    before = {field: getattr(store, field) for field in changes}
-    _apply_changes(store, changes)
-    # Check only the submitted fields: older stores (B.A.D.R., approvals) may
-    # still hold empty hours. Store.clean also normalises the postal code.
-    store.full_clean(
-        exclude=[f.name for f in Store._meta.fields if f.name not in changes]
+def update_store_profile(changes: Mapping[str, Any], manager: Any) -> Store:
+    """Edit the manager's own four profile fields, including inactive stores."""
+    store = _locked_store(manager_store_id(manager))
+    values = dict(changes)
+    if isinstance(values.get("email"), str):
+        values["email"] = values["email"].lower()
+    if (
+        isinstance(values.get("opening_hours"), Mapping)
+        and "notes" in values["opening_hours"]
+    ):
+        raise ValidationError({"opening_hours": _("This field cannot be changed.")})
+    store, changed = store_updates.update_fields(
+        store, values, manager, store_updates.PROFILE_FIELDS
     )
-    changed = store_rules.changed_fields(
-        before, {field: getattr(store, field) for field in changes}
-    )
-    if not changed:
-        return Store.objects.get(pk=store.pk)
-    store.save(update_fields=[*changed, "updated_at"])
-    audit_services.record(
-        admin, "update", "store", store.pk, {"fields": ",".join(changed)}
-    )
-    _log_store_event("store_updated", store.pk)
+    if changed:
+        _log_store_event("store_updated", store.pk)
     return store
 
 

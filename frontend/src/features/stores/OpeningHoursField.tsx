@@ -26,6 +26,8 @@ export interface OpeningHoursFieldProps {
   notes?: string | null;
   /** Changed but not saved (`hours.mon`...): the day name gets a "*". */
   modified?: Set<string>;
+  /** Allow the closed checkbox to wrap on the phone-sized manager profile. */
+  compact?: boolean;
 }
 
 interface DayRowProps {
@@ -33,10 +35,11 @@ interface DayRowProps {
   value: DayValue;
   error?: HoursError;
   modified: boolean;
+  compact?: boolean;
   onChange: (value: DayValue) => void;
 }
 
-function DayRow({ day, value, error, modified, onChange }: DayRowProps) {
+function DayRow({ day, value, error, modified, compact, onChange }: DayRowProps) {
   const { t } = useTranslation();
   const dayName = t(`${KEY}.${day}`);
   const update = (changes: Partial<DayValue>) => onChange({ ...value, ...changes });
@@ -59,7 +62,7 @@ function DayRow({ day, value, error, modified, onChange }: DayRowProps) {
   );
   return (
     <div>
-      <Group gap="xs" wrap="nowrap" align="center">
+      <Group gap="xs" wrap={compact ? "wrap" : "nowrap"} align="center">
         <Text fw={600} w={44} aria-hidden>
           {modified ? dayName + " *" : dayName}
         </Text>
@@ -87,7 +90,7 @@ function DayRow({ day, value, error, modified, onChange }: DayRowProps) {
 }
 
 export function OpeningHoursField(props: OpeningHoursFieldProps) {
-  const { value, onChange, errors, notes, modified } = props;
+  const { value, onChange, errors, notes, modified, compact } = props;
   const { t } = useTranslation();
   return (
     <Stack gap="xs">
@@ -103,6 +106,7 @@ export function OpeningHoursField(props: OpeningHoursFieldProps) {
           value={value[day]}
           error={errors[day]}
           modified={modified?.has("hours." + day) ?? false}
+          compact={compact}
           onChange={(dayValue) => onChange(day, dayValue)}
         />
       ))}

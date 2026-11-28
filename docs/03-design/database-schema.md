@@ -139,8 +139,8 @@ An approved partner store, including the B.A.D.R. store.
 | city | string | — | City name. |
 | postal_code | string | — | Postal code. |
 | phone | string | — | Contact phone number. |
-| email | string | — | Contact email. |
-| opening_hours | json | — | Three stored forms. A completed weekly schedule has keys `mon` to `sun`, each `{"open": "HH:MM", "close": "HH:MM"}` or null when closed, plus an optional read-only `notes` (BR-STORE-006). A store just approved from a partner application holds only `{"notes": "..."}`, and the B.A.D.R. placeholder holds `{}`. Consumers must not assume the day keys exist until an admin saves the schedule. |
+| email | string | — | Store contact email, separate from every manager's sign-in email; manager profile edits normalize it to lowercase (US-15). |
+| opening_hours | json | — | Three stored forms. A completed weekly schedule has keys `mon` to `sun`, each `{"open": "HH:MM", "close": "HH:MM"}` or null when closed, plus optional read-only `notes` (BR-STORE-006). A store just approved from a partner application holds only `{"notes": "..."}`, and the B.A.D.R. placeholder holds `{}`. Stored JSON may omit day keys until an authorized admin or assigned manager saves a schedule; the profile API returns missing days and notes as `null`. Contact-only profile changes preserve its stored form. |
 | pickup_instructions | string | — | Instructions for collecting goods. Nullable. |
 | is_badr | boolean | — | Identifies the B.A.D.R. store. |
 | is_active | boolean | — | Whether the store is active. |
@@ -155,6 +155,7 @@ An approved partner store, including the B.A.D.R. store.
 | --- | --- |
 | At most one Store has is_badr set to true. | Partial unique index. |
 | Inactive stores cannot post; deactivation cancels open listings and their reservations, never the B.A.D.R. store (BR-STORE-002 to BR-STORE-004). | Store, listing and reservation services (US-14). |
+| An assigned active manager may edit only the store's phone, contact email, hours and pickup instructions, even while the store is inactive (BR-STORE-007). Identity and the account's sign-in email remain unchanged. | Profile permissions and transactional store service (US-15); no new fields or migration. |
 
 **Documented indexes**
 

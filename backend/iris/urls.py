@@ -38,6 +38,7 @@ urlpatterns = [
     path("api/auth/", include("allauth.headless.urls")),
     path("accounts/", include("allauth.urls")),
     path("api/store/", include("modules.listings.api.urls")),
+    path("api/store/profile/", include("modules.stores.api.profile_urls")),
     # Household browsing (US-36); the view lives in reservations, see its README.
     path("api/", include("modules.reservations.api.urls")),
     # Public partner application form (US-12)

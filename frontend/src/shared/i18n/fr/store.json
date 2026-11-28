@@ -1,6 +1,29 @@
 {
   "_meta": "AI contribution: 50% or more AI-generated",
   "store": {
+    "profile": {
+      "title": "Mon commerce",
+      "identityTitle": "Renseignements sur le commerce",
+      "identityHelp": "Pour modifier le nom ou l’adresse du commerce, communiquez avec l’équipe de B.A.D.R.",
+      "contactTitle": "Contact",
+      "emailHelp": "Il s’agit du courriel de contact du commerce. Il ne change pas votre courriel de connexion.",
+      "hoursHelp": "Avant d’enregistrer, remplissez l’horaire de la semaine avec au moins un jour ouvert. Les heures de votre demande restent en lecture seule.",
+      "inactiveTitle": "Ce commerce est désactivé",
+      "inactiveHelp": "Vous pouvez modifier ces renseignements. Communiquez avec B.A.D.R. pour réactiver le commerce avant de publier des offres.",
+      "unsaved": "Modifications non enregistrées",
+      "errorsOne": "Corrigez {{count}} champ avant d’enregistrer",
+      "errorsMany": "Corrigez {{count}} champs avant d’enregistrer",
+      "errorSummary": "Erreurs à corriger",
+      "notSaved": "Les modifications n’ont pas été enregistrées",
+      "networkError": "La connexion a été perdue. Vos modifications sont conservées; vérifiez votre connexion et réessayez.",
+      "saveError": "Vos modifications sont conservées. Réessayez; si le problème persiste, communiquez avec B.A.D.R.",
+      "saved": "Modifications enregistrées",
+      "save": "Enregistrer les modifications",
+      "cancel": "Annuler les modifications",
+      "unavailable": "Le profil de votre commerce est indisponible",
+      "sessionChanged": "Le compte connecté ou son commerce a changé. Réessayez pour charger le profil actuel.",
+      "accessHelp": "Connectez-vous avec un compte de gestionnaire actif lié à un commerce. Communiquez avec B.A.D.R. pour obtenir de l’aide."
+    },
     "partnerForm": {
       "description": "Votre commerce a des surplus de nourriture ou de produits essentiels? Remplissez ce formulaire. L'équipe de B.A.D.R. étudie chaque demande et vous répond par courriel. Aucun compte n'est créé avant l'approbation.",
       "businessSection": "Votre entreprise",

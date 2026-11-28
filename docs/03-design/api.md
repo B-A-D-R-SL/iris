@@ -189,7 +189,64 @@ another invitation.
 | GET/PATCH | `/api/staff/stores/{id}/`                       | Admin         | Read and edit a store                         | Implemented (US-14) |
 | POST      | `/api/staff/stores/{id}/deactivate/`            | Admin         | Deactivate with `reason`; cancels open listings | Implemented (US-14) |
 | POST      | `/api/staff/stores/{id}/reactivate/`            | Admin         | Reactivate with `reason`                      | Implemented (US-14) |
-| GET/PATCH | `/api/store/profile/`                           | Store manager | Own store's phone, email, hours, instructions | Planned — future/non-R1 |
+| GET/PATCH | `/api/store/profile/`                           | Store manager | Own store's phone, email, hours, instructions | Implemented (US-15, Release 2) |
+
+#### Own store profile (US-15)
+
+[US-15 #455](https://github.com/B-A-D-R-SL/iris/issues/455), Release 2;
+[test task #753](https://github.com/B-A-D-R-SL/iris/issues/753).
+`GET/PATCH /api/store/profile/` requires an active `store_manager` account with
+an assigned store (`IsStoreManager`). The store comes from the account, never
+request data. Other roles, including store staff and admins, are refused; admins
+retain the staff endpoints below. Deactivated stores and the B.A.D.R. store may
+still be edited, without granting reactivation, posting or pickup permissions.
+
+Both methods return 200 with `id`, `name`, `street_number`, `street_name`, `unit`
+(nullable), `city`, `postal_code`, `phone`, `email`, `opening_hours`,
+`pickup_instructions` (nullable) and `is_active`. Identity, address and status are
+read-only; name and address changes go through an admin.
+
+A PATCH accepts only these four fields: `phone`, `email`, `opening_hours` and
+`pickup_instructions`. Omitted fields are preserved. Phone uses the shared
+Canadian normalization and is returned as E.164. Submitted email is trimmed,
+validated and lowercased (maximum 254 characters); it never changes the manager's
+sign-in email or the partner application's contact. Phone and email cannot be
+cleared. Pickup instructions allow at most 300 characters; blank or `null`
+is stored as `null`.
+
+Stored hours may be `{}` or notes-only after creation/approval. The profile
+response always emits all seven day keys, using `null` for missing days, and
+`notes` as text or `null`. All-null days mean hours are unset, not a valid closed
+week. Legacy hours stay readable. Whenever hours are submitted, send `mon` through `sun`,
+each either `{ "open": "HH:MM", "close": "HH:MM" }` or `null` for closed.
+Require at least one open day and closing after opening. Partial weeks, malformed
+times and unknown day/time keys are refused. `notes` is read-only: sending it is
+refused, while inherited notes remain unchanged (BR-STORE-006).
+
+Contact-only partial requests work even with unset or notes-only hours. The
+[manager screen](../02-requirements/forms-and-fields.md#manager-store-profile-us-15)
+requires a valid schedule for its first save, then sends only changed fields.
+An empty or normalized unchanged PATCH returns the current profile without an
+audit event or timestamp change. A changed save and its `update` audit event
+commit together; metadata has sorted changed field names only, never values.
+Audit failure rolls back the change. No email or invitation is generated.
+Browser writes retain session-cookie/CSRF protection. Rule: BR-STORE-007.
+
+Browser PATCH requests also send the editing account's captured `X-Account-Id`.
+A supplied value that differs from the current session account is refused before
+validation or writing. API clients may omit it; it never selects the store.
+
+| Status | Result or refusal |
+| --- | --- |
+| 200 | Own store profile, after a read or successful partial update. |
+| 400 `validation_error` | Invalid fields/hours, supplied `notes`, or unknown/read-only keys. The whole patch is refused. |
+| 401 `not_authenticated` | Signed out. |
+| 403 `permission_denied` | Wrong role, inactive account or no assigned store. |
+| 404 `not_found` | The assigned store no longer exists. |
+| 409 `account_changed` | The supplied `X-Account-Id` no longer matches the signed-in account. Nothing is saved. |
+
+Errors use `{ "code", "message", "fields" }` with translated messages.
+General production request limits still apply.
 
 #### Admin store management (US-14)
 

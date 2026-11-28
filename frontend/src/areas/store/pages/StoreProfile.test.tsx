@@ -1,0 +1,218 @@
+// AI contribution: 50% or more AI-generated
+/** US-15: the real routed manager page, its restricted writes and session boundary. */
+import { QueryClient } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import App from "../../../app/App";
+import { CURRENT_USER_QUERY_KEY } from "../../../shared/auth/currentUser";
+import { expectNoAxeViolations, renderWithProviders, testUser } from "../../../test/render";
+import { managerProfile, mockStoreProfileApi, profilePatches } from "../../../test/storeProfile";
+
+const renderProfile = (queryClient?: QueryClient) =>
+  renderWithProviders(<App />, { route: "/store/profile", queryClient });
+const loaded = () => screen.findByLabelText(/^Courriel/);
+const save = () =>
+  userEvent.click(screen.getByRole("button", { name: "Enregistrer les modifications" }));
+
+describe("the manager's own-store profile", () => {
+  it("shows readonly identity, four editable details and the manager's selected tab accessibly", async () => {
+    mockStoreProfileApi();
+    const { container } = renderProfile();
+    await loaded();
+    expect(screen.getByText(managerProfile.name)).toBeInTheDocument();
+    expect(screen.getByText("1234 rue Exemple, B")).toBeInTheDocument();
+    expect(screen.getByText(/Pour modifier le nom ou l’adresse/)).toBeInTheDocument();
+    expect(screen.getByText(/Il ne change pas votre courriel de connexion/)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /Nom du magasin|Code postal|Ville/ })).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.getByLabelText(/^Téléphone/)).toHaveValue("(514) 555-0110");
+    const nav = screen.getByRole("navigation", { name: "Navigation principale" });
+    expect(within(nav).getByRole("link", { name: "Mon commerce" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expectNoAxeViolations(container);
+  });
+
+  it("saves only four changed fields, with CSRF and the captured manager identity", async () => {
+    const fetchMock = mockStoreProfileApi();
+    document.cookie = "csrftoken=manager-csrf; path=/";
+    renderProfile();
+    const email = await loaded();
+    await userEvent.clear(email);
+    await userEvent.type(email, "nouveau@commerce.example");
+    const phone = screen.getByLabelText(/^Téléphone/);
+    await userEvent.clear(phone);
+    await userEvent.type(phone, "5145550220");
+    const instructions = screen.getByRole("textbox", { name: /^Instructions pour la cueillette/ });
+    await userEvent.clear(instructions);
+    await userEvent.type(instructions, "Entrée principale");
+    fireEvent.change(screen.getByLabelText("Heure de fermeture, Lun"), {
+      target: { value: "19:00" },
+    });
+    await save();
+    expect(await screen.findByText("Modifications enregistrées")).toBeInTheDocument();
+    const requests = profilePatches(fetchMock);
+    expect(requests).toHaveLength(1);
+    const [path, init] = requests[0];
+    expect(path).toBe("/api/store/profile/");
+    expect(init?.headers).toMatchObject({
+      "X-Account-Id": testUser("store_manager").id,
+      "X-CSRFToken": "manager-csrf",
+    });
+    const body = JSON.parse(String(init?.body));
+    expect(Object.keys(body).sort()).toEqual([
+      "email",
+      "opening_hours",
+      "phone",
+      "pickup_instructions",
+    ]);
+    expect(body).toMatchObject({
+      email: "nouveau@commerce.example",
+      phone: "+15145550220",
+      pickup_instructions: "Entrée principale",
+      opening_hours: { mon: { open: "08:00", close: "19:00" } },
+    });
+    expect(body.opening_hours).not.toHaveProperty("notes");
+    expect(screen.getByRole("button", { name: "Enregistrer les modifications" })).toBeDisabled();
+    expect(screen.getByLabelText(/^Courriel/)).toHaveValue("nouveau@commerce.example");
+    expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/staff/stores/"))).toBe(
+      false,
+    );
+    document.cookie = "csrftoken=; Max-Age=0; path=/";
+  });
+
+  it("discards edits without a request and does not send an unchanged form", async () => {
+    const fetchMock = mockStoreProfileApi();
+    renderProfile();
+    const email = await loaded();
+    expect(screen.getByRole("button", { name: "Enregistrer les modifications" })).toBeDisabled();
+    await userEvent.clear(email);
+    await userEvent.type(email, "autre@commerce.example");
+    expect(screen.getByLabelText("Courriel *")).toHaveValue("autre@commerce.example");
+    await userEvent.click(screen.getByRole("button", { name: "Annuler les modifications" }));
+    expect(email).toHaveValue(managerProfile.email);
+    expect(screen.queryByText("Modifications non enregistrées")).toBeNull();
+    expect(profilePatches(fetchMock)).toEqual([]);
+  });
+
+  it("retains a refused draft and displays the server's field errors", async () => {
+    mockStoreProfileApi({
+      patch: () =>
+        Response.json(
+          {
+            message: "Vérifiez le courriel.",
+            fields: { email: ["Courriel refusé par le serveur."] },
+          },
+          { status: 400 },
+        ),
+    });
+    renderProfile();
+    const email = await loaded();
+    await userEvent.clear(email);
+    await userEvent.type(email, "refuse@commerce.example");
+    await save();
+    expect(await screen.findByText("Courriel refusé par le serveur.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("group", { name: "Erreurs à corriger" })).toHaveFocus(),
+    );
+    expect(email).toHaveValue("refuse@commerce.example");
+    expect(screen.getByText("Les modifications n’ont pas été enregistrées")).toBeInTheDocument();
+  });
+
+  it("keeps a network-failed draft and saves it on retry", async () => {
+    let calls = 0;
+    mockStoreProfileApi({
+      patch: (body) => {
+        if (calls++ === 0) throw new TypeError("offline");
+        return Response.json({ ...managerProfile, ...body });
+      },
+    });
+    renderProfile();
+    const email = await loaded();
+    await userEvent.clear(email);
+    await userEvent.type(email, "retry@commerce.example");
+    await save();
+    expect(await screen.findByText(/La connexion a été perdue/)).toBeInTheDocument();
+    expect(email).toHaveValue("retry@commerce.example");
+    await save();
+    expect(await screen.findByText("Modifications enregistrées")).toBeInTheDocument();
+  });
+
+  it("lets a deactivated store update details without activation controls", async () => {
+    mockStoreProfileApi({ profile: { ...managerProfile, is_active: false } });
+    renderProfile();
+    const email = await loaded();
+    expect(screen.getByText("Ce commerce est désactivé")).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).toBeNull();
+    await userEvent.clear(email);
+    await userEvent.type(email, "inactive@commerce.example");
+    await save();
+    expect(await screen.findByText("Modifications enregistrées")).toBeInTheDocument();
+  });
+
+  it.each(["store_staff", "beneficiary", "intake_worker", "admin", "signed-out"] as const)(
+    "does not request a profile for %s",
+    async (role) => {
+      const user = role === "signed-out" ? null : testUser(role);
+      const fetchMock = mockStoreProfileApi({ user });
+      renderProfile();
+      const heading =
+        role === "signed-out"
+          ? "Connexion"
+          : role === "store_staff"
+            ? "Publier une offre"
+            : role === "beneficiary"
+              ? "Offres"
+              : "Foyers";
+      await screen.findByRole("heading", { name: heading, level: 1 });
+      expect(fetchMock.mock.calls.some(([url]) => url === "/api/store/profile/")).toBe(false);
+      expect(screen.queryByRole("link", { name: "Mon commerce" })).toBeNull();
+    },
+  );
+
+  it("explains a manager account without profile access", async () => {
+    mockStoreProfileApi({ read: () => new Response(null, { status: 403 }) });
+    renderProfile();
+    expect(
+      await screen.findByText("Le profil de votre commerce est indisponible"),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Courriel/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Réessayer" })).toBeInTheDocument();
+  });
+
+  it("never shows a response for another store under a stale account identity", async () => {
+    mockStoreProfileApi({
+      profile: { ...managerProfile, id: "different-store", name: "Other store" },
+    });
+    renderProfile();
+    expect(
+      await screen.findByText(/Le compte connecté ou son commerce a changé/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Other store")).toBeNull();
+    expect(screen.queryByLabelText(/^Courriel/)).toBeNull();
+  });
+
+  it("loads a different session's profile without carrying the previous draft", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    let profile = managerProfile;
+    mockStoreProfileApi({ read: () => Response.json(profile) });
+    renderProfile(queryClient);
+    const email = await loaded();
+    await userEvent.clear(email);
+    await userEvent.type(email, "old-draft@commerce.example");
+    profile = { ...managerProfile, id: "new-store", email: "new-store@commerce.example" };
+    await act(async () => {
+      queryClient.setQueryData(
+        CURRENT_USER_QUERY_KEY,
+        testUser("store_manager", { id: "new-account", store: "new-store" }),
+      );
+    });
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^Courriel/)).toHaveValue("new-store@commerce.example"),
+    );
+    expect(screen.queryByDisplayValue("old-draft@commerce.example")).toBeNull();
+  });
+});
