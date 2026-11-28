@@ -122,6 +122,46 @@ describe("the manager's own-store profile", () => {
     expect(screen.getByText("Les modifications n’ont pas été enregistrées")).toBeInTheDocument();
   });
 
+  it("clears an old save failure on correction without clearing other errors or moving focus", async () => {
+    const fetchMock = mockStoreProfileApi({
+      patch: () =>
+        Response.json(
+          {
+            message: "Vérifiez les coordonnées.",
+            fields: {
+              email: ["Courriel refusé par le serveur."],
+              phone: ["Téléphone refusé par le serveur."],
+            },
+          },
+          { status: 400 },
+        ),
+    });
+    renderProfile();
+    const email = await loaded();
+    const summary = screen.getByRole("group", { name: "Erreurs à corriger" });
+    fireEvent.change(email, { target: { value: "" } });
+    await save();
+    expect(summary).toHaveFocus();
+    expect(profilePatches(fetchMock)).toEqual([]);
+    fireEvent.change(email, { target: { value: "refuse@commerce.example" } });
+    await save();
+    expect(await screen.findByText("Courriel refusé par le serveur.")).toBeInTheDocument();
+    await waitFor(() => expect(summary).toHaveFocus());
+    expect(screen.getByText("Les modifications n’ont pas été enregistrées")).toBeInTheDocument();
+
+    await userEvent.clear(email);
+    expect(email).toHaveFocus();
+    expect(screen.queryByText("Les modifications n’ont pas été enregistrées")).toBeNull();
+    expect(screen.queryByText("Vérifiez les coordonnées.")).toBeNull();
+    expect(screen.queryByText("Courriel refusé par le serveur.")).toBeNull();
+    expect(screen.getByText("Téléphone refusé par le serveur.")).toBeInTheDocument();
+    await userEvent.type(email, "ok@ex.io");
+    expect(email).toHaveValue("ok@ex.io");
+    expect(email).toHaveFocus();
+    expect(screen.getByText("Modifications non enregistrées")).toBeInTheDocument();
+    expect(profilePatches(fetchMock)).toHaveLength(1);
+  });
+
   it("keeps a network-failed draft and saves it on retry", async () => {
     let calls = 0;
     mockStoreProfileApi({

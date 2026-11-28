@@ -9,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 
 from modules.audit import services as audit_services
 from modules.stores.domain import store_rules
+from modules.stores.domain.profile_rules import profile_hours
 from modules.stores.models import Store
 
 EDITABLE_STORE_FIELDS = frozenset(
@@ -48,7 +49,9 @@ def _apply_changes(store: Store, changes: Mapping[str, Any]) -> None:
                         ]
                     }
                 )
-            value = store_rules.schedule_with_notes(value, store.opening_hours)
+            value = store_rules.schedule_with_notes(
+                value, profile_hours(store.opening_hours)
+            )
         elif isinstance(value, str):
             value = value.strip()
             if field in {"unit", "pickup_instructions"} and not value:

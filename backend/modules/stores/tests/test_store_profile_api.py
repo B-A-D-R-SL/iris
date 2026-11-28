@@ -251,6 +251,33 @@ def test_get_and_contact_only_patch_tolerate_legacy_hours(profile, hours):
     assert store.opening_hours == hours
 
 
+# rule: BR-STORE-006
+@pytest.mark.parametrize(
+    "hours,notes",
+    [
+        ("Weekdays 9 to 5", "Weekdays 9 to 5"),
+        ({"monday": "09:00-17:00"}, "monday: 09:00-17:00"),
+        ({"mon": [["09:00", "17:00"]]}, "mon: 09:00–17:00"),
+        (
+            {"notes": "Original notes", "monday": "09:00-17:00"},
+            "Original notes",
+        ),
+    ],
+)
+def test_replacing_legacy_hours_preserves_the_displayed_notes(profile, hours, notes):
+    client, _, store = profile
+    store.opening_hours = hours
+    store.save(update_fields=["opening_hours"])
+    assert client.get(URL).json()["opening_hours"]["notes"] == notes
+
+    response = client.patch(URL, {"opening_hours": WEEK}, format="json")
+
+    assert response.status_code == 200
+    assert response.json()["opening_hours"] == WEEK | {"notes": notes}
+    store.refresh_from_db()
+    assert store.opening_hours == WEEK | {"notes": notes}
+
+
 def test_profile_keeps_approval_notes_and_allows_deactivated_store(profile):
     client, _, store = profile
     store.opening_hours = {"notes": "Lun-ven 9h-17h"}

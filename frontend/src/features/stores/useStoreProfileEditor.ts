@@ -60,7 +60,10 @@ export function useStoreProfileEditor(
   const form = useForm({
     initialValues: baseline,
     validate: profileRules(),
-    onValuesChange: () => setSaved(false),
+    onValuesChange: () => {
+      setSaved(false);
+      if (mutation.isError) mutation.reset();
+    },
   });
   const mutation = useProfileSave({
     form,

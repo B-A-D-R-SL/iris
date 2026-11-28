@@ -48,11 +48,11 @@ function ProfileErrors({ editor }: { editor: Editor }) {
   const errorTitle = t(`${KEY}.${count === 1 ? "errorsOne" : "errorsMany"}`, { count });
   const error = editor.mutation.error;
   useEffect(() => {
-    if (editor.validationAttempt || error) {
-      const target = summary.current;
-      if (target?.querySelector('[role="alert"]')) target.focus();
-    }
-  }, [editor.validationAttempt, error]);
+    if (editor.validationAttempt) summary.current?.focus();
+  }, [editor.validationAttempt]);
+  useEffect(() => {
+    if (error) summary.current?.focus();
+  }, [error]);
   const message =
     error instanceof StoreProfileFailed && error.message
       ? error.message
