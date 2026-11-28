@@ -66,10 +66,12 @@ describe("the manager's four editable fields", () => {
 
   it("checks contact formats, text limits and opening-hour boundaries", () => {
     const rules = profileRules();
-    expect(rules.phone("invalid")).not.toBeNull();
-    expect(rules.email("invalid")).not.toBeNull();
+    expect(rules.phone("invalid")).toHaveProperty("props.messageKey", "shared.validation.phone");
+    expect(rules.email("invalid")).toHaveProperty("props.messageKey", "shared.validation.email");
     expect(rules.pickup_instructions("x".repeat(300))).toBeNull();
-    expect(rules.pickup_instructions("x".repeat(301))).not.toBeNull();
+    expect(rules.pickup_instructions("x".repeat(301))).toMatchObject({
+      props: { messageKey: "shared.validation.textMax", values: { max: 300 } },
+    });
     const initial = profileValues(managerProfile);
     expect(
       rules.hours({ ...initial.hours, mon: { closed: false, open: "20:00", close: "08:00" } }),
