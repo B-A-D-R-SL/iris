@@ -81,11 +81,11 @@
       "eligibilityTitle": "How we check if you qualify",
       "eligibilityText": "Iris adds up the confirmed income of every adult aged 18 or older. Your household qualifies if the total is at or below the Statistics Canada low-income cut-off for the number of people in your household. For in-person registration, staff check the result before approving your file. In future, Iris may approve straightforward online applications automatically using B.A.D.R.’s rules. Other applications will go to staff for review.",
       "priorityTitle": "Who will get earlier access to offers",
-      "priorityText": "When priority tiers are introduced, Iris will use the gap between your household income and the low-income cut-off, the number of children and other household members, and pickups in the past 14 days. A larger income gap or household can raise priority. Recent pickups can lower it. Higher priority will give households earlier access to offers.",
+      "priorityText": "When priority tiers are introduced, Iris will use the gap between your household income and the low-income cut-off and count the children and other members of your household. A larger income gap or household can raise priority. Recent pickups can lower it. Higher priority will give households earlier access to offers.",
       "locationTitle": "Where your information is kept",
       "locationText": "B.A.D.R. plans to store and process personal information for the live service in Canada. Any AI reading of real notices will take place in Canada after B.A.D.R. approves the provider.",
       "retentionTitle": "How long we plan to keep information",
-      "retentionText": "These are B.A.D.R.’s planned retention periods. Scheduled deletion is still in development.",
+      "retentionText": "These are the default retention periods B.A.D.R. plans to use. Scheduled deletion is still in development.",
       "retentionNotices": "Notice of assessment files are kept for 30 days after a decision on your file.",
       "retentionNoticeDetails": "Confirmed details from your notices are kept while your file is active and for 12 months after it expires.",
       "retentionHouseholds": "If you don’t renew your household file, identifying details are removed 12 months after it expires.",
@@ -102,6 +102,8 @@
       "rightClosure": "Ask to close your account and delete information that B.A.D.R. no longer needs to keep.",
       "contactTitle": "Contact the privacy officer",
       "contactOfficer": "Walid Ayadi, B.A.D.R.’s privacy officer",
+      "contactEmail": "president@badr.ca",
+      "contactPhone": "514-324-5341",
       "contactAddress": "6432, rue Jean-Talon Est, Saint-Léonard, Québec"
     }
   }

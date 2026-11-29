@@ -81,11 +81,11 @@
       "eligibilityTitle": "Comment nous vérifions votre admissibilité",
       "eligibilityText": "Iris additionne les revenus confirmés des membres du foyer de 18 ans ou plus. Votre foyer est admissible si le total est égal ou inférieur au seuil de faible revenu de Statistique Canada pour le nombre de personnes dans votre foyer. Lors d’une inscription en personne, le personnel vérifie le résultat avant d’approuver votre dossier. À l’avenir, Iris pourra approuver automatiquement certaines demandes en ligne selon les règles du B.A.D.R. Le personnel examinera les autres demandes.",
       "priorityTitle": "Qui aura accès aux offres en premier",
-      "priorityText": "Lorsque les niveaux de priorité seront en place, Iris tiendra compte de l’écart entre le revenu de votre foyer et le seuil de faible revenu, du nombre d’enfants et d’autres membres du foyer, ainsi que des cueillettes des 14 derniers jours. Un écart plus grand ou un foyer plus nombreux peut augmenter la priorité. Les cueillettes récentes peuvent la réduire. Les foyers plus prioritaires auront accès aux offres plus tôt.",
+      "priorityText": "Lorsque les niveaux de priorité seront en place, Iris tiendra compte de l’écart entre le revenu de votre foyer et le seuil de faible revenu, ainsi que du nombre d’enfants et d’autres membres du foyer. Un écart plus grand ou un foyer plus nombreux peut augmenter la priorité. Les cueillettes récentes peuvent la réduire. Les foyers plus prioritaires auront accès aux offres plus tôt.",
       "locationTitle": "Où vos renseignements sont conservés",
       "locationText": "Le B.A.D.R. prévoit de conserver et de traiter les renseignements personnels au Canada pour le service offert au public. La lecture d’avis réels par l’IA aura lieu au Canada, après l’approbation du fournisseur par le B.A.D.R.",
       "retentionTitle": "Combien de temps nous prévoyons de conserver les renseignements",
-      "retentionText": "Voici les délais de conservation prévus par le B.A.D.R. La suppression automatique est en cours de développement.",
+      "retentionText": "Voici les délais de conservation que le B.A.D.R. prévoit d’appliquer par défaut. La suppression automatique est en cours de développement.",
       "retentionNotices": "Les fichiers d’avis de cotisation sont conservés 30 jours après la décision sur votre dossier.",
       "retentionNoticeDetails": "Les renseignements confirmés de vos avis sont conservés tant que votre dossier est actif et pendant 12 mois après son expiration.",
       "retentionHouseholds": "Si vous ne renouvelez pas votre dossier, les renseignements qui permettent de vous identifier sont retirés 12 mois après son expiration.",
@@ -102,6 +102,8 @@
       "rightClosure": "Demandez la fermeture de votre compte et la suppression des renseignements que le B.A.D.R. n’a plus besoin de conserver.",
       "contactTitle": "Joindre la responsable de la protection des renseignements personnels",
       "contactOfficer": "Walid Ayadi, responsable au B.A.D.R.",
+      "contactEmail": "president@badr.ca",
+      "contactPhone": "514-324-5341",
       "contactAddress": "6432, rue Jean-Talon Est, Saint-Léonard, Québec"
     }
   }

@@ -31,8 +31,8 @@ function PrivacyContact() {
           {t("public.privacy.contactTitle")}
         </Title>
         <Text>{t("public.privacy.contactOfficer")}</Text>
-        <Anchor href="mailto:president@badr.ca">president@badr.ca</Anchor>
-        <Anchor href="tel:+15143245341">514-324-5341</Anchor>
+        <Anchor href="mailto:president@badr.ca">{t("public.privacy.contactEmail")}</Anchor>
+        <Anchor href="tel:+15143245341">{t("public.privacy.contactPhone")}</Anchor>
         <Text>{t("public.privacy.contactAddress")}</Text>
       </Stack>
     </Card>
