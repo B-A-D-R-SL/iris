@@ -43,10 +43,6 @@
       "auditLog": "Journal d'audit",
       "accessNotice": "Accès réservé au personnel autorisé"
     },
-    "placeholder": {
-      "title": "Bientôt disponible",
-      "description": "Cet écran est en construction."
-    },
     "notFound": {
       "title": "Page introuvable",
       "description": "Cette adresse ne correspond à aucune page d'Iris.",

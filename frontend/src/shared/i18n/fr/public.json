@@ -71,6 +71,38 @@
       "apply": "Inscrire mon foyer",
       "partnerTitle": "Pour les commerces",
       "partnerText": "Offrez vos surplus au lieu de les jeter. B.A.D.R. examine chaque demande de partenariat."
+    },
+    "privacy": {
+      "intro": "Le B.A.D.R. est responsable des renseignements personnels dans Iris. Cette page explique comment nous les utilisons et comment exercer vos droits.",
+      "purposesTitle": "Pourquoi nous utilisons vos renseignements",
+      "purposesText": "Nous utilisons vos coordonnées pour gérer votre compte et vous envoyer des messages sur le service. Nous utilisons les renseignements sur votre foyer et vos preuves de revenu pour vérifier si vous avez droit à de l’aide. Les détails de vos réservations et de vos cueillettes servent à mettre des biens de côté et à confirmer leur cueillette. Si vous souhaitez devenir partenaire, nous utilisons les renseignements sur votre commerce et vos coordonnées pour examiner votre demande et vous joindre.",
+      "noticeReadingTitle": "Comment Iris lit votre avis de cotisation",
+      "noticeReadingText": "Lors d’une inscription en personne, le personnel saisit les renseignements à la main. Lorsque l’inscription en ligne sera offerte, Iris vous demandera votre accord avant d’utiliser l’intelligence artificielle (IA) pour lire votre avis de cotisation de Revenu Québec. Le logiciel cherchera votre nom, votre adresse, l’année d’imposition, le revenu total (ligne 199) et la date de l’avis. Vous pourrez vérifier et corriger le résultat. Si la lecture échoue, les renseignements pourront être saisis à la main.",
+      "eligibilityTitle": "Comment nous vérifions votre admissibilité",
+      "eligibilityText": "Iris additionne les revenus confirmés des membres du foyer de 18 ans ou plus. Votre foyer est admissible si le total est égal ou inférieur au seuil de faible revenu de Statistique Canada pour le nombre de personnes dans votre foyer. Lors d’une inscription en personne, le personnel vérifie le résultat avant d’approuver votre dossier. À l’avenir, Iris pourra approuver automatiquement certaines demandes en ligne selon les règles du B.A.D.R. Le personnel examinera les autres demandes.",
+      "priorityTitle": "Qui aura accès aux offres en premier",
+      "priorityText": "Lorsque les niveaux de priorité seront en place, Iris tiendra compte de l’écart entre le revenu de votre foyer et le seuil de faible revenu, du nombre d’enfants et d’autres membres du foyer, ainsi que des cueillettes des 14 derniers jours. Un écart plus grand ou un foyer plus nombreux peut augmenter la priorité. Les cueillettes récentes peuvent la réduire. Les foyers plus prioritaires auront accès aux offres plus tôt.",
+      "locationTitle": "Où vos renseignements sont conservés",
+      "locationText": "Le B.A.D.R. prévoit de conserver et de traiter les renseignements personnels au Canada pour le service offert au public. La lecture d’avis réels par l’IA aura lieu au Canada, après l’approbation du fournisseur par le B.A.D.R.",
+      "retentionTitle": "Combien de temps nous prévoyons de conserver les renseignements",
+      "retentionText": "Voici les délais de conservation prévus par le B.A.D.R. La suppression automatique est en cours de développement.",
+      "retentionNotices": "Les fichiers d’avis de cotisation sont conservés 30 jours après la décision sur votre dossier.",
+      "retentionNoticeDetails": "Les renseignements confirmés de vos avis sont conservés tant que votre dossier est actif et pendant 12 mois après son expiration.",
+      "retentionHouseholds": "Si vous ne renouvelez pas votre dossier, les renseignements qui permettent de vous identifier sont retirés 12 mois après son expiration.",
+      "retentionPartnerApplications": "Les demandes de partenariat refusées sont conservées 12 mois après la décision.",
+      "retentionEmails": "Les données sur l’envoi des courriels sont conservées 12 mois.",
+      "retentionAudit": "Les traces des actions dans Iris (journaux d’audit) sont conservées 2 ans.",
+      "retentionChats": "Si l’assistant de ressources est offert, ses conversations sont conservées 30 jours.",
+      "retentionClosedAccounts": "À la fermeture d’un compte, il est prévu de supprimer les renseignements ou de retirer immédiatement ce qui permet d’identifier la personne. Le B.A.D.R. conserve les journaux d’audit et les totaux statistiques.",
+      "rightsTitle": "Vos droits en matière de confidentialité",
+      "rightsText": "Pour faire une demande ou signaler un problème de confidentialité, communiquez avec la responsable du B.A.D.R. ci-dessous.",
+      "rightAccess": "Demandez à consulter ou à corriger vos renseignements personnels, ou à en recevoir une copie. Vous pouvez demander les renseignements admissibles dans un format numérique réutilisable.",
+      "rightReview": "Si Iris prend une décision à votre sujet de façon entièrement automatisée, demandez quels renseignements et quels facteurs principaux ont été utilisés. Vous pouvez expliquer votre situation et demander à une personne de revoir la décision.",
+      "rightConsent": "Retirez votre consentement à une utilisation facultative, par exemple l’envoi d’un courriel quotidien sur les offres si vous vous y inscrivez.",
+      "rightClosure": "Demandez la fermeture de votre compte et la suppression des renseignements que le B.A.D.R. n’a plus besoin de conserver.",
+      "contactTitle": "Joindre la responsable de la protection des renseignements personnels",
+      "contactOfficer": "Walid Ayadi, responsable au B.A.D.R.",
+      "contactAddress": "6432, rue Jean-Talon Est, Saint-Léonard, Québec"
     }
   }
 }
