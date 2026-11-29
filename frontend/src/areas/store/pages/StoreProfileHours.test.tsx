@@ -77,8 +77,7 @@ it("keeps unsaved contacts and hours when the interface switches language", asyn
   const fetchMock = mockStoreProfileApi();
   renderProfile();
   const email = await screen.findByLabelText(/^Courriel/);
-  await userEvent.clear(email);
-  await userEvent.type(email, "draft@commerce.example");
+  fireEvent.change(email, { target: { value: "draft@commerce.example" } });
   changeMondayClose("19:00");
   const readsBefore = fetchMock.mock.calls.filter(([url]) => url === "/api/store/profile/").length;
   await act(() => i18n.changeLanguage("en"));
@@ -102,8 +101,7 @@ it("disables all draft inputs while a save is pending", async () => {
   const fetchMock = mockStoreProfileApi({ patch: () => answer });
   renderProfile();
   const email = await screen.findByLabelText(/^Courriel/);
-  await userEvent.clear(email);
-  await userEvent.type(email, "pending@commerce.example");
+  fireEvent.change(email, { target: { value: "pending@commerce.example" } });
   await save();
   await waitFor(() => expect(profilePatches(fetchMock)).toHaveLength(1));
   expect(email).toBeDisabled();

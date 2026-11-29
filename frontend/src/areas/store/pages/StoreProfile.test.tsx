@@ -29,15 +29,12 @@ const refreshedProfile = {
   opening_hours_version: "e".repeat(64),
 };
 
-async function editAllDetails(email: HTMLElement) {
-  await userEvent.clear(email);
-  await userEvent.type(email, "nouveau@commerce.example");
-  const phone = screen.getByLabelText(/^Téléphone/);
-  await userEvent.clear(phone);
-  await userEvent.type(phone, "5145550220");
-  const instructions = screen.getByRole("textbox", { name: /^Instructions pour la cueillette/ });
-  await userEvent.clear(instructions);
-  await userEvent.type(instructions, "Entrée principale");
+function editAllDetails(email: HTMLElement) {
+  fireEvent.change(email, { target: { value: "nouveau@commerce.example" } });
+  fireEvent.change(screen.getByLabelText(/^Téléphone/), { target: { value: "5145550220" } });
+  fireEvent.change(screen.getByRole("textbox", { name: /^Instructions pour la cueillette/ }), {
+    target: { value: "Entrée principale" },
+  });
   fireEvent.change(screen.getByLabelText("Heure de fermeture, Lun"), {
     target: { value: "19:00" },
   });
@@ -84,7 +81,7 @@ it("saves only four changed fields, with CSRF and the captured manager identity"
   document.cookie = "csrftoken=manager-csrf; path=/";
   renderProfile();
   const email = await loaded();
-  await editAllDetails(email);
+  editAllDetails(email);
   await save();
   expect(await screen.findByText("Modifications enregistrées")).toBeInTheDocument();
   const requests = profilePatches(fetchMock);
@@ -111,8 +108,7 @@ it("discards edits without a request and does not send an unchanged form", async
   renderProfile();
   const email = await loaded();
   expect(screen.getByRole("button", { name: "Enregistrer les modifications" })).toBeDisabled();
-  await userEvent.clear(email);
-  await userEvent.type(email, "autre@commerce.example");
+  fireEvent.change(email, { target: { value: "autre@commerce.example" } });
   expect(screen.getByLabelText("Courriel *")).toHaveValue("autre@commerce.example");
   await userEvent.click(screen.getByRole("button", { name: "Annuler les modifications" }));
   expect(email).toHaveValue(managerProfile.email);
@@ -133,8 +129,7 @@ it("retains a refused draft and displays the server's field errors", async () =>
   });
   renderProfile();
   const email = await loaded();
-  await userEvent.clear(email);
-  await userEvent.type(email, "refuse@commerce.example");
+  fireEvent.change(email, { target: { value: "refuse@commerce.example" } });
   await save();
   expect(await screen.findByText("Courriel refusé par le serveur.")).toBeInTheDocument();
   await waitFor(() =>
@@ -177,7 +172,7 @@ it("clears an old save failure on correction without clearing other errors or mo
   expect(screen.queryByText("Vérifiez les coordonnées.")).toBeNull();
   expect(screen.queryByText("Courriel refusé par le serveur.")).toBeNull();
   expect(screen.getByText("Téléphone refusé par le serveur.")).toBeInTheDocument();
-  await userEvent.type(email, "ok@ex.io");
+  fireEvent.change(email, { target: { value: "ok@ex.io" } });
   expect(email).toHaveValue("ok@ex.io");
   expect(email).toHaveFocus();
   expect(screen.getByText("Modifications non enregistrées")).toBeInTheDocument();
@@ -194,8 +189,7 @@ it("keeps a network-failed draft and saves it on retry", async () => {
   });
   renderProfile();
   const email = await loaded();
-  await userEvent.clear(email);
-  await userEvent.type(email, "retry@commerce.example");
+  fireEvent.change(email, { target: { value: "retry@commerce.example" } });
   await save();
   expect(await screen.findByText(/La connexion a été perdue/)).toBeInTheDocument();
   expect(email).toHaveValue("retry@commerce.example");
@@ -209,8 +203,7 @@ it("lets a deactivated store update details without activation controls", async 
   const email = await loaded();
   expect(screen.getByText("Ce commerce est désactivé")).toBeInTheDocument();
   expect(screen.queryByRole("switch")).toBeNull();
-  await userEvent.clear(email);
-  await userEvent.type(email, "inactive@commerce.example");
+  fireEvent.change(email, { target: { value: "inactive@commerce.example" } });
   await save();
   expect(await screen.findByText("Modifications enregistrées")).toBeInTheDocument();
 });
@@ -263,8 +256,7 @@ it("loads a different session's profile without carrying the previous draft", as
   mockStoreProfileApi({ read: () => Response.json(profile) });
   renderProfile(queryClient);
   const email = await loaded();
-  await userEvent.clear(email);
-  await userEvent.type(email, "old-draft@commerce.example");
+  fireEvent.change(email, { target: { value: "old-draft@commerce.example" } });
   profile = { ...managerProfile, id: "new-store", email: "new-store@commerce.example" };
   await act(async () => {
     queryClient.setQueryData(

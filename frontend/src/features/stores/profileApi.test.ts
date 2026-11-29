@@ -102,10 +102,9 @@ it("keeps typed field errors while ignoring malformed error fields", async () =>
       ),
     ),
   );
-  await expect(updateStoreProfile({ phone: "invalid" }, "fr", expected)).rejects.toMatchObject({
-    status: 400,
-    fields: { phone: ["Invalid phone"] },
-  });
+  const request = updateStoreProfile({ phone: "invalid" }, "fr", expected);
+  await expect(request).rejects.toHaveProperty("status", 400);
+  await expect(request).rejects.toHaveProperty("fields", { phone: ["Invalid phone"] });
 });
 
 it.each([
