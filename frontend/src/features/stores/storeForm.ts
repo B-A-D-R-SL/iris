@@ -42,7 +42,7 @@ const OPTIONAL_FIELDS = ["unit", "pickup_instructions"] as const;
 
 /** The schedule as the form shows it. A store with no schedule yet (only
  * free-text notes, or nothing) starts with empty times to fill in. */
-export function toHoursValues(hours: OpeningHours): Record<Day, DayValue> {
+export function toHoursValues(hours: Partial<OpeningHours>): Record<Day, DayValue> {
   const hasSchedule = DAYS.some((day) => hours[day] != null);
   const values = {} as Record<Day, DayValue>;
   for (const day of DAYS) {

@@ -439,3 +439,15 @@ msgstr "Ce commerce n’existe pas."
 
 msgid "Choose active or inactive."
 msgstr "Choisissez actif ou désactivé."
+
+msgid "Only a store manager can manage their store profile."
+msgstr "Seul un responsable de commerce peut gérer le profil de son commerce."
+
+msgid "You are now signed in to another account. Reload the store profile."
+msgstr "Vous êtes maintenant connecté à un autre compte. Rechargez le profil du commerce."
+
+msgid "Your assigned store changed. Reload the store profile."
+msgstr "Le commerce qui vous est attribué a changé. Rechargez le profil du commerce."
+
+msgid "Opening hours changed since you opened this profile. Reload before saving."
+msgstr "Les heures d’ouverture ont changé depuis l’ouverture de ce profil. Rechargez-le avant d’enregistrer."

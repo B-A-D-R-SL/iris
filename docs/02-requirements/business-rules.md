@@ -11,9 +11,10 @@ Each module owner publishes and updates their rules in this document through rev
 
 ## Permission matrix
 
-Who may do what in Release 1, taken from the DRF permission classes (the server
+Who may do what, taken from the DRF permission classes (the server
 decision) and the React route guards (which only shape the interface). Checked
-against `main` at `c13fc04` on November 17, 2026. Every permission also requires
+against the Release 1 baseline `main` at `c13fc04` on November 17, 2026;
+later additions name their story and release. Every permission also requires
 an active account (`is_active`); Django's `is_staff` flag is not used. DRF's
 default is `IsAuthenticated` (`backend/iris/settings/base.py`), and
 `backend/tests/test_endpoint_access.py` keeps the inventory of every endpoint's
@@ -37,6 +38,7 @@ server allows it; "–" means it refuses it.
 | Suspend or reactivate a household | `/api/staff/households/{id}/suspend/`, `…/reactivate/` (`IsAdmin`, households) | Yes | – | – | – | – | – | button on `/staff/households/:id`, shown from the API's advertised actions |
 | Decide partner applications | `/api/staff/partner-applications/` (`IsActiveAdmin`, stores) | Yes | – | – | – | – | – | `/staff/partners`: `RequireRole` admin |
 | Edit, deactivate, reactivate stores | `/api/staff/stores/` (`IsStoreAdmin`, stores) | Yes | – | – | – | – | – | `/staff/stores`, `/staff/stores/:id`: `RequireRole` admin |
+| Read and edit own store profile (US-15, Release 2) | `GET/PATCH /api/store/profile/` (`IsStoreManager`, stores) | – | – | Yes | – | – | – | `/store/profile`: `RequireRole` store manager only |
 | Create and edit categories | `/api/staff/categories/` (`IsActiveAdmin`, categories) | Yes | – | – | – | – | – | `/staff/categories`: `RequireRole` admin |
 | Search the audit log | `/api/staff/audit/` (`IsAuditAdmin`) | Yes | – | – | – | – | – | `/staff/audit`: `RequireRole` admin |
 | Post a listing (own store only) | `/api/store/listings/`, `/api/store/listings/categories/` (`IsStorePoster`) | – | – | Yes | Yes | – | – | `/store/listings/new`: `RequireRole` store (SM, SS) |
@@ -50,6 +52,8 @@ Notes:
 
 - Store accounts must also have an assigned store; listings and pickups are
   limited to that store (`listings/permissions.py`, `reservations/permissions.py`).
+- Manager profile access uses the account's assigned store, including a deactivated
+  store. It does not grant posting, pickup or store-status permissions.
 - Browse and reserve also need the beneficiary account to be linked to an
   approved, unexpired household (`Household.holder`). A walk-in household gets
   that link when its set-password invitation is accepted, or when staff link an
@@ -59,7 +63,7 @@ Notes:
   public sign-up is closed (`AccountAdapter.is_open_for_signup`).
 - Sources: the permission classes in `backend/modules/*/api/` (households
   `api/views.py`, documents `api/views.py`, stores `api/staff_views.py` and
-  `api/staff_store_views.py`, categories `api/staff_views.py`, audit
+  `api/staff_store_views.py` and `api/profile_views.py`, categories `api/staff_views.py`, audit
   `api/views.py`, listings `api/permissions.py`, reservations `api/permissions.py`
   and `api/store_permissions.py`), the role groups in
   `backend/modules/accounts/queries.py`, the route guards in
@@ -252,12 +256,24 @@ exclude a file.
 
 | Rule ID | Business rule |
 | --- | --- |
-| BR-STORE-001 | Only an active administrator can edit, deactivate or reactivate a store. An edit may change the name, address, phone, contact email, opening hours and pickup instructions; never the ID, the B.A.D.R. flag, the partner application link, the timestamps or the active status. The contact email is separate from the store manager's sign-in email, which an edit never changes. Address edits show on every listing of the store. Each edit that changes something records an `update` audit event with the changed field names only. |
+| BR-STORE-001 | Only an active administrator can use the staff store-administration endpoints to edit, deactivate or reactivate a store. An edit may change the name, address, phone, contact email, opening hours and pickup instructions; never the ID, the B.A.D.R. flag, the partner application link, the timestamps or the active status. The contact email is separate from the store manager's sign-in email, which an edit never changes. Address edits show on every listing of the store. Each edit that changes something records an `update` audit event with the changed field names only. Manager self-service has the narrower scope in BR-STORE-007. |
 | BR-STORE-002 | Deactivating a store stops it posting and cancels its `published` listings whose pickup has not ended. Listings and reservations whose pickup already ended are left for the no-show process (US-45). |
 | BR-STORE-003 | The `reserved` reservations on those listings become `cancelled_by_store` with no strike, and each one queues a `reservation_cancelled_by_store` email naming the quantity, listing and store, in the household's language, after commit. A household without an email is not emailed. The store, listings, reservations, emails and audit event commit together. |
 | BR-STORE-004 | The B.A.D.R. store cannot be deactivated. Deactivating an inactive store or reactivating an active one is refused. Reactivation lets the store post again and restores nothing that was cancelled. |
 | BR-STORE-005 | Deactivation and reactivation require a reason of at most 500 trimmed characters without personal, identity, document or financial details. It is stored only in the `deactivate` or `reactivate` audit event; the deactivation event also records the numbers of cancelled listings and reservations. |
 | BR-STORE-006 | Opening hours give each day one opening and closing time (`HH:MM`, closing after opening) or mark it closed, with at least one open day. Free-text hours copied from a partner application are kept as read-only notes. |
+
+## Own store profile (US-15, Release 2)
+
+| Rule ID | Business rule |
+| --- | --- |
+| BR-STORE-007 | An active store manager with an assigned store can read its profile and change exactly `phone`, `email`, `opening_hours` and `pickup_instructions`, including when that store is deactivated or is B.A.D.R. The store is selected from the signed-in account, never from request data. Name, address, identity, status, application link and timestamps are read-only; unknown or forbidden fields refuse the whole change. Other roles are refused. Contact email is normalized to lowercase and never changes the manager's sign-in email. A changed save and its `update` audit event commit together; metadata contains only changed field names, never their values. An unchanged patch creates no audit event. |
+
+Submitted hours follow BR-STORE-006 and retain inherited notes unchanged. A
+contact-only PATCH preserves existing unset or notes-only hours; the profile
+screen requires a valid weekly schedule for its first save. See the
+[store form](forms-and-fields.md#manager-store-profile-us-15) and
+[profile API](../03-design/api.md#own-store-profile-us-15).
 
 ## Notifications (US-57)
 
