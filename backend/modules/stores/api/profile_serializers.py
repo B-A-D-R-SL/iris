@@ -12,7 +12,7 @@ from modules.stores.api.staff_store_serializers import (
     DayHoursSerializer,
     OpeningHoursSerializer,
 )
-from modules.stores.domain.profile_rules import profile_hours
+from modules.stores.domain.profile_rules import opening_hours_version, profile_hours
 from modules.stores.models import Store
 from modules.stores.store_updates import PROFILE_FIELDS
 
@@ -26,6 +26,10 @@ class ProfileOpeningHoursSerializer(OpeningHoursSerializer):
 
 class ManagerStoreProfileSerializer(serializers.ModelSerializer):
     opening_hours = ProfileOpeningHoursSerializer()
+    opening_hours_version = serializers.SerializerMethodField()
+
+    def get_opening_hours_version(self, store: Store) -> str:
+        return opening_hours_version(store.opening_hours)
 
     class Meta:
         model = Store
@@ -40,6 +44,7 @@ class ManagerStoreProfileSerializer(serializers.ModelSerializer):
             "phone",
             "email",
             "opening_hours",
+            "opening_hours_version",
             "pickup_instructions",
             "is_active",
         )

@@ -27,6 +27,7 @@ export const managerProfile: ManagerStoreProfile = {
     sun: null,
     notes: null,
   },
+  opening_hours_version: "initial-hours-version",
   pickup_instructions: "Porte arrière, sonnez",
   is_active: true,
 };
@@ -38,29 +39,35 @@ interface ProfileApiFake {
   patch?: (body: Record<string, unknown>) => Response | Promise<Response>;
 }
 
+function patchedProfile(profile: ManagerStoreProfile, body: Record<string, unknown>) {
+  const week = body.opening_hours;
+  if (typeof week !== "object" || week === null) return { ...profile, ...body };
+  return {
+    ...profile,
+    ...body,
+    opening_hours: { ...week, notes: profile.opening_hours.notes },
+    opening_hours_version: "updated-hours-version",
+  };
+}
+
 export function mockStoreProfileApi(options: ProfileApiFake = {}) {
   const profile = options.profile ?? managerProfile;
   const user =
     options.user === undefined ? testUser("store_manager", inCurrentLanguage()) : options.user;
+  const staffSearchStatus = user?.role === "admin" || user?.role === "intake_worker" ? 200 : 403;
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(input instanceof Request ? input.url : String(input), "http://iris.test")
       .pathname;
     if (path === "/api/me/")
       return user ? Response.json(user) : new Response(null, { status: 401 });
     if (path === "/api/staff/households/" && init?.method === "HEAD") {
-      return new Response(null, {
-        status: user?.role === "admin" || user?.role === "intake_worker" ? 200 : 403,
-      });
+      return new Response(null, { status: staffSearchStatus });
     }
     if (path !== "/api/store/profile/") return new Response(null, { status: 404 });
     if (init?.method !== "PATCH") return options.read ? options.read() : Response.json(profile);
     const body = JSON.parse(String(init.body)) as Record<string, unknown>;
     if (options.patch) return options.patch(body);
-    const opening_hours =
-      typeof body.opening_hours === "object" && body.opening_hours !== null
-        ? { ...body.opening_hours, notes: profile.opening_hours.notes }
-        : profile.opening_hours;
-    return Response.json({ ...profile, ...body, opening_hours });
+    return Response.json(patchedProfile(profile, body));
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;

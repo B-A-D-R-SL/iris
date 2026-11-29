@@ -7,7 +7,12 @@ from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
-from rest_framework.exceptions import APIException, NotFound, ValidationError
+from rest_framework.exceptions import (
+    APIException,
+    NotFound,
+    PermissionDenied,
+    ValidationError,
+)
 from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
@@ -31,6 +36,20 @@ class ProfileAccountChanged(APIException):
     default_code = "account_changed"
     default_detail = _(
         "You are now signed in to another account. Reload the store profile."
+    )
+
+
+class ProfileStoreChanged(APIException):
+    status_code = 409
+    default_code = "store_changed"
+    default_detail = _("Your assigned store changed. Reload the store profile.")
+
+
+class ProfileOpeningHoursChanged(APIException):
+    status_code = 409
+    default_code = "opening_hours_changed"
+    default_detail = _(
+        "Opening hours changed since you opened this profile. Reload before saving."
     )
 
 
@@ -74,7 +93,21 @@ class StoreProfileView(GenericAPIView):
                 OpenApiParameter.HEADER,
                 required=False,
                 description="Account that edited the draft; a session mismatch returns 409.",
-            )
+            ),
+            OpenApiParameter(
+                "X-Store-Id",
+                OpenApiTypes.UUID,
+                OpenApiParameter.HEADER,
+                required=False,
+                description="Store captured with the draft; reassignment returns 409.",
+            ),
+            OpenApiParameter(
+                "X-Opening-Hours-Version",
+                OpenApiTypes.STR,
+                OpenApiParameter.HEADER,
+                required=False,
+                description="Original hours token; stale hour edits return 409.",
+            ),
         ],
         request=ManagerStoreProfileUpdateSerializer,
         responses={200: ManagerStoreProfileSerializer, **ERRORS},
@@ -86,7 +119,18 @@ class StoreProfileView(GenericAPIView):
         body = ManagerStoreProfileUpdateSerializer(data=request.data, partial=True)
         body.is_valid(raise_exception=True)
         try:
-            store = services.update_store_profile(body.validated_data, request.user)
+            store = services.update_store_profile(
+                body.validated_data,
+                request.user,
+                expected_store_id=request.headers.get("X-Store-Id"),
+                expected_hours_version=request.headers.get("X-Opening-Hours-Version"),
+            )
+        except services.StoreProfileChanged as exc:
+            raise ProfileStoreChanged() from exc
+        except services.OpeningHoursChanged as exc:
+            raise ProfileOpeningHoursChanged() from exc
+        except DjangoPermissionDenied as exc:
+            raise PermissionDenied(str(exc)) from exc
         except Store.DoesNotExist as exc:
             raise NotFound(_("This store does not exist.")) from exc
         except DjangoValidationError as exc:

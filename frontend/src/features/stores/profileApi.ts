@@ -8,6 +8,17 @@ export type ManagerStoreProfile = components["schemas"]["ManagerStoreProfile"];
 export type ManagerStoreChanges = components["schemas"]["PatchedManagerStoreProfileUpdate"];
 export type StoreLanguage = "fr" | "en";
 
+interface ProfilePreconditions {
+  accountId: string;
+  storeId: string;
+  openingHoursVersion: string;
+}
+
+interface ProfilePatch {
+  changes: ManagerStoreChanges;
+  expected: ProfilePreconditions;
+}
+
 export const storeProfileKey = (accountId: string, storeId: string | null) =>
   ["store-profile", accountId, storeId] as const;
 export type StoreProfileQueryKey = ReturnType<typeof storeProfileKey>;
@@ -15,12 +26,19 @@ export type StoreProfileQueryKey = ReturnType<typeof storeProfileKey>;
 export class StoreProfileFailed extends Error {
   readonly status: number | null;
   readonly fields: Record<string, string[]>;
+  readonly code: string;
 
-  constructor(status: number | null, message = "", fields: Record<string, string[]> = {}) {
+  constructor(
+    status: number | null,
+    message = "",
+    fields: Record<string, string[]> = {},
+    code = "",
+  ) {
     super(message);
     this.name = "StoreProfileFailed";
     this.status = status;
     this.fields = fields;
+    this.code = code;
   }
 }
 
@@ -57,12 +75,14 @@ function isProfile(value: unknown): value is ManagerStoreProfile {
     isNullableText(value.unit) &&
     isNullableText(value.pickup_instructions) &&
     typeof value.is_active === "boolean" &&
+    typeof value.opening_hours_version === "string" &&
     isHours(value.opening_hours)
   );
 }
 
 function failedResponse(status: number, body: unknown): StoreProfileFailed {
   const message = isRecord(body) && typeof body.message === "string" ? body.message : "";
+  const code = isRecord(body) && typeof body.code === "string" ? body.code : "";
   const fields: Record<string, string[]> = {};
   if (isRecord(body) && isRecord(body.fields)) {
     for (const [field, messages] of Object.entries(body.fields)) {
@@ -71,59 +91,64 @@ function failedResponse(status: number, body: unknown): StoreProfileFailed {
       }
     }
   }
-  return new StoreProfileFailed(status, message, fields);
+  return new StoreProfileFailed(status, message, fields, code);
 }
 
 function profileRequest(
   language: StoreLanguage,
-  changes?: ManagerStoreChanges,
-  signal?: AbortSignal,
-  accountId?: string,
+  signal: AbortSignal,
+  patch?: ProfilePatch,
 ): RequestInit {
   const headers: Record<string, string> = {
     Accept: "application/json",
     "Accept-Language": language,
   };
-  if (changes) {
+  if (patch) {
     headers["Content-Type"] = "application/json";
     headers["X-CSRFToken"] = csrfToken() ?? "";
-    headers["X-Account-Id"] = accountId ?? "";
+    headers["X-Account-Id"] = patch.expected.accountId;
+    headers["X-Store-Id"] = patch.expected.storeId;
+    if (patch.changes.opening_hours !== undefined) {
+      headers["X-Opening-Hours-Version"] = patch.expected.openingHoursVersion;
+    }
   }
   return {
-    method: changes ? "PATCH" : "GET",
+    method: patch ? "PATCH" : "GET",
     headers,
     credentials: "same-origin",
-    body: changes ? JSON.stringify(changes) : undefined,
-    signal: signal ?? AbortSignal.timeout(15_000),
+    body: patch ? JSON.stringify(patch.changes) : undefined,
+    signal,
   };
 }
 
 async function requestProfile(
   language: StoreLanguage,
-  changes?: ManagerStoreChanges,
   signal?: AbortSignal,
-  accountId?: string,
+  patch?: ProfilePatch,
 ): Promise<ManagerStoreProfile> {
+  const timeout = AbortSignal.timeout(15_000);
+  const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   let response: Response;
+  let body: unknown;
   try {
-    response = await fetch(
-      "/api/store/profile/",
-      profileRequest(language, changes, signal, accountId),
-    );
+    response = await fetch("/api/store/profile/", profileRequest(language, requestSignal, patch));
+    body = await response.json().catch((error: unknown) => {
+      if (requestSignal.aborted) throw error;
+      return null;
+    });
   } catch {
     throw new StoreProfileFailed(null);
   }
-  const body: unknown = await response.json().catch(() => null);
   if (!response.ok) throw failedResponse(response.status, body);
   if (!isProfile(body)) throw new StoreProfileFailed(response.status);
   return body;
 }
 
 export const getStoreProfile = (language: StoreLanguage, signal?: AbortSignal) =>
-  requestProfile(language, undefined, signal);
+  requestProfile(language, signal);
 
 export const updateStoreProfile = (
   changes: ManagerStoreChanges,
   language: StoreLanguage,
-  accountId: string,
-) => requestProfile(language, changes, undefined, accountId);
+  expected: ProfilePreconditions,
+) => requestProfile(language, undefined, { changes, expected });

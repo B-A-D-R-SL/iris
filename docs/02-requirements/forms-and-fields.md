@@ -142,9 +142,12 @@ The first screen save requires all seven days and at least one open day, includi
 when the saved profile has only free-text notes or no hours yet. Later saves send
 only changed fields; submitting `opening_hours` still sends the complete week.
 The API also permits contact-only partial changes without setting the schedule.
-Save failures keep entered values and show translated field errors and an alert;
-a successful save resets the unsaved-change markers. See BR-STORE-007 and the
-[profile API](../03-design/api.md#own-store-profile-us-15).
+Save failures show translated errors. A successful save resets the unsaved-change
+markers. A successful profile refresh updates a pristine form and preserves an
+active draft. Cancel restores the latest confirmed profile. If the schedule has
+changed on the server, the form keeps the draft while the manager refreshes the
+profile and reviews the newer hours. A refused profile read hides the form.
+See BR-STORE-007 and the [profile API](../03-design/api.md#own-store-profile-us-15).
 
 ## Listing form
 

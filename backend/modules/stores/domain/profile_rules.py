@@ -1,9 +1,19 @@
 # AI contribution: 50% or more AI-generated
 """A safe read representation for stored canonical or legacy opening hours."""
 
+import json
 from collections.abc import Mapping
+from hashlib import sha256
 
 from modules.stores.domain.store_rules import DAYS
+
+
+def opening_hours_version(value: object) -> str:
+    """An opaque, order-independent token for the exact persisted JSON hours."""
+    encoded = json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    return sha256(encoded.encode("utf-8")).hexdigest()
 
 
 def profile_hours(value: object) -> dict[str, object]:

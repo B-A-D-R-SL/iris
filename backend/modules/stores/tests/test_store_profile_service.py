@@ -7,6 +7,7 @@ from uuid import uuid4
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 
+from modules.accounts import queries as account_queries
 from modules.accounts.queries import UserRole
 from modules.accounts.tests.factories import UserFactory
 from modules.audit.models import AuditEvent
@@ -95,9 +96,13 @@ def test_direct_service_cannot_replace_approval_notes():
         services.update_store_profile({"opening_hours": {"notes": "Changed"}}, manager)
 
 
-def test_missing_assigned_store_is_absent_on_read_and_not_found_on_write():
-    manager = SimpleNamespace(
-        is_authenticated=True, is_active=True, role="store_manager", store_id=uuid4()
+def test_missing_assigned_store_is_absent_on_read_and_not_found_on_write(monkeypatch):
+    manager = UserFactory(role=UserRole.STORE_MANAGER, store=StoreFactory())
+    manager.store_id = uuid4()
+    monkeypatch.setattr(
+        account_queries,
+        "store_manager_assignment",
+        lambda *args, **kwargs: manager.store_id,
     )
     assert queries.manager_store_profile(manager) is None
     with pytest.raises(Store.DoesNotExist):

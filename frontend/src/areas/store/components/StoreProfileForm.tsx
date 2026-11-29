@@ -81,9 +81,40 @@ function ProfileNotices({ profile, editor }: { profile: ManagerStoreProfile; edi
         </Notice>
       )}
       {editor.dirty && <Notice type="warning" title={t(`${KEY}.unsaved`)} />}
+      <ProfileConflict editor={editor} />
       <ProfileErrors editor={editor} />
       {editor.saved && <Notice type="success" title={t(`${KEY}.saved`)} />}
     </>
+  );
+}
+
+function ProfileConflict({ editor }: { editor: Editor }) {
+  const { t } = useTranslation();
+  const { conflict } = editor;
+  if (!conflict.code) return null;
+  const hoursChanged = conflict.code === "opening_hours_changed";
+  return (
+    <Notice
+      type="warning"
+      title={t(`${KEY}.${hoursChanged ? "hoursConflictTitle" : "sessionChanged"}`)}
+    >
+      <Stack gap="sm">
+        <Text size="sm">
+          {t(`${KEY}.${hoursChanged ? "hoursConflictHelp" : "storeConflictHelp"}`)}
+        </Text>
+        {conflict.reviewed && hoursChanged && (
+          <Text size="sm">{t(`${KEY}.hoursConflictReviewed`)}</Text>
+        )}
+        {conflict.refresh.isError && <Text size="sm">{t(`${KEY}.refreshFailed`)}</Text>}
+        <Button
+          variant="default"
+          loading={conflict.refresh.isPending}
+          onClick={() => conflict.refresh.mutate()}
+        >
+          {t(`${KEY}.refresh`)}
+        </Button>
+      </Stack>
+    </Notice>
   );
 }
 
@@ -166,11 +197,20 @@ function ProfileActions({ editor }: { editor: Editor }) {
       <Button
         variant="default"
         onClick={editor.reset}
-        disabled={!editor.dirty || editor.mutation.isPending}
+        disabled={
+          (!editor.dirty && !editor.conflict.code) ||
+          editor.mutation.isPending ||
+          !editor.canReset ||
+          editor.conflict.refresh.isPending
+        }
       >
         {t(`${KEY}.cancel`)}
       </Button>
-      <Button type="submit" loading={editor.mutation.isPending} disabled={!editor.dirty}>
+      <Button
+        type="submit"
+        loading={editor.mutation.isPending}
+        disabled={!editor.dirty || Boolean(editor.conflict.code)}
+      >
         {t(`${KEY}.save`)}
       </Button>
     </Group>

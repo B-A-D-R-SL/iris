@@ -35,6 +35,19 @@ def is_intake_staff(user: object) -> bool:
     )
 
 
+def store_manager_assignment(account_id: UUID, *, lock: bool = False) -> UUID | None:
+    """Read the active manager's current store; lock its account through a save."""
+    from modules.accounts.models import User
+
+    users = User.objects.select_for_update() if lock else User.objects.all()
+    account = (
+        users.filter(pk=account_id, is_active=True, role=UserRole.STORE_MANAGER)
+        .only("store_id")
+        .first()
+    )
+    return account.store_id if account else None
+
+
 @dataclass(frozen=True)
 class AccountSummary:
     """What households may know about the account that uses a file's email."""

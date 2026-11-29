@@ -19,13 +19,14 @@ from modules.categories import queries as category_queries
 from modules.notifications import services as notification_services
 from modules.stores import store_updates
 from modules.stores.domain import store_rules
+from modules.stores.domain.profile_rules import opening_hours_version
 from modules.stores.models import (
     ApplicationLanguage,
     ApplicationStatus,
     PartnerApplication,
     Store,
 )
-from modules.stores.permissions import manager_store_id
+from modules.stores.permissions import locked_manager_store_id
 
 logger = logging.getLogger("iris.stores")
 
@@ -346,10 +347,33 @@ def update_store(store_id: UUID, changes: Mapping[str, Any], admin: Any) -> Stor
     return store
 
 
+class StoreProfileChanged(Exception):
+    """The draft belongs to a different store than the current assignment."""
+
+
+class OpeningHoursChanged(Exception):
+    """Another editor changed the schedule since this draft was opened."""
+
+
 @transaction.atomic
-def update_store_profile(changes: Mapping[str, Any], manager: Any) -> Store:
+def update_store_profile(
+    changes: Mapping[str, Any],
+    manager: Any,
+    *,
+    expected_store_id: str | None = None,
+    expected_hours_version: str | None = None,
+) -> Store:
     """Edit the manager's own four profile fields, including inactive stores."""
-    store = _locked_store(manager_store_id(manager))
+    store_id = locked_manager_store_id(manager)
+    if expected_store_id is not None and expected_store_id != str(store_id):
+        raise StoreProfileChanged()
+    store = _locked_store(store_id)
+    if (
+        "opening_hours" in changes
+        and expected_hours_version is not None
+        and expected_hours_version != opening_hours_version(store.opening_hours)
+    ):
+        raise OpeningHoursChanged()
     values = dict(changes)
     if isinstance(values.get("email"), str):
         values["email"] = values["email"].lower()

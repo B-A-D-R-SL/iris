@@ -61,12 +61,20 @@ lead to them, within the Iris modular monolith.
 - `queries.manager_store_profile(manager)`: the active manager's assigned store,
   or `None` if that store is missing. The store may be deactivated; callers cannot
   select another store through request data.
-- `services.update_store_profile(changes, manager)` (US-15): change exactly the
+- `services.update_store_profile(changes, manager, *, expected_store_id=None,
+  expected_hours_version=None)` (US-15): change exactly the
   assigned store's phone, email, hours and pickup instructions. Name, address,
   status and identity are immutable. Validate submitted hours as a full week,
   preserve inherited notes, normalize contact values and audit only changed field
   names in the same transaction. An unchanged patch creates no audit or timestamp
   change. Account and partner-application email addresses stay unchanged.
+  The service locks and rechecks the current account assignment before locking
+  that store. An optional expected store ID refuses reassigned drafts; an optional
+  hours token refuses stale full-week edits. The response's `opening_hours_version`
+  hashes the raw saved JSON, independently of contact edits and display formatting.
+  Browser writes send `X-Store-Id` and, for hours changes, `X-Opening-Hours-Version`;
+  older API callers may omit them. Conflicts return `store_changed` or
+  `opening_hours_changed` (409), without writes or new audit events.
 
 Rules BR-STORE-001 to BR-STORE-006 are in
 [business-rules.md](../../../docs/02-requirements/business-rules.md#store-administration-us-14);

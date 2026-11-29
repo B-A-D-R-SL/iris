@@ -551,6 +551,7 @@ export interface components {
       /** Nom du magasin */
       name: string;
       opening_hours: components["schemas"]["ProfileOpeningHours"];
+      opening_hours_version: string;
       /** Téléphone */
       phone: string;
       /** Instructions pour la cueillette */
@@ -2698,6 +2699,10 @@ export interface operations {
       header?: {
         /** @description Account that edited the draft; a session mismatch returns 409. */
         "X-Account-Id"?: string;
+        /** @description Original hours token; stale hour edits return 409. */
+        "X-Opening-Hours-Version"?: string;
+        /** @description Store captured with the draft; reassignment returns 409. */
+        "X-Store-Id"?: string;
       };
     };
     requestBody?: {

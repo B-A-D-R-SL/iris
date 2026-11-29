@@ -203,8 +203,9 @@ still be edited, without granting reactivation, posting or pickup permissions.
 
 Both methods return 200 with `id`, `name`, `street_number`, `street_name`, `unit`
 (nullable), `city`, `postal_code`, `phone`, `email`, `opening_hours`,
-`pickup_instructions` (nullable) and `is_active`. Identity, address and status are
-read-only; name and address changes go through an admin.
+`opening_hours_version`, `pickup_instructions` (nullable) and `is_active`. The
+version is an opaque token for the stored opening hours. Identity, address and
+status are read-only. Name and address changes go through an admin.
 
 A PATCH accepts only these four fields: `phone`, `email`, `opening_hours` and
 `pickup_instructions`. Omitted fields are preserved. Phone uses the shared
@@ -232,9 +233,19 @@ commit together; metadata has sorted changed field names only, never values.
 Audit failure rolls back the change. No email or invitation is generated.
 Browser writes retain session-cookie/CSRF protection. Rule: BR-STORE-007.
 
-Browser PATCH requests also send the editing account's captured `X-Account-Id`.
-A supplied value that differs from the current session account is refused before
-validation or writing. API clients may omit it; it never selects the store.
+Browser PATCH requests send the account and store captured with the draft in
+`X-Account-Id` and `X-Store-Id`. A mismatch returns `409` with `account_changed`
+or `store_changed` before writing. The server selects the target from the
+authenticated account's current assignment and checks the expected store while
+the assignment is locked.
+
+Browser PATCH requests that include `opening_hours` also send the draft's
+original `opening_hours_version` in `X-Opening-Hours-Version`. The server
+compares it with the stored schedule under the store row lock. A mismatch
+returns `409` with `opening_hours_changed` and leaves the store unchanged.
+The three headers are optional for API clients. Clients editing a snapshot can
+use them to detect stale writes. Contact-only edits are independent of the hours
+version.
 
 | Status | Result or refusal |
 | --- | --- |

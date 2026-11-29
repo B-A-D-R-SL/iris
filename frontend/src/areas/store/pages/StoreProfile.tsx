@@ -36,8 +36,10 @@ function useProfileQuery() {
 function ProfileContent({ state }: { state: ReturnType<typeof useProfileQuery> }) {
   const { t } = useTranslation();
   const { query, mismatched, user, queryKey, language, retry } = state;
+  const accessError =
+    query.error instanceof StoreProfileFailed && [401, 403, 404].includes(query.error.status ?? 0);
   if (query.isPending) return <LoadingState />;
-  if (query.data && !mismatched) {
+  if (query.data && !mismatched && !accessError) {
     return (
       <StoreProfileForm
         key={`${user?.id}:${query.data.id}`}
@@ -47,8 +49,6 @@ function ProfileContent({ state }: { state: ReturnType<typeof useProfileQuery> }
       />
     );
   }
-  const accessError =
-    query.error instanceof StoreProfileFailed && [401, 403, 404].includes(query.error.status ?? 0);
   return (
     <ErrorState
       title={accessError || mismatched ? t("store.profile.unavailable") : undefined}

@@ -7,9 +7,11 @@ import pytest
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from modules.accounts import queries as account_queries
 from modules.accounts.queries import UserRole
 from modules.accounts.tests.factories import UserFactory
 from modules.audit.models import AuditEvent
+from modules.stores.domain.profile_rules import opening_hours_version
 from modules.stores.domain.store_rules import DAYS
 from modules.stores.tests.factories import StoreFactory
 
@@ -62,9 +64,14 @@ def test_unassigned_manager_is_refused(profile, method):
 
 
 @pytest.mark.parametrize("method", ["get", "patch"])
-def test_missing_assigned_store_is_404(profile, method):
+def test_missing_assigned_store_is_404(profile, method, monkeypatch):
     client, manager, _ = profile
     manager.store_id = uuid4()
+    monkeypatch.setattr(
+        account_queries,
+        "store_manager_assignment",
+        lambda *args, **kwargs: manager.store_id,
+    )
     response = getattr(client, method)(URL, {}, format="json")
     assert response.status_code == 404 and response.json()["code"] == "not_found"
 
@@ -86,6 +93,7 @@ def test_get_returns_only_own_profile_identity_and_fields(profile):
         "phone": store.phone,
         "email": store.email,
         "opening_hours": WEEK | {"notes": None},
+        "opening_hours_version": opening_hours_version(store.opening_hours),
         "pickup_instructions": None,
         "is_active": True,
     }

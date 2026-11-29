@@ -26,7 +26,9 @@ describe("navFor follows the permission matrix (business-rules.md)", () => {
       "/store/profile",
     ]);
   });
+});
 
+describe("navigation for staff and unsupported screens", () => {
   it("limits intake workers to households and walk-in registration", () => {
     expect(paths(navFor("staff", "intake_worker"))).toEqual([
       "/staff/households",
