@@ -44,10 +44,6 @@
       "auditLog": "Audit log",
       "accessNotice": "Authorized staff access only"
     },
-    "placeholder": {
-      "title": "Coming soon",
-      "description": "This screen is being built."
-    },
     "notFound": {
       "title": "Page not found",
       "description": "This address does not match any Iris page.",
