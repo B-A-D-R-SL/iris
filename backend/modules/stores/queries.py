@@ -11,6 +11,12 @@ from django.db.models.functions import Concat
 from modules.listings import queries as listing_queries
 from modules.reservations import queries as reservation_queries
 from modules.stores.models import PartnerApplication, Store
+from modules.stores.permissions import manager_store_id
+
+
+def manager_store_profile(manager: Any) -> Store | None:
+    """The active manager's assigned store, including a deactivated store."""
+    return Store.objects.filter(pk=manager_store_id(manager)).first()
 
 
 def for_listing_post(store_id: UUID) -> Store | None:

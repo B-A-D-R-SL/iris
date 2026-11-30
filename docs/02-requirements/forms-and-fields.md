@@ -4,7 +4,7 @@
 
 Every form in Iris, field by field. **Field** is the name used in the API and the database; it is also the layer name in the Figma wireframes. Labels are the exact text shown on screen (French first, English second). The back end validates every field and is the authority. The front end checks only some fields for quick feedback (required fields and formats); where a form leaves a limit to the server, the section says so.
 
-Release 1 status (checked against `main` at `c13fc04`, November 17, 2026): this page also describes designed behaviour that is not built yet. Each such part is marked **Not built in Release 1**.
+Release 1 status (checked against `main` at `c13fc04`, November 17, 2026): this page also describes designed behaviour that is not built yet. Each such part is marked **Not built in Release 1**. Later implemented additions name their story and release.
 
 This page publishes the **partner application**, **store** and **listing** forms (SET-11, #402), and the **walk-in registration** form (US-17, #461). French text comes from the [wireframes](https://www.figma.com/design/mxXyzEOGl4nuDVdYeoRNPA/Wireframes); English text follows the [glossary](../01-project/glossary.md).
 
@@ -111,19 +111,43 @@ Error messages:
 
 ## Store form
 
-Admins edit every field on `/staff/stores/{id}` (US-14). Store managers will edit only the phone, email, opening hours and pickup instructions on their own store profile (planned). Wireframes: Staff page, W7 · Manage stores (S27 list, S28 edit, S29 deactivate dialog). Rules BR-STORE-001 to BR-STORE-006 are in [business-rules.md](business-rules.md#store-administration-us-14).
+Admins edit the fields below on `/staff/stores/{id}` (US-14); status changes use the separate confirmation actions. Store managers edit only phone, email, opening hours and pickup instructions on their [own store profile](#manager-store-profile-us-15). Wireframes for the admin form: Staff page, W7 · Manage stores (S27 list, S28 edit, S29 deactivate dialog). Rules BR-STORE-001 to BR-STORE-006 are in [business-rules.md](business-rules.md#store-administration-us-14).
 
 | Field | Français | English | Type | Required | Rules |
 | --- | --- | --- | --- | --- | --- |
 | `name` | Nom du commerce | Store name | text | Yes | 2 to 150 characters |
 | `street_number`, `street_name`, `unit`, `city`, `postal_code` | see [Address fields](#address-fields) | | | Yes except `unit` | |
 | `phone` | Téléphone | Phone number | phone | Yes | |
-| `email` | Courriel | Email address | email | Yes | The store's contact address; never the store manager's sign-in email |
-| `opening_hours` | Heures d’ouverture | Opening hours | weekly schedule | Yes | For each day: an opening and closing time typed in 24-hour HH:MM ("2000" becomes 20:00), closing after opening, or "Fermé / Closed". At least one open day. Hours copied as free text from a partner application are shown read-only until the grid is filled in, which the first save requires |
+| `email` | Courriel | Email address | email | Yes | The store's contact address; never the store manager's sign-in email. Valid address, at most 254 characters; manager profile edits trim and lowercase it |
+| `opening_hours` | Heures d’ouverture | Opening hours | weekly schedule | Yes | For all seven days: an opening and closing time typed in 24-hour HH:MM ("2000" becomes 20:00), closing after opening, or "Fermé / Closed". At least one open day. Hours copied as free text from a partner application remain read-only notes; the screen requires a valid grid for its first save |
 | `pickup_instructions` | Instructions pour la cueillette | Pickup instructions | text | No | At most 300 characters, for example "Porte arrière, sonnez / Back door, ring the bell" |
 | `is_active` | Statut (Actif / Désactivé) | Status (Active / Deactivated) | toggle | Admins only | Not for the B.A.D.R. store. Saving a changed status opens a confirmation that requires a reason (Motif / Reason, at most 500 characters, no personal details). Deactivating cancels open listings and emails the households that reserved; reactivating restores nothing |
 
 Fields changed but not saved show "*" after their label, and a notice at the top says so until the changes are saved or put back. The save sends only the changed fields.
+
+### Manager store profile (US-15)
+
+Release 2 adds `/store/profile`, for active store managers with an assigned store
+only. Name and address are displayed read-only with guidance to contact an admin
+for changes. The store's status is read-only too. A manager can maintain the
+profile of a deactivated store; editing it does not reactivate the store.
+
+The four editable fields reuse the labels and validation above: required phone
+and contact email, weekly opening hours, and optional pickup instructions (at
+most 300 characters; blank is saved as `null`). Phone input follows the shared
+Canadian normalization rules; contact email is trimmed and lowercased without
+changing the account's sign-in address. Inherited schedule notes cannot be edited.
+
+The first screen save requires all seven days and at least one open day, including
+when the saved profile has only free-text notes or no hours yet. Later saves send
+only changed fields; submitting `opening_hours` still sends the complete week.
+The API also permits contact-only partial changes without setting the schedule.
+Save failures show translated errors. A successful save resets the unsaved-change
+markers. A successful profile refresh updates a pristine form and preserves an
+active draft. Cancel restores the latest confirmed profile. If the schedule has
+changed on the server, the form keeps the draft while the manager refreshes the
+profile and reviews the newer hours. A refused profile read hides the form.
+See BR-STORE-007 and the [profile API](../03-design/api.md#own-store-profile-us-15).
 
 ## Listing form
 

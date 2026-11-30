@@ -2,7 +2,7 @@
 # Stores module
 
 **Owner pair:** Fairness & partners
-**Status:** Store (US-11), partner applications (US-12), staff review service/API/screens (US-13) and admin store management (US-14) implemented; email delivery uses US-57
+**Status:** Store (US-11), partner applications (US-12), staff review service/API/screens (US-13), admin store management (US-14) and manager profile editing (US-15, Release 2) implemented; email delivery uses US-57
 
 ## Responsibility
 
@@ -58,10 +58,28 @@ lead to them, within the Iris modular monolith.
 - `queries.staff_stores(q, status)`, `queries.status_counts(q)`,
   `queries.staff_store(id)`, `queries.open_listing_counts(store_ids, now)` and
   `queries.deactivation_preview(store_id, now)`: the admin store screens (US-14).
+- `queries.manager_store_profile(manager)`: the active manager's assigned store,
+  or `None` if that store is missing. The store may be deactivated; callers cannot
+  select another store through request data.
+- `services.update_store_profile(changes, manager, *, expected_store_id=None,
+  expected_hours_version=None)` (US-15): change exactly the
+  assigned store's phone, email, hours and pickup instructions. Name, address,
+  status and identity are immutable. Validate submitted hours as a full week,
+  preserve inherited notes, normalize contact values and audit only changed field
+  names in the same transaction. An unchanged patch creates no audit or timestamp
+  change. Account and partner-application email addresses stay unchanged.
+  The service locks and rechecks the current account assignment before locking
+  that store. An optional expected store ID refuses reassigned drafts; an optional
+  hours token refuses stale full-week edits. The response's `opening_hours_version`
+  hashes the raw saved JSON, independently of contact edits and display formatting.
+  Browser writes send `X-Store-Id` and, for hours changes, `X-Opening-Hours-Version`;
+  older API callers may omit them. Conflicts return `store_changed` or
+  `opening_hours_changed` (409), without writes or new audit events.
 
 Rules BR-STORE-001 to BR-STORE-006 are in
 [business-rules.md](../../../docs/02-requirements/business-rules.md#store-administration-us-14);
-the pure checks are in `domain/store_rules.py`.
+the pure checks are in `domain/store_rules.py`. Manager self-service is
+[BR-STORE-007](../../../docs/02-requirements/business-rules.md#own-store-profile-us-15-release-2).
 
 ## Recovering a lost approval email
 
@@ -110,6 +128,11 @@ issuance rules remain enforced before a decision can complete.
   `POST .../{id}/deactivate/` and `POST .../{id}/reactivate/`: admin only
   (`api/staff_store_views.py`). Contract in
   [api.md](../../../docs/03-design/api.md#admin-store-management-us-14).
+- `GET`/`PATCH /api/store/profile/`: active store managers only, scoped to the
+  account's assigned store even when deactivated. Four fields are editable;
+  read-only identity and address are included for context (`api/profile_views.py`,
+  `IsStoreManager`; service guard `permissions.manager_store_id`). Contract and
+  error behavior: [store profile API](../../../docs/03-design/api.md#own-store-profile-us-15).
 
 ## Dependencies
 
@@ -138,6 +161,8 @@ Approval and rejection record a `decision` on `partner_application`, with only t
 Store edits record `update` (changed field names), deactivation records
 `deactivate` (reason and cancelled counts) and reactivation records `reactivate`
 (reason), all on target `store`.
+Manager profile edits use the same `update` shape with the manager as actor;
+empty or unchanged patches emit no event. Field values are not audit metadata.
 
 The worker renders the applicant's captured language from the shared French and
 English templates. Partner rejection accepts the stored bounded decision

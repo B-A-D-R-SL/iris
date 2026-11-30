@@ -12,13 +12,23 @@ describe("navFor follows the permission matrix (business-rules.md)", () => {
     expect(paths(navFor("household", "beneficiary"))).toEqual(["/listings", "/reservations"]);
   });
 
-  it.each(["store_staff", "store_manager"] as const)(
-    "gives %s the confirm and posting tabs",
-    (role) => {
-      expect(paths(navFor("store", role))).toEqual(["/store/confirm", "/store/listings/new"]);
-    },
-  );
+  it("gives store staff the confirm and posting tabs", () => {
+    expect(paths(navFor("store", "store_staff"))).toEqual([
+      "/store/confirm",
+      "/store/listings/new",
+    ]);
+  });
 
+  it("adds the own-store profile tab only for managers", () => {
+    expect(paths(navFor("store", "store_manager"))).toEqual([
+      "/store/confirm",
+      "/store/listings/new",
+      "/store/profile",
+    ]);
+  });
+});
+
+describe("navigation for staff and unsupported screens", () => {
   it("limits intake workers to households and walk-in registration", () => {
     expect(paths(navFor("staff", "intake_worker"))).toEqual([
       "/staff/households",

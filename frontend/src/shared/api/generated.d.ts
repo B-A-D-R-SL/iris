@@ -233,6 +233,10 @@ export interface paths {
      */
     post: operations["store_pickups_lookup"];
   };
+  "/api/store/profile/": {
+    get: operations["store_profile_retrieve"];
+    patch: operations["store_profile_partial_update"];
+  };
 }
 
 export type webhooks = Record<string, never>;
@@ -532,6 +536,35 @@ export interface components {
       street_number: string;
       unit: string | null;
     };
+    ManagerStoreProfile: {
+      /** Ville */
+      city: string;
+      /**
+       * Courriel
+       * Format: email
+       */
+      email: string;
+      /** Format: uuid */
+      id: string;
+      /** Actif */
+      is_active: boolean;
+      /** Nom du magasin */
+      name: string;
+      opening_hours: components["schemas"]["ProfileOpeningHours"];
+      opening_hours_version: string;
+      /** Téléphone */
+      phone: string;
+      /** Instructions pour la cueillette */
+      pickup_instructions: string | null;
+      /** Code postal */
+      postal_code: string;
+      /** Rue */
+      street_name: string;
+      /** Numéro civique */
+      street_number: string;
+      /** App. */
+      unit: string | null;
+    };
     MemberEditInput: {
       /** Format: date */
       date_of_birth: string;
@@ -751,6 +784,12 @@ export interface components {
       };
       message: string;
     };
+    PatchedManagerStoreProfileUpdate: {
+      email?: string;
+      opening_hours?: components["schemas"]["ProfileWeek"];
+      phone?: string;
+      pickup_instructions?: string | null;
+    };
     /**
      * @description Admin view of a category (US-35): all fields, including inactive ones.
      *
@@ -866,6 +905,27 @@ export interface components {
         [key: string]: string[];
       };
       message: string;
+    };
+    /** @description Unset and legacy schedules read as nullable days plus inherited notes. */
+    ProfileOpeningHours: {
+      fri: components["schemas"]["DayHours"] | null;
+      mon: components["schemas"]["DayHours"] | null;
+      notes: string | null;
+      sat: components["schemas"]["DayHours"] | null;
+      sun: components["schemas"]["DayHours"] | null;
+      thu: components["schemas"]["DayHours"] | null;
+      tue: components["schemas"]["DayHours"] | null;
+      wed: components["schemas"]["DayHours"] | null;
+    };
+    /** @description A replacement week has seven days and never accepts inherited notes. */
+    ProfileWeek: {
+      fri: components["schemas"]["DayHours"] | null;
+      mon: components["schemas"]["DayHours"] | null;
+      sat: components["schemas"]["DayHours"] | null;
+      sun: components["schemas"]["DayHours"] | null;
+      thu: components["schemas"]["DayHours"] | null;
+      tue: components["schemas"]["DayHours"] | null;
+      wed: components["schemas"]["DayHours"] | null;
     };
     /**
      * @description * `QC` - QC
@@ -2596,6 +2656,91 @@ export interface operations {
       409: {
         content: {
           "application/json": components["schemas"]["PickupError"];
+        };
+      };
+    };
+  };
+  store_profile_retrieve: {
+    responses: {
+      200: {
+        content: {
+          "application/json": components["schemas"]["ManagerStoreProfile"];
+        };
+      };
+      400: {
+        content: {
+          "application/json": components["schemas"]["PartnerApplicationError"];
+        };
+      };
+      401: {
+        content: {
+          "application/json": components["schemas"]["PartnerApplicationError"];
+        };
+      };
+      403: {
+        content: {
+          "application/json": components["schemas"]["PartnerApplicationError"];
+        };
+      };
+      404: {
+        content: {
+          "application/json": components["schemas"]["PartnerApplicationError"];
+        };
+      };
+      409: {
+        content: {
+          "application/json": components["schemas"]["PartnerApplicationError"];
+        };
+      };
+    };
+  };
+  store_profile_partial_update: {
+    parameters: {
+      header?: {
+        /** @description Account that edited the draft; a session mismatch returns 409. */
+        "X-Account-Id"?: string;
+        /** @description Original hours token; stale hour edits return 409. */
+        "X-Opening-Hours-Version"?: string;
+        /** @description Store captured with the draft; reassignment returns 409. */
+        "X-Store-Id"?: string;
+      };
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["PatchedManagerStoreProfileUpdate"];
+        "application/x-www-form-urlencoded": components["schemas"]["PatchedManagerStoreProfileUpdate"];
+        "multipart/form-data": components["schemas"]["PatchedManagerStoreProfileUpdate"];
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": components["schemas"]["ManagerStoreProfile"];
+        };
+      };
+      400: {
+        content: {
+          "application/json": components["schemas"]["PartnerApplicationError"];
+        };
+      };
+      401: {
+        content: {
+          "application/json": components["schemas"]["PartnerApplicationError"];
+        };
+      };
+      403: {
+        content: {
+          "application/json": components["schemas"]["PartnerApplicationError"];
+        };
+      };
+      404: {
+        content: {
+          "application/json": components["schemas"]["PartnerApplicationError"];
+        };
+      };
+      409: {
+        content: {
+          "application/json": components["schemas"]["PartnerApplicationError"];
         };
       };
     };
