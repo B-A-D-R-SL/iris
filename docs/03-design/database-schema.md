@@ -477,7 +477,7 @@ Goods offered by an active store.
 | pickup_end | datetime | — | Pickup window end. |
 | best_before | date | — | Required for food: on or after the pickup end date (Montréal time) plus `listing_safety.best_before_margin_days`; non-food bypasses this safety check. Nullable. |
 | photo_ref | string | — | Optional stored photo reference. Nullable. |
-| estimated_value_cents | integer | — | Optional estimated value in cents. Nullable. |
+| estimated_value_cents | integer | — | Optional estimated value of one unit, in cents. Nullable: null means the category's `default_value_cents` applies (BR-LIST-006). |
 | status | string | — | `published`, `closed` or `cancelled`; sold out is derived from stock counters. |
 | safe_confirmed_by | reference | Foreign key | Person who confirmed listing safety. |
 | safe_confirmed_at | datetime | — | Safety confirmation time. |
@@ -914,7 +914,7 @@ erDiagram
         datetime pickup_end "Pickup window end."
         date best_before "Required for food: on or after the pickup end date (Montréal time) plus listing_safety.best_before_margin_days; non-food bypasses this safety check. Nullable."
         string photo_ref "Optional stored photo reference. Nullable."
-        bigint estimated_value_cents "Optional estimated value in cents. Nullable."
+        bigint estimated_value_cents "Optional estimated value of one unit in cents. Nullable."
         string status "published, closed or cancelled; sold out is derived from stock counters."
         uuid safe_confirmed_by FK "Person who confirmed listing safety."
         datetime safe_confirmed_at "Safety confirmation time."

@@ -351,7 +351,7 @@ the counter (BR-HH-ACCOUNT-002).
 Every listing belongs to exactly one active category. The category decides two things:
 
 - **Food or not:** a listing in a food category needs a best-before date on or after the pickup end date (margin `best_before_margin_days` in rule type `listing_safety`, default 0 days *(setting)*).
-- **Default value:** intended for reports: when a store leaves the estimated value empty, the listing would be valued at the category's default value × quantity. Release 1 stores `default_value_cents` on each category but never applies it: a listing without an estimated value keeps it empty, and there are no reports yet.
+- **Default value:** the estimated value of one unit in this category, for reports. When a store leaves a listing's estimated value empty, the listing is valued at the category's default value × quantity (BR-LIST-006, US-40).
 
 The `code` is the stable identifier used by the API, the database and the partner application form (`goods_categories`); it never changes once a category is in use. Admins can rename or deactivate a category, but a category in use cannot be deleted, only deactivated (US-35). Screens show the name in the user's language.
 
@@ -436,6 +436,18 @@ The listings owner and reviewers must confirm them before merge.
 
 Visibility is decided only in `listings.queries.visible_listings`; the end of
 the day comes from `backend/modules/listings/domain/browsing.py`.
+
+### Valuation rules (US-40)
+
+The following rule ID is introduced for review with US-40 (#511).
+The listings owner and reviewers must confirm it before merge.
+
+| Rule ID | Business rule |
+| --- | --- |
+| BR-LIST-006 | A listing's estimated value is the value of one unit. When the store leaves it empty, the category's default value is used instead; a typed $0 stays $0. The default is applied when the value is read and never saved on the listing, so changing a category's default re-values the listings that have no value of their own. A listing is worth its unit value × quantity. |
+
+The rule is in `backend/modules/listings/domain/valuation.py`; reports read
+the values through `listings.queries.estimated_values` (US-72).
 
 ## Reserving (US-41)
 
