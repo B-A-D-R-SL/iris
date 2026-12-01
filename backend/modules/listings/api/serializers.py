@@ -52,7 +52,14 @@ class NewListingSerializer(serializers.Serializer):
     pickup_start = AwareDateTimeField()
     pickup_end = AwareDateTimeField()
     best_before = serializers.DateField(required=False, allow_null=True)
-    estimated_value_cents = serializers.IntegerField(required=False, allow_null=True)
+    estimated_value_cents = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        help_text=(
+            "Estimated value of one unit, in cents. Leave empty to use the "
+            "category's default value."
+        ),
+    )
     safe_and_allowed = serializers.BooleanField()
     photo = PhotoUploadField(required=False, allow_null=True)
 

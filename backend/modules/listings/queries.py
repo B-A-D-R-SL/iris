@@ -12,6 +12,7 @@ from django.utils import timezone
 from modules.categories import queries as category_queries
 from modules.listings.domain.browsing import end_of_local_day
 from modules.listings.domain.safety import read_settings
+from modules.listings.domain.valuation import unit_value_cents, value_cents
 from modules.listings.models import Listing, ListingStatus
 from modules.listings.photo_storage import read_urls
 from modules.rules import queries as rule_queries
@@ -217,6 +218,36 @@ def pickup_window_of(listing_ref: Any) -> dict[str, Subquery]:
         "pickup_start": Subquery(listing.values("pickup_start")[:1]),
         "pickup_end": Subquery(listing.values("pickup_end")[:1]),
     }
+
+
+def estimated_values(listing_ids: Iterable[UUID]) -> dict[UUID, dict[str, Any]]:
+    """The estimated value of each listing, by listing ID (US-40, BR-LIST-006).
+
+    Each entry has ``unit_value_cents`` (the store's value per unit, or the
+    category default when it left the value empty), ``total_value_cents``
+    (unit value times ``quantity_total``), ``is_default`` and
+    ``category_code``. Every status counts, so reports (US-72) can value goods
+    from closed listings. IDs that match no listing are left out. One query.
+    """
+    rows = Listing.objects.filter(pk__in=list(listing_ids)).values(
+        "id",
+        "estimated_value_cents",
+        "quantity_total",
+        category_code=F("category__code"),
+        category_default=F("category__default_value_cents"),
+    )
+    values: dict[UUID, dict[str, Any]] = {}
+    for row in rows:
+        unit_value = unit_value_cents(
+            row["estimated_value_cents"], row["category_default"]
+        )
+        values[row["id"]] = {
+            "unit_value_cents": unit_value,
+            "total_value_cents": value_cents(unit_value, row["quantity_total"]),
+            "is_default": row["estimated_value_cents"] is None,
+            "category_code": row["category_code"],
+        }
+    return values
 
 
 def reserved_listing_details(

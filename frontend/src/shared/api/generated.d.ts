@@ -637,6 +637,7 @@ export interface components {
       best_before?: string | null;
       category: string;
       description?: string | null;
+      /** @description Estimated value of one unit, in cents. Leave empty to use the category's default value. */
       estimated_value_cents?: number | null;
       /** @default 1 */
       max_per_household?: number;

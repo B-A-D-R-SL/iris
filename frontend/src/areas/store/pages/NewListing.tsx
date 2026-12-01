@@ -84,7 +84,7 @@ function NewListingForm({ categories }: { categories: readonly Category[] }) {
         <PhotoSection form={form} />
         <DetailsSection form={form} categories={categories} onCategory={chooseCategory} />
         <PickupWindowSection form={form} />
-        <ConfirmSection form={form} isFood={isFood(form.values.category)} />
+        <ConfirmSection form={form} categories={categories} />
       </Stack>
       <div className={classes.publishBar}>
         <Button type="submit" fullWidth loading={mutation.isPending}>
