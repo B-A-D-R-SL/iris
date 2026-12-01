@@ -48,8 +48,6 @@ function layerRule(layer) {
 const OVER_THE_LIMIT = {
   // No issue yet: listed in the FIX-13 pull request.
   "src/areas/household/pages/ListingDetail.tsx": { lines: 70 },
-  "src/areas/public/pages/PartnerApply.tsx": { lines: 329 },
-  "src/areas/staff/pages/PartnerApplications.tsx": { lines: 275, complexity: 22 },
   "src/areas/staff/pages/WalkIn/HolderStep.tsx": { lines: 71 },
   "src/areas/staff/pages/WalkIn/MembersStep.tsx": { lines: 87 },
   "src/areas/staff/pages/WalkIn/ReviewStep.tsx": { lines: 57 },

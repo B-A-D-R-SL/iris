@@ -14,94 +14,17 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { csrfToken } from "../../../shared/api/csrf";
-import type { components } from "../../../shared/api/generated";
 import { logger } from "../../../shared/logger";
 import { EmptyState, ErrorState, LoadingState, Notice } from "../../../shared/ui";
+import {
+  DecisionFailed,
+  decide,
+  listApplications,
+  type Application,
+  type Decision,
+} from "./partnerApplicationsApi";
 
-type Application = components["schemas"]["StaffPartnerApplication"];
-type Page = components["schemas"]["PaginatedStaffPartnerApplicationList"];
-type Decision = "approve" | "reject";
-const endpoint = "/api/staff/partner-applications/";
-
-class DecisionFailed extends Error {
-  readonly status: number;
-
-  constructor(status: number, message = "") {
-    super(message);
-    this.name = "DecisionFailed";
-    this.status = status;
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** Read public client-error messages; server failures use translated fallback text. */
-async function decisionFailure(response: Response): Promise<DecisionFailed> {
-  if (![400, 403, 404, 409].includes(response.status)) return new DecisionFailed(response.status);
-  let data: unknown;
-  try {
-    data = await response.json();
-  } catch {
-    logger.warning("partner_application_response_invalid");
-    return new DecisionFailed(response.status);
-  }
-  if (
-    !isRecord(data) ||
-    typeof data.code !== "string" ||
-    typeof data.message !== "string" ||
-    !isRecord(data.fields)
-  ) {
-    logger.warning("partner_application_response_invalid");
-    return new DecisionFailed(response.status);
-  }
-  const messages = Object.values(data.fields).flatMap((value) =>
-    Array.isArray(value) && value.every((message) => typeof message === "string")
-      ? value.filter((message: string) => message.trim())
-      : [],
-  );
-  return new DecisionFailed(response.status, messages.join(" ") || data.message);
-}
-
-async function listApplications(status: string, page: number): Promise<Page> {
-  const params = new URLSearchParams({ page: String(page) });
-  if (status) params.set("status", status);
-  const response = await fetch(`${endpoint}?${params}`, { credentials: "same-origin" });
-  if (!response.ok) throw new Error("Unable to load applications");
-  return response.json() as Promise<Page>;
-}
-async function decide(
-  application: Application,
-  decision: Decision,
-  reason: string,
-  language: string,
-) {
-  const token = csrfToken();
-  // Django's locale cookie takes precedence over Accept-Language.
-  document.cookie = `django_language=${language}; Path=/; SameSite=Lax`;
-  const response = await fetch(`${endpoint}${encodeURIComponent(application.id)}/${decision}/`, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: {
-      "Content-Type": "application/json",
-      "Accept-Language": language,
-      ...(token ? { "X-CSRFToken": token } : {}),
-    },
-    body: JSON.stringify(decision === "reject" ? { reason: reason.trim() } : {}),
-  });
-  if (!response.ok) throw await decisionFailure(response);
-  return response.json() as Promise<Application>;
-}
-// Size/complexity exception: the 22 AST branches include alternative query states,
-// localized detail fallbacks and guarded modal/drawer transitions. Keep these UI
-// alternatives with their single selection/mutation state owner so pending-close,
-// page-reset and cache-invalidation behavior can be reviewed as one workflow.
-// Eligibility itself comes from the API's can_decide flag.
-export function PartnerApplications() {
-  const { t, i18n } = useTranslation();
-  const queryClient = useQueryClient();
+function useReviewState() {
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Application | null>(null);
@@ -109,14 +32,30 @@ export function PartnerApplications() {
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [outcome, setOutcome] = useState<"success" | "error" | null>(null);
-  const query = useQuery({
-    queryKey: ["partner-applications", status, page],
-    queryFn: () => listApplications(status, page),
-    gcTime: 0,
-  });
-  const mutation = useMutation({
+  return {
+    status,
+    setStatus,
+    page,
+    setPage,
+    selected,
+    setSelected,
+    decision,
+    setDecision,
+    reason,
+    setReason,
+    reasonError,
+    setReasonError,
+    outcome,
+    setOutcome,
+  };
+}
+
+function useDecisionMutation(state: ReturnType<typeof useReviewState>, language: string) {
+  const { reason, setDecision, setSelected, setPage, setReason, setOutcome } = state;
+  const queryClient = useQueryClient();
+  return useMutation({
     mutationFn: ({ application, action }: { application: Application; action: Decision }) =>
-      decide(application, action, reason, i18n.resolvedLanguage === "en" ? "en" : "fr"),
+      decide(application, action, reason, language),
     onSuccess: () => {
       setDecision(null);
       setSelected(null);
@@ -136,11 +75,23 @@ export function PartnerApplications() {
       void queryClient.invalidateQueries({ queryKey: ["partner-applications"] });
     },
   });
-  const key = "store.partnerReview";
+}
+
+function usePartnerApplications() {
+  const { t, i18n } = useTranslation();
+  const state = useReviewState();
+  const { status, page, setDecision, setReasonError } = state;
+  const query = useQuery({
+    queryKey: ["partner-applications", status, page],
+    queryFn: () => listApplications(status, page),
+    gcTime: 0,
+  });
+  const mutation = useDecisionMutation(state, i18n.resolvedLanguage === "en" ? "en" : "fr");
+  const translationKey = "store.partnerReview";
   const failure = mutation.error instanceof DecisionFailed ? mutation.error : null;
   const errorMessage =
     failure?.message ||
-    t(`${key}.${failure?.status === 409 ? "alreadyDecidedMessage" : "errorMessage"}`);
+    t(`${translationKey}.${failure?.status === 409 ? "alreadyDecidedMessage" : "errorMessage"}`);
   const camel = (value: string) =>
     value.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
   const date = (value: string) =>
@@ -155,11 +106,18 @@ export function PartnerApplications() {
       setReasonError(false);
     }
   };
+  return { ...state, t, translationKey, query, mutation, errorMessage, camel, date, closeDecision };
+}
+
+type ReviewState = ReturnType<typeof usePartnerApplications>;
+
+function ReviewPage(state: ReviewState) {
+  const { t, translationKey, status, setStatus, setPage, outcome, errorMessage } = state;
   return (
     <Stack gap="md">
-      <Title order={1}>{t(`${key}.title`)}</Title>
+      <Title order={1}>{t(`${translationKey}.title`)}</Title>
       <Select
-        label={t(`${key}.filter`)}
+        label={t(`${translationKey}.filter`)}
         value={status}
         allowDeselect={false}
         onChange={(value) => {
@@ -167,210 +125,286 @@ export function PartnerApplications() {
           setPage(1);
         }}
         data={[
-          { value: "", label: t(`${key}.all`) },
+          { value: "", label: t(`${translationKey}.all`) },
           ...(["submitted", "approved", "rejected"] as const).map((value) => ({
             value,
-            label: t(`${key}.${value}`),
+            label: t(`${translationKey}.${value}`),
           })),
         ]}
       />
       {outcome && (
-        <Notice type={outcome} title={t(`${key}.${outcome}`)}>
-          {outcome === "error" ? errorMessage : t(`${key}.successMessage`)}
+        <Notice type={outcome} title={t(`${translationKey}.${outcome}`)}>
+          {outcome === "error" ? errorMessage : t(`${translationKey}.successMessage`)}
         </Notice>
       )}
+      <ApplicationList {...state} />
+      <ApplicationDrawer {...state} />
+      <DecisionModal {...state} />
+    </Stack>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div>
+      <Text fw={600}>{label}</Text>
+      <Text style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{value || "—"}</Text>
+    </div>
+  );
+}
+
+function applicationAddress(application: Application) {
+  return [
+    application.street_number,
+    application.street_name,
+    application.unit,
+    application.city,
+    application.postal_code,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function ApplicationDetails(state: ReviewState) {
+  const { selected, t, translationKey, date, camel } = state;
+  if (!selected) return null;
+  return (
+    <>
+      {(
+        [
+          ["status", t(`${translationKey}.${selected.status}`)],
+          ["received", date(selected.created_at)],
+          [
+            "businessType",
+            t(`store.partnerApplication.businessTypes.${camel(selected.business_type)}`),
+          ],
+          ["neq", selected.neq],
+          ["website", selected.website],
+          ["address", applicationAddress(selected)],
+          ["contact", `${selected.contact_first_name} ${selected.contact_last_name}`],
+          ["contactRole", selected.contact_role],
+          ["email", selected.contact_email],
+          ["phone", selected.contact_phone],
+          [
+            "categories",
+            selected.goods_categories
+              .map((code) => t(`listing.categories.${camel(code)}`, { defaultValue: code }))
+              .join(", "),
+          ],
+          [
+            "frequency",
+            t(`store.partnerApplication.donationFrequency.${selected.expected_frequency}`),
+          ],
+          ["hours", selected.opening_hours],
+          ["message", selected.message],
+          [
+            "language",
+            t(`${translationKey}.${selected.language === "en" ? "languageEn" : "languageFr"}`),
+          ],
+          ["reason", selected.decision_reason],
+          ["decided", selected.decided_at ? date(selected.decided_at) : null],
+        ] as [string, string | null][]
+      ).map(([label, value]) => (
+        <DetailRow key={label} label={t(`${translationKey}.${label}`)} value={value} />
+      ))}
+    </>
+  );
+}
+function ApplicationRows({
+  applications,
+  ...state
+}: ReviewState & { applications: Application[] }) {
+  const { t, translationKey, date, setSelected, setOutcome } = state;
+  return (
+    <>
+      {applications.map((item) => (
+        <Table.Tr key={item.id}>
+          <Table.Td>{item.business_name}</Table.Td>
+          <Table.Td>{item.contact_email}</Table.Td>
+          <Table.Td>{t(`${translationKey}.${item.status}`)}</Table.Td>
+          <Table.Td>{date(item.created_at)}</Table.Td>
+          <Table.Td>
+            <Button
+              variant="subtle"
+              aria-label={t(`${translationKey}.viewName`, { name: item.business_name })}
+              onClick={() => {
+                setSelected(item);
+                setOutcome(null);
+              }}
+            >
+              {t(`${translationKey}.view`)}
+            </Button>
+          </Table.Td>
+        </Table.Tr>
+      ))}
+    </>
+  );
+}
+function ApplicationsTable(state: ReviewState) {
+  const { t, translationKey, query } = state;
+  if (!query.data) return null;
+  return (
+    <Table.ScrollContainer minWidth={650}>
+      <Table striped highlightOnHover withTableBorder>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>{t(`${translationKey}.business`)}</Table.Th>
+            <Table.Th>{t(`${translationKey}.contact`)}</Table.Th>
+            <Table.Th>{t(`${translationKey}.status`)}</Table.Th>
+            <Table.Th>{t(`${translationKey}.received`)}</Table.Th>
+            <Table.Th>{t(`${translationKey}.actions`)}</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          <ApplicationRows {...state} applications={query.data.results} />
+        </Table.Tbody>
+      </Table>
+    </Table.ScrollContainer>
+  );
+}
+function ApplicationList(state: ReviewState) {
+  const { query, t, translationKey, page, setPage } = state;
+  return (
+    <>
       {query.isPending ? (
         <LoadingState />
       ) : query.isError ? (
         <ErrorState onRetry={() => void query.refetch()} />
       ) : !query.data.results.length ? (
-        <EmptyState title={t(`${key}.empty`)} />
+        <EmptyState title={t(`${translationKey}.empty`)} />
       ) : (
         <>
-          <Table.ScrollContainer minWidth={650}>
-            <Table striped highlightOnHover withTableBorder>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>{t(`${key}.business`)}</Table.Th>
-                  <Table.Th>{t(`${key}.contact`)}</Table.Th>
-                  <Table.Th>{t(`${key}.status`)}</Table.Th>
-                  <Table.Th>{t(`${key}.received`)}</Table.Th>
-                  <Table.Th>{t(`${key}.actions`)}</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {query.data.results.map((item) => (
-                  <Table.Tr key={item.id}>
-                    <Table.Td>{item.business_name}</Table.Td>
-                    <Table.Td>{item.contact_email}</Table.Td>
-                    <Table.Td>{t(`${key}.${item.status}`)}</Table.Td>
-                    <Table.Td>{date(item.created_at)}</Table.Td>
-                    <Table.Td>
-                      <Button
-                        variant="subtle"
-                        aria-label={t(`${key}.viewName`, { name: item.business_name })}
-                        onClick={() => {
-                          setSelected(item);
-                          setOutcome(null);
-                        }}
-                      >
-                        {t(`${key}.view`)}
-                      </Button>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+          <ApplicationsTable {...state} />
           <Group>
             <Button
               variant="default"
               disabled={!query.data.previous}
               onClick={() => setPage((p) => p - 1)}
             >
-              {t(`${key}.previous`)}
+              {t(`${translationKey}.previous`)}
             </Button>
-            <Text>{t(`${key}.page`, { page })}</Text>
+            <Text>{t(`${translationKey}.page`, { page })}</Text>
             <Button
               variant="default"
               disabled={!query.data.next}
               onClick={() => setPage((p) => p + 1)}
             >
-              {t(`${key}.next`)}
+              {t(`${translationKey}.next`)}
             </Button>
           </Group>
         </>
       )}
-      <Drawer
-        opened={!!selected}
-        onClose={() => setSelected(null)}
-        title={selected?.business_name}
-        position="right"
-        size="lg"
-      >
-        {selected && (
-          <Stack>
-            {(
-              [
-                ["status", t(`${key}.${selected.status}`)],
-                ["received", date(selected.created_at)],
-                [
-                  "businessType",
-                  t(`store.partnerApplication.businessTypes.${camel(selected.business_type)}`),
-                ],
-                ["neq", selected.neq],
-                ["website", selected.website],
-                [
-                  "address",
-                  [
-                    selected.street_number,
-                    selected.street_name,
-                    selected.unit,
-                    selected.city,
-                    selected.postal_code,
-                  ]
-                    .filter(Boolean)
-                    .join(", "),
-                ],
-                ["contact", `${selected.contact_first_name} ${selected.contact_last_name}`],
-                ["contactRole", selected.contact_role],
-                ["email", selected.contact_email],
-                ["phone", selected.contact_phone],
-                [
-                  "categories",
-                  selected.goods_categories
-                    .map((code) => t(`listing.categories.${camel(code)}`, { defaultValue: code }))
-                    .join(", "),
-                ],
-                [
-                  "frequency",
-                  t(`store.partnerApplication.donationFrequency.${selected.expected_frequency}`),
-                ],
-                ["hours", selected.opening_hours],
-                ["message", selected.message],
-                [
-                  "language",
-                  t(`${key}.${selected.language === "en" ? "languageEn" : "languageFr"}`),
-                ],
-                ["reason", selected.decision_reason],
-                ["decided", selected.decided_at ? date(selected.decided_at) : null],
-              ] as [string, string | null][]
-            ).map(([label, value]) => (
-              <div key={label}>
-                <Text fw={600}>{t(`${key}.${label}`)}</Text>
-                <Text style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                  {value || "—"}
-                </Text>
-              </div>
-            ))}
-            {selected.can_decide && (
-              <Group>
-                <Button
-                  onClick={() => {
-                    setReason("");
-                    setReasonError(false);
-                    setDecision("approve");
-                  }}
-                >
-                  {t(`${key}.approve`)}
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setReason("");
-                    setReasonError(false);
-                    setDecision("reject");
-                  }}
-                >
-                  {t(`${key}.reject`)}
-                </Button>
-              </Group>
-            )}
-          </Stack>
-        )}
-      </Drawer>
-      <Modal
-        opened={!!decision && !!selected}
-        onClose={closeDecision}
-        title={decision ? t(`${key}.${decision}Title`) : ""}
-        closeOnClickOutside={!mutation.isPending}
-        closeOnEscape={!mutation.isPending}
-      >
+    </>
+  );
+}
+function ApplicationDrawer(state: ReviewState) {
+  const { selected, setSelected, setReason, setReasonError, setDecision, t, translationKey } =
+    state;
+  return (
+    <Drawer
+      opened={!!selected}
+      onClose={() => setSelected(null)}
+      title={selected?.business_name}
+      position="right"
+      size="lg"
+    >
+      {selected && (
         <Stack>
-          <Text>{t(`${key}.confirm`, { name: selected?.business_name })}</Text>
-          {decision === "reject" && (
-            <Textarea
-              label={t(`${key}.reason`)}
-              required
-              maxLength={500}
-              value={reason}
-              error={reasonError ? t(`${key}.reasonRequired`) : undefined}
-              onChange={(e) => {
-                setReason(e.currentTarget.value);
-                setReasonError(false);
-              }}
-            />
+          <ApplicationDetails {...state} />
+          {selected.can_decide && (
+            <Group>
+              <Button
+                onClick={() => {
+                  setReason("");
+                  setReasonError(false);
+                  setDecision("approve");
+                }}
+              >
+                {t(`${translationKey}.approve`)}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setReason("");
+                  setReasonError(false);
+                  setDecision("reject");
+                }}
+              >
+                {t(`${translationKey}.reject`)}
+              </Button>
+            </Group>
           )}
-          <Group justify="flex-end">
-            <Button variant="default" disabled={mutation.isPending} onClick={closeDecision}>
-              {t(`${key}.cancel`)}
-            </Button>
-            <Button
-              loading={mutation.isPending}
-              onClick={() => {
-                if (!selected || !decision) return;
-                if (decision === "reject" && !reason.trim()) {
-                  setReasonError(true);
-                  return;
-                }
-                mutation.mutate({ application: selected, action: decision });
-              }}
-            >
-              {decision && t(`${key}.${decision}`)}
-            </Button>
-          </Group>
         </Stack>
-      </Modal>
+      )}
+    </Drawer>
+  );
+}
+function DecisionModal(state: ReviewState) {
+  const { decision, selected, closeDecision, mutation, t, translationKey } = state;
+  return (
+    <Modal
+      opened={!!decision && !!selected}
+      onClose={closeDecision}
+      title={decision ? t(`${translationKey}.${decision}Title`) : ""}
+      closeOnClickOutside={!mutation.isPending}
+      closeOnEscape={!mutation.isPending}
+    >
+      <DecisionContent {...state} />
+    </Modal>
+  );
+}
+function DecisionContent(state: ReviewState) {
+  const {
+    decision,
+    selected,
+    reason,
+    setReason,
+    reasonError,
+    setReasonError,
+    mutation,
+    closeDecision,
+    t,
+    translationKey,
+  } = state;
+  return (
+    <Stack>
+      <Text>{t(`${translationKey}.confirm`, { name: selected?.business_name })}</Text>
+      {decision === "reject" && (
+        <Textarea
+          label={t(`${translationKey}.reason`)}
+          required
+          maxLength={500}
+          value={reason}
+          error={reasonError ? t(`${translationKey}.reasonRequired`) : undefined}
+          onChange={(e) => {
+            setReason(e.currentTarget.value);
+            setReasonError(false);
+          }}
+        />
+      )}
+      <Group justify="flex-end">
+        <Button variant="default" disabled={mutation.isPending} onClick={closeDecision}>
+          {t(`${translationKey}.cancel`)}
+        </Button>
+        <Button
+          loading={mutation.isPending}
+          onClick={() => {
+            if (!selected || !decision) return;
+            if (decision === "reject" && !reason.trim()) {
+              setReasonError(true);
+              return;
+            }
+            mutation.mutate({ application: selected, action: decision });
+          }}
+        >
+          {decision && t(`${translationKey}.${decision}`)}
+        </Button>
+      </Group>
     </Stack>
   );
+}
+
+export function PartnerApplications() {
+  const state = usePartnerApplications();
+  return <ReviewPage {...state} />;
 }
