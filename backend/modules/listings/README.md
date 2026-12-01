@@ -1,7 +1,8 @@
 # Listings module
 
 **Owner pair:** Goods
-**Status:** Posting (US-33), safety checks (US-34) and browsing queries (US-36) implemented
+**Status:** Posting (US-33), safety checks (US-34), browsing queries (US-36) and
+estimated values (US-40) implemented
 
 Photo uploads use the configured private Azure/Azurite adapter (FIX-02), with
 Pillow processing, compensating cleanup and five-minute read links on authorized
@@ -52,6 +53,11 @@ Own the listings feature boundary within the Iris modular monolith.
 - `queries.pickup_window_of(listing_ref)` (US-48): the listing's
   `pickup_start` and `pickup_end` as subqueries, so reservations can sort a
   household's history by pickup window without reading this module's tables.
+- `queries.estimated_values(listing_ids)` (US-40): each listing's
+  `unit_value_cents` (the store's value per unit, or the category default when
+  it left it empty), `total_value_cents` (× `quantity_total`), `is_default` and
+  `category_code`, any status, by listing ID, in one query (BR-LIST-006). For
+  the value-redistributed report (US-72).
 - `queries.reserved_listing_details(listing_ids)` (US-48): title, unit and
   store (the same `store_*` names as a browse card) of each listing, any
   status, by listing ID: one query for a page of history.
