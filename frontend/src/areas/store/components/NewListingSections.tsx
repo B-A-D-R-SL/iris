@@ -10,7 +10,14 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Category } from "../../../features/categories/api";
-import { DateField, FileUpload, IntegerField, MoneyField, TextField } from "../../../shared/forms";
+import {
+  DateField,
+  FileUpload,
+  formatMoney,
+  IntegerField,
+  MoneyField,
+  TextField,
+} from "../../../shared/forms";
 import { Notice } from "../../../shared/ui";
 import classes from "../pages/NewListing.module.css";
 import { PHOTO_TYPES, type ListingFormValues, type PickupDay } from "../pages/newListingForm";
@@ -210,9 +217,27 @@ export function PickupWindowSection({ form }: { form: ListingForm }) {
   );
 }
 
+interface ConfirmSectionProps {
+  form: ListingForm;
+  /** The categories offered; the chosen one decides best before and the value hint. */
+  categories: readonly Category[];
+}
+
 /** Best before (food only), the estimated value, and the safe-and-allowed confirmation. */
-export function ConfirmSection({ form, isFood }: { form: ListingForm; isFood: boolean }) {
-  const { t } = useTranslation();
+export function ConfirmSection({ form, categories }: ConfirmSectionProps) {
+  const { t, i18n } = useTranslation();
+  const category = categories.find((c) => c.code === form.values.category);
+  const isFood = category?.is_food ?? false;
+  // The value is per unit; left empty, the category's default applies (US-40).
+  const valueHelp =
+    category === undefined
+      ? t("store.newListing.estimatedValueHelpNoCategory")
+      : t("store.newListing.estimatedValueHelp", {
+          amount: formatMoney(
+            category.default_value_cents,
+            i18n.resolvedLanguage === "en" ? "en" : "fr",
+          ),
+        });
   return (
     <>
       {/* No minDate: an earlier date stays visible with its explanation (SET-11 step 4a). */}
@@ -225,6 +250,7 @@ export function ConfirmSection({ form, isFood }: { form: ListingForm; isFood: bo
       )}
       <MoneyField
         label={t("store.newListing.estimatedValue")}
+        description={valueHelp}
         optional
         allowNegative
         {...form.getInputProps("estimatedValue")}

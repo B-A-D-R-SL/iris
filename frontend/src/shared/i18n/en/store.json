@@ -118,6 +118,8 @@
       "bestBefore": "Best before",
       "photo": "Photo",
       "estimatedValue": "Estimated value",
+      "estimatedValueHelp": "Per unit. Leave empty to use the category value: {{amount}} per unit.",
+      "estimatedValueHelpNoCategory": "Per unit. Leave empty to use the category value.",
       "safeAndAllowed": "I confirm these goods are safe and allowed",
       "photoButton": "Take or choose a photo",
       "titlePlaceholder": "e.g. Day-old bread",
