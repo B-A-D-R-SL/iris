@@ -118,6 +118,8 @@
       "bestBefore": "Meilleur avant",
       "photo": "Photo",
       "estimatedValue": "Valeur estimée",
+      "estimatedValueHelp": "Par unité. Laissez vide pour utiliser la valeur de la catégorie : {{amount}} par unité.",
+      "estimatedValueHelpNoCategory": "Par unité. Laissez vide pour utiliser la valeur de la catégorie.",
       "safeAndAllowed": "Je confirme que ces produits sont sécuritaires et permis",
       "photoButton": "Prendre ou choisir une photo",
       "titlePlaceholder": "Ex. : Pains de la veille",

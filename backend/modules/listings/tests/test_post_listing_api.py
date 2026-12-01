@@ -19,6 +19,7 @@ from rest_framework.test import APIClient
 from modules.listings import services
 from modules.listings.domain.posting import Refusal
 from modules.listings.models import Listing
+from modules.listings.queries import estimated_values
 from modules.listings.tests.factories import ListingFactory
 from modules.rules.domain.schemas import DEFAULT_RULE_VALUES
 from modules.rules.models import RuleSetVersion
@@ -101,6 +102,41 @@ def test_us33_api_defaults_quantity_and_keeps_optional_values(
     assert saved.unit == "bundle"
     assert saved.max_per_household == 2
     assert saved.estimated_value_cents == 1250
+
+
+# rule: BR-LIST-006
+@pytest.mark.parametrize(
+    ("typed", "expected_unit_value", "is_default"),
+    [
+        pytest.param(None, 500, True, id="left out uses the category default"),
+        pytest.param(200, 200, False, id="the store's value per unit"),
+    ],
+)
+def test_us40_api_posted_value_is_read_per_unit(
+    posting_case: SimpleNamespace,
+    posting_client: APIClient,
+    typed: int | None,
+    expected_unit_value: int,
+    is_default: bool,
+) -> None:
+    posting_case.category.default_value_cents = 500
+    posting_case.category.save()
+    data = payload(posting_case)
+    if typed is not None:
+        data["estimated_value_cents"] = typed
+
+    response = posting_client.post(reverse("store-listing-create"), data, format="json")
+
+    assert response.status_code == 201
+    assert response.json()["estimated_value_cents"] == typed
+    saved = Listing.objects.get()
+    assert saved.estimated_value_cents == typed  # the default is never saved
+    assert estimated_values([saved.pk])[saved.pk] == {
+        "unit_value_cents": expected_unit_value,
+        "total_value_cents": expected_unit_value * posting_case.data.quantity,
+        "is_default": is_default,
+        "category_code": posting_case.category.code,
+    }
 
 
 @pytest.mark.parametrize(
@@ -393,6 +429,11 @@ def test_us33_schema_documents_post_and_errors(client: Client) -> None:
         schema["components"]["schemas"]["NewListing"]["properties"]["photo"]["format"]
         == "binary"
     )
+    # US-40: the API says the value is per unit, with the category default.
+    value = schema["components"]["schemas"]["NewListing"]["properties"][
+        "estimated_value_cents"
+    ]
+    assert "one unit" in value["description"]
     posted_listing = schema["components"]["schemas"]["PostedListing"]
     assert "photo_ref" not in posted_listing["properties"]
     assert "photo_ref" not in posted_listing.get("required", [])

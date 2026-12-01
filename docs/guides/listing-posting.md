@@ -140,7 +140,7 @@ versions rather than hard-coding these limits into its validation flow.
 | Quantity | Integer from 1 to 999; defaults to 1. |
 | Unit | `item` or `bundle`; defaults to `item`. |
 | Household limit | Integer from 1 to 10; defaults to 1. |
-| Estimated value | Optional integer cents, from 0 to 100,000. Omission stays null; this service does not apply a category value automatically. |
+| Estimated value | Optional integer cents per unit, from 0 to 100,000. Omission stays null: posting never fills in the category value. `queries.estimated_values` applies the category default when the value is read (US-40, BR-LIST-006). |
 | Pickup start | Between now and seven days ahead. |
 | Pickup duration | 30 minutes to 12 hours. |
 | Pickup datetimes | Must include a timezone offset; responses use UTC. Elapsed-time checks account for daylight-saving changes. |

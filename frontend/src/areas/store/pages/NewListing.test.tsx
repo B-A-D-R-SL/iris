@@ -274,3 +274,38 @@ it("Post a listing (US-33) works in English and asks the server for English mess
   const call = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
   expect(call?.[1]?.headers).toMatchObject({ "Accept-Language": "en" });
 });
+
+it("Estimated value per listing (US-40) explains the value is per unit, with the category's default", async () => {
+  const fetchMock = mockApi();
+  await renderForm();
+
+  // The hint belongs to the field, so screen readers announce it with the label.
+  const value = screen.getByLabelText(/Valeur estimée/);
+  expect(value).toHaveAccessibleDescription(
+    "Par unité. Laissez vide pour utiliser la valeur de la catégorie.",
+  );
+
+  // French amounts put a non-breaking space before "$".
+  await chooseCategory("Boulangerie");
+  expect(value).toHaveAccessibleDescription(
+    /^Par unité\. Laissez vide pour utiliser la valeur de la catégorie : 4,00\s\$ par unité\.$/,
+  );
+  await chooseCategory("Hygiène personnelle");
+  expect(value).toHaveAccessibleDescription(
+    /^Par unité\. Laissez vide pour utiliser la valeur de la catégorie : 3,00\s\$ par unité\.$/,
+  );
+
+  await act(async () => {
+    await i18n.changeLanguage("en");
+  });
+  expect(screen.getByLabelText(/Estimated value/)).toHaveAccessibleDescription(
+    "Per unit. Leave empty to use the category value: $3.00 per unit.",
+  );
+
+  // Left empty, nothing is filled in for the store: the server applies the default.
+  await userEvent.type(screen.getByLabelText("Title"), "Savon");
+  await userEvent.click(screen.getByRole("checkbox", { name: /safe and allowed/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Publish the listing" }));
+  expect(await screen.findByText("Listing published")).toBeVisible();
+  expect(postedBody(fetchMock).estimated_value_cents).toBeNull();
+});
