@@ -156,7 +156,10 @@ describe("Partner application server refusals", () => {
         {
           code: "validation_error",
           message: "Corrigez",
-          fields: { contact_email: ["Courriel déjà utilisé."] },
+          fields: {
+            contact_email: ["Courriel déjà utilisé."],
+            business_name: ["Nom déjà utilisé."],
+          },
         },
         { status: 400 },
       ),
@@ -167,7 +170,9 @@ describe("Partner application server refusals", () => {
     await fillForm(user);
     await user.click(screen.getByRole("button", { name: "Envoyer ma demande" }));
     expect(await screen.findByText("Courriel déjà utilisé.")).toBeInTheDocument();
+    expect(screen.getByText("Nom déjà utilisé.")).toBeInTheDocument();
     expect(screen.getByLabelText("Courriel")).toHaveValue("partner@example.test");
+    expect(screen.getByLabelText("Nom de l'entreprise")).toHaveValue("Boulangerie Exemple");
   }, 15000);
   it("shows the duplicate response and supports English", async () => {
     document.cookie = "django_language=fr; Path=/";
