@@ -22,7 +22,7 @@ import {
   listApplications,
   type Application,
   type Decision,
-} from "./partnerApplicationsApi";
+} from "../../../features/stores/partnerApplicationsApi";
 
 function useReviewState() {
   const [status, setStatus] = useState("");
@@ -212,9 +212,17 @@ function ApplicationDetails(state: ReviewState) {
 }
 function ApplicationRows({
   applications,
-  ...state
-}: ReviewState & { applications: Application[] }) {
-  const { t, translationKey, date, setSelected, setOutcome } = state;
+  t,
+  translationKey,
+  date,
+  onSelect,
+}: {
+  applications: Application[];
+  t: ReviewState["t"];
+  translationKey: string;
+  date: (value: string) => string;
+  onSelect: (application: Application) => void;
+}) {
   return (
     <>
       {applications.map((item) => (
@@ -227,10 +235,7 @@ function ApplicationRows({
             <Button
               variant="subtle"
               aria-label={t(`${translationKey}.viewName`, { name: item.business_name })}
-              onClick={() => {
-                setSelected(item);
-                setOutcome(null);
-              }}
+              onClick={() => onSelect(item)}
             >
               {t(`${translationKey}.view`)}
             </Button>
@@ -241,7 +246,7 @@ function ApplicationRows({
   );
 }
 function ApplicationsTable(state: ReviewState) {
-  const { t, translationKey, query } = state;
+  const { t, translationKey, query, date, setSelected, setOutcome } = state;
   if (!query.data) return null;
   return (
     <Table.ScrollContainer minWidth={650}>
@@ -256,7 +261,16 @@ function ApplicationsTable(state: ReviewState) {
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          <ApplicationRows {...state} applications={query.data.results} />
+          <ApplicationRows
+            applications={query.data.results}
+            t={t}
+            translationKey={translationKey}
+            date={date}
+            onSelect={(application) => {
+              setSelected(application);
+              setOutcome(null);
+            }}
+          />
         </Table.Tbody>
       </Table>
     </Table.ScrollContainer>

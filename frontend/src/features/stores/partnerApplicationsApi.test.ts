@@ -1,6 +1,6 @@
 // AI contribution: 50% or more AI-generated
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { logger } from "../../../shared/logger";
+import { logger } from "../../shared/logger";
 import { decide, listApplications, type Application } from "./partnerApplicationsApi";
 
 const application = { id: "test-application" } as Application;

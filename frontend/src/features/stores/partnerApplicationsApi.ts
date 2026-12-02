@@ -1,7 +1,7 @@
 // AI contribution: 50% or more AI-generated
-import { csrfToken } from "../../../shared/api/csrf";
-import type { components } from "../../../shared/api/generated";
-import { logger } from "../../../shared/logger";
+import { csrfToken } from "../../shared/api/csrf";
+import type { components } from "../../shared/api/generated";
+import { logger } from "../../shared/logger";
 
 export type Application = components["schemas"]["StaffPartnerApplication"];
 type Page = components["schemas"]["PaginatedStaffPartnerApplicationList"];
