@@ -101,7 +101,7 @@ logging belong to an agreed audit/privacy policy.
 | --- | --- |
 | BR-INV-001 | Set an invitation's expiry from the active `invitations.expires_after_days` RuleSet, initially **7 days** *(setting)*. The saved expiry is exclusive and later rule versions affect only newly created invitations. Missing or unusable configuration prevents invitation creation. |
 | BR-INV-002 | A valid invitation can be accepted once. Create the user and record acceptance atomically; failed validation does not consume the token. Concurrent acceptance cannot create or overwrite multiple accounts. |
-| BR-INV-003 | Invitations create new active accounts only. Refuse an email already registered to any active or inactive account, case-insensitively, both when issuing and when accepting. The invitation supplies the new account's identity, role and optional store. |
+| BR-INV-003 | Invitations create new active accounts only. Refuse an email already registered to any active or inactive account whose email is confirmed, case-insensitively, both when issuing and when accepting. An online account whose email nobody confirmed is replaced on acceptance instead (BR-SIGNUP-005). The invitation supplies the new account's identity, role and optional store. |
 
 Sources: [US-04 #428](https://github.com/B-A-D-R-SL/iris/issues/428),
 [task #430](https://github.com/B-A-D-R-SL/iris/issues/430), and Leon's

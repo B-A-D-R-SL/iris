@@ -123,7 +123,7 @@ Approval creates the store and invitation, updates the application, and records 
 
 The invitation email is sent after the transaction commits.
 
-Acceptance creates a new active user with the invited identity, role and optional store assignment. An existing active or inactive account with the same email is refused case-insensitively; acceptance never overwrites it or switches the browser session.
+Acceptance creates a new active user with the invited identity, role and optional store assignment. An existing active or inactive account with the same confirmed email is refused case-insensitively; acceptance never overwrites it or switches the browser session. An online account whose email nobody confirmed is replaced instead (BR-SIGNUP-005).
 
 The invitation's expiry is saved when issued, using the active lifetime rule
 (seven days by default). Later rule versions apply only to new invitations.
