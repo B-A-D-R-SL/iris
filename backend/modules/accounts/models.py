@@ -55,6 +55,10 @@ class User(AbstractUser):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    # US-02: not stored. Online signup sets it before saving, so the new account
+    # must confirm its email; every other account's email is trusted on creation.
+    awaits_email_confirmation: bool = False
+
     objects: ClassVar[UserManager] = UserManager()  # type: ignore[assignment]
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS: ClassVar[list[str]] = []
