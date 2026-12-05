@@ -12,6 +12,8 @@ type FrontendEvent =
   | "auth_tab_sync_unavailable"
   | "sign_in_failed_unexpectedly"
   | "sign_out_failed"
+  | "signup_failed_unexpectedly"
+  | "email_confirmation_failed_unexpectedly"
   | "password_reset_request_failed"
   | "password_reset_response_invalid"
   | "invitation_accept_failed_unexpectedly"
