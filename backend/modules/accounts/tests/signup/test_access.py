@@ -42,6 +42,7 @@ def test_signup_requires_csrf() -> None:
     assert not User.objects.filter(email=EMAIL).exists()
 
 
+# rule: BR-SIGNUP-003
 @pytest.mark.parametrize("state", ["active", "inactive", "unconfirmed"])
 def test_existing_email_gets_the_same_answer_and_tells_only_its_owner(
     client: Any,
@@ -82,6 +83,7 @@ def count_hashes(monkeypatch: Any) -> list[str]:
     return passwords
 
 
+# rule: BR-SIGNUP-003
 @pytest.mark.parametrize("existing", [False, True])
 def test_new_and_existing_email_both_hash_the_password_once(
     client: Any, monkeypatch: Any, existing: bool
@@ -94,6 +96,7 @@ def test_new_and_existing_email_both_hash_the_password_once(
     assert hashed == [PASSWORD]
 
 
+# rule: BR-SIGNUP-003
 @pytest.mark.parametrize("existing", [False, True])
 @pytest.mark.parametrize(
     "invalid", [{"accept_terms": False}, {"preferred_language": "de"}]

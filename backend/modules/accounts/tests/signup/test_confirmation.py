@@ -58,6 +58,7 @@ def confirmed() -> bool:
     return bool(EmailAddress.objects.get(email=EMAIL).verified)
 
 
+# rule: BR-SIGNUP-002
 def test_confirmation_email_uses_the_chosen_language_and_the_frontend_link(
     key: str, queued_mail: list[dict[str, Any]]
 ) -> None:
@@ -70,10 +71,7 @@ def test_confirmation_email_uses_the_chosen_language_and_the_frontend_link(
     assert "valid for 24 hours" in message["text"]
 
 
-def test_link_lifetime_setting_matches_the_email(settings: Any) -> None:
-    assert settings.ACCOUNT_EMAIL_CONFIRMATION_EXPIRE_DAYS == 1
-
-
+# rule: BR-SIGNUP-002
 def test_unconfirmed_account_cannot_sign_in(
     key: str, queued_mail: list[dict[str, Any]]
 ) -> None:
@@ -84,6 +82,7 @@ def test_unconfirmed_account_cannot_sign_in(
     assert not confirmed()
 
 
+# rule: BR-SIGNUP-002
 def test_signing_in_after_three_minutes_sends_a_new_link(
     clock: list[float],
     key: str,
@@ -102,6 +101,7 @@ def test_signing_in_after_three_minutes_sends_a_new_link(
     assert confirmation_key(queued_mail[-1])
 
 
+# rule: BR-SIGNUP-002
 @pytest.mark.parametrize(("age", "status"), [(DAY, 401), (DAY + 1, 400)])
 def test_link_is_valid_for_24_hours(
     clock: list[float], key: str, age: int, status: int
@@ -112,6 +112,7 @@ def test_link_is_valid_for_24_hours(
     assert confirmed() is (status == 401)
 
 
+# rule: BR-SIGNUP-002
 def test_expired_link_is_reported_as_invalid_or_expired(
     clock: list[float], key: str
 ) -> None:
@@ -119,6 +120,7 @@ def test_expired_link_is_reported_as_invalid_or_expired(
     assert error_code(verify(Client(), key)) == "invalid_or_expired_key"
 
 
+# rule: BR-SIGNUP-002
 def test_confirming_in_the_browser_that_signed_up_signs_in(
     client: Any, key: str
 ) -> None:
@@ -128,6 +130,7 @@ def test_confirming_in_the_browser_that_signed_up_signs_in(
     assert client.session["_auth_user_id"] == str(User.objects.get(email=EMAIL).pk)
 
 
+# rule: BR-SIGNUP-002
 def test_confirming_in_another_browser_confirms_without_signing_in(key: str) -> None:
     other = Client()
     response = verify(other, key)
@@ -137,6 +140,7 @@ def test_confirming_in_another_browser_confirms_without_signing_in(key: str) -> 
     assert "_auth_user_id" not in other.session
 
 
+# rule: BR-SIGNUP-002
 def test_link_used_twice_is_refused(key: str) -> None:
     assert verify(Client(), key).status_code == 401
     second = verify(Client(), key)
@@ -144,12 +148,14 @@ def test_link_used_twice_is_refused(key: str) -> None:
     assert error_code(second) == "invalid_or_expired_key"
 
 
+# rule: BR-SIGNUP-002
 def test_malformed_key_is_refused() -> None:
     response = verify(Client(), "not-a-key")
     assert response.status_code == 400
     assert error_code(response) == "invalid_or_expired_key"
 
 
+# rule: BR-SIGNUP-002
 @pytest.mark.parametrize("role", ROLES)
 def test_any_signed_in_role_may_use_a_key_and_only_that_account_is_confirmed(
     key: str, role: str
@@ -181,6 +187,7 @@ def test_confirmation_logs_only_the_user_id(
         assert key not in text
 
 
+# rule: BR-SIGNUP-002
 def test_unconfirmed_account_can_request_a_password_reset(
     key: str,
     queued_mail: list[dict[str, Any]],

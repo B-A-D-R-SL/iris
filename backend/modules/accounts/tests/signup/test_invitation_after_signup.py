@@ -14,6 +14,7 @@ from django.db.models import ProtectedError
 from django.db.models.query import QuerySet
 from django.test import Client
 
+from adapters.mailer.fake import get_fake_mailer
 from modules.accounts import queries, services
 from modules.accounts.models import User
 from modules.accounts.roles import UserRole
@@ -24,11 +25,17 @@ from modules.accounts.tests.signup.helpers import (
     sign_up,
     verify,
 )
+from modules.notifications.models import EmailLog
+from modules.notifications.services import queue_set_password_email
+from modules.notifications.tasks import send_email
 
 pytestmark = pytest.mark.django_db
 INVITED_PASSWORD = "Invited-secret-5823!"
+DIRECT_CONTEXT: Any = None  # sent directly, not by the worker
 
 
+# rule: BR-INV-003
+# rule: BR-SIGNUP-005
 def test_invited_account_replaces_an_unconfirmed_sign_up(
     client: Any, issue_invitation: Any
 ) -> None:
@@ -46,12 +53,28 @@ def test_invited_account_replaces_an_unconfirmed_sign_up(
     assert response.json()["data"]["user"]["id"] == str(user.pk)
 
 
-def test_invitation_email_still_goes_out(client: Any, issue_invitation: Any) -> None:
+# rule: BR-INV-003
+# rule: BR-SIGNUP-005
+def test_invitation_email_still_goes_out(
+    client: Any,
+    issue_invitation: Any,
+    queued_mail: list[dict[str, Any]],
+    django_capture_on_commit_callbacks: Any,
+) -> None:
+    """The worker re-checks the invitation before sending (US-18 walk-in path)."""
     sign_up(client)
     token, _ = issue_invitation(email=EMAIL)
-    assert queries.invitation_is_usable(token, EMAIL)
+    with django_capture_on_commit_callbacks(execute=True):
+        log = queue_set_password_email(email=EMAIL, token=token, language="en")
+    send_email(DIRECT_CONTEXT, **queued_mail[-1])
+    log.refresh_from_db()
+    assert log.status == EmailLog.Status.SENT
+    [message] = get_fake_mailer().sent
+    assert f"/invitation/{token}" in message["text"]
 
 
+# rule: BR-INV-003
+# rule: BR-SIGNUP-005
 def test_confirmed_sign_up_keeps_its_email(
     client: Any,
     issue_invitation: Any,
@@ -66,6 +89,8 @@ def test_confirmed_sign_up_keeps_its_email(
     assert error.value.code == "email_already_registered"
 
 
+# rule: BR-INV-003
+# rule: BR-SIGNUP-005
 def test_unconfirmed_account_with_records_is_kept(
     client: Any, issue_invitation: Any, monkeypatch: Any
 ) -> None:
@@ -82,6 +107,8 @@ def test_unconfirmed_account_with_records_is_kept(
     assert User.objects.get(email=EMAIL).role == UserRole.BENEFICIARY
 
 
+# rule: BR-INV-003
+# rule: BR-SIGNUP-005
 def test_email_confirmed_during_acceptance_keeps_the_account(
     client: Any, issue_invitation: Any, monkeypatch: Any
 ) -> None:

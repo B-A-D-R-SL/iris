@@ -22,6 +22,7 @@ LOGIN = "/api/auth/browser/v1/auth/login"
 PASSWORD = "Uncommon-secret-9146!"
 
 
+# rule: BR-SIGNUP-004
 def test_factory_account_has_a_verified_primary_email() -> None:
     user: Any = UserFactory(email="Staff.Person@Example.TEST")
     address = EmailAddress.objects.get(user=user)
@@ -32,6 +33,7 @@ def test_factory_account_has_a_verified_primary_email() -> None:
     )
 
 
+# rule: BR-SIGNUP-004
 def test_create_user_account_can_sign_in(client: Any) -> None:
     User.objects.create_user("made-by-staff@example.test", PASSWORD)
     response = client.post(
@@ -42,6 +44,7 @@ def test_create_user_account_can_sign_in(client: Any) -> None:
     assert response.status_code == 200
 
 
+# rule: BR-SIGNUP-004
 def test_invited_account_has_a_verified_email(issue_invitation: Any) -> None:
     token, invitation = issue_invitation()
     services.accept_invitation(token, PASSWORD)
@@ -50,11 +53,13 @@ def test_invited_account_has_a_verified_email(issue_invitation: Any) -> None:
     ).exists()
 
 
+# rule: BR-SIGNUP-004
 def test_account_saved_without_a_trusted_path_has_no_verified_address() -> None:
     user = User.objects.create(email="saved-directly@example.test")
     assert not EmailAddress.objects.filter(user=user, verified=True).exists()
 
 
+# rule: BR-SIGNUP-004
 def test_trusting_an_email_again_keeps_one_verified_address() -> None:
     user: Any = UserFactory(email="Seeded@Example.TEST")
     User.objects.trust_email(user)
@@ -73,6 +78,7 @@ def confirm_existing_emails() -> None:
     migration.confirm_existing_emails(django_apps, None)
 
 
+# rule: BR-SIGNUP-004
 def test_migration_confirms_every_existing_account_once() -> None:
     without: Any = UserFactory()
     EmailAddress.objects.filter(user=without).delete()
@@ -83,6 +89,7 @@ def test_migration_confirms_every_existing_account_once() -> None:
     assert EmailAddress.objects.filter(user=already).count() == 1
 
 
+# rule: BR-SIGNUP-004
 def test_migration_confirms_an_unverified_sign_in_address(client: Any) -> None:
     User.objects.create_user("Added.Later@example.test", PASSWORD)
     EmailAddress.objects.update(verified=False)
@@ -96,6 +103,7 @@ def test_migration_confirms_an_unverified_sign_in_address(client: Any) -> None:
     assert EmailAddress.objects.count() == 1
 
 
+# rule: BR-SIGNUP-004
 def test_migration_adds_the_sign_in_address_beside_another_one() -> None:
     user: Any = UserFactory(email="main@example.test")
     EmailAddress.objects.filter(user=user).update(

@@ -26,6 +26,7 @@ def new_account() -> Any:
     return User.objects.get(email=EMAIL)
 
 
+# rule: BR-SIGNUP-001
 def test_signup_creates_a_beneficiary_with_no_household(client: Any) -> None:
     assert pending_verification(sign_up(client))
     user = new_account()
@@ -42,11 +43,13 @@ def test_signup_creates_a_beneficiary_with_no_household(client: Any) -> None:
     assert EmailAddress.objects.get(user=user).verified is False
 
 
+# rule: BR-SIGNUP-001
 def test_language_defaults_to_french(client: Any) -> None:
     assert pending_verification(sign_up(client, preferred_language=None))
     assert new_account().preferred_language == "fr"
 
 
+# rule: BR-SIGNUP-001
 @pytest.mark.parametrize(
     ("password", "code"),
     [
@@ -63,6 +66,7 @@ def test_password_rules(client: Any, password: str, code: str) -> None:
     assert not User.objects.filter(email=EMAIL).exists()
 
 
+# rule: BR-SIGNUP-001
 def test_spaces_around_the_password_are_dropped_as_at_sign_in(client: Any) -> None:
     """allauth's signup and login inputs both strip the password (Django CharField)."""
     assert pending_verification(sign_up(client, password=f"  {PASSWORD}  "))
@@ -71,6 +75,7 @@ def test_spaces_around_the_password_are_dropped_as_at_sign_in(client: Any) -> No
     assert not user.check_password(f"  {PASSWORD}  ")
 
 
+# rule: BR-SIGNUP-001
 @pytest.mark.parametrize("accept", [False, None])
 def test_terms_must_be_accepted(client: Any, accept: bool | None) -> None:
     response = sign_up(client, accept_terms=accept)
@@ -79,6 +84,7 @@ def test_terms_must_be_accepted(client: Any, accept: bool | None) -> None:
     assert not User.objects.filter(email=EMAIL).exists()
 
 
+# rule: BR-SIGNUP-001
 def test_terms_message_follows_the_request_language(client: Any) -> None:
     response = client.post(
         "/api/auth/browser/v1/auth/signup",
@@ -92,6 +98,7 @@ def test_terms_message_follows_the_request_language(client: Any) -> None:
     )
 
 
+# rule: BR-SIGNUP-001
 @pytest.mark.parametrize(
     ("field", "value", "code"),
     [
@@ -108,6 +115,7 @@ def test_invalid_email_and_language_are_refused(
     assert not User.objects.filter(email=EMAIL).exists()
 
 
+# rule: BR-SIGNUP-001
 def test_role_store_and_household_in_the_body_are_ignored(client: Any) -> None:
     store: Any = StoreFactory()
     response = sign_up(

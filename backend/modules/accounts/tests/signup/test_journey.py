@@ -26,6 +26,8 @@ def sign_in(email: str) -> Any:
     return response, browser
 
 
+# rule: BR-SIGNUP-001
+# rule: BR-SIGNUP-002
 def test_sign_up_confirm_and_sign_in_with_any_email_case(
     client: Any,
     queued_mail: list[dict[str, Any]],
