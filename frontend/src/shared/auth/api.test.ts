@@ -72,6 +72,21 @@ describe("allauth sign-in errors and challenges", () => {
     });
   });
 
+  it.each([
+    [true, "email_unconfirmed"],
+    [undefined, "invalid_credentials"],
+  ])("reads a verify_email flow with is_pending %s as %s (US-02)", async (isPending, code) => {
+    document.cookie = "csrftoken=ready; path=/";
+    const flows = [{ id: "login" }, { id: "verify_email", is_pending: isPending }];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ status: 401, data: { flows } }, { status: 401 })),
+    );
+    await expect(loginWithPassword("person@example.test", "secret", "fr")).rejects.toMatchObject({
+      code,
+    });
+  });
+
   it("refuses an unexpected MFA challenge until US-09 supplies the server flow", async () => {
     document.cookie = "csrftoken=ready; path=/";
     const fetchMock = vi.fn(async (url: string) => {

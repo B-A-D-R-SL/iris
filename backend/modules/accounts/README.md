@@ -228,3 +228,25 @@ sign-up opts out by setting the unsaved `User.awaits_email_confirmation` flag in
 account that existed before; its reverse keeps the rows.
 
 Tests in `tests/signup/` and `tests/test_trusted_emails.py` trace #426 and #760.
+
+## Creating an account in the browser
+
+The public page `/sign-up` (Figma R02, adapted) asks for an email, a password and
+its confirmation (at least 10 characters, the invitation page's help text), the
+language for our emails (following the page's language until the visitor picks
+one) and the terms, which open in a new tab so the form is kept. The email is
+trimmed; passwords are not. Client checks only give quick feedback; the backend
+applies the password policy. Refusals the visitor fixes (`invalid` email, password
+policy codes, `terms_required`) show on their field, the others in a focused notice.
+A pending `verify_email` answer shows "Confirm your email" with the address and the
+way to get a new link; "Use a different email" returns to the form with the email
+kept and the passwords cleared.
+
+`/verify-email/:key` keeps the key in memory and replaces the address with
+`/verify-email`, like the reset page. It confirms only on "Confirmer mon courriel":
+HTTP 200 reloads the profile and opens the role's home, HTTP 401 says the email is
+confirmed and links to sign-in, HTTP 400 explains an invalid, expired or used link
+and how to get a new one. Sign-in shows `auth.login.emailUnconfirmed` for an
+unconfirmed account. Requests are in `frontend/src/features/accounts/signup.ts`;
+unexpected answers log only `signup_failed_unexpectedly` or
+`email_confirmation_failed_unexpectedly`.

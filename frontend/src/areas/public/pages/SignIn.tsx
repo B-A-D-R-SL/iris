@@ -14,11 +14,18 @@ import { Notice } from "../../../shared/ui";
 import { AuthError, type AuthErrorCode } from "../../../shared/auth/api";
 import { useAuth, type AuthContextValue } from "../../../shared/auth/authContext";
 
-type ErrorKey = "required" | "invalidEmail" | "invalidCredentials" | "locked" | "unavailable";
+type ErrorKey =
+  | "required"
+  | "invalidEmail"
+  | "invalidCredentials"
+  | "locked"
+  | "emailUnconfirmed"
+  | "unavailable";
 
 const ERROR_KEYS: Partial<Record<AuthErrorCode, ErrorKey>> = {
   locked: "locked",
   invalid_credentials: "invalidCredentials",
+  email_unconfirmed: "emailUnconfirmed",
 };
 
 /** Check the credentials before sending them to the server. */
@@ -174,6 +181,9 @@ function SignInLinks() {
     <Stack gap="xs" align="center">
       <Anchor component={Link} to="/forgot-password" size="sm">
         {t("auth.common.forgotPassword")}
+      </Anchor>
+      <Anchor component={Link} to="/sign-up" size="sm">
+        {t("auth.common.createAccount")}
       </Anchor>
       <Anchor component={Link} to="/partner/apply" size="sm">
         {t("store.partnerApplication.becomePartner")}

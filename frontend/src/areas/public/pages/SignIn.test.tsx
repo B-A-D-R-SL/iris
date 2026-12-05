@@ -443,7 +443,7 @@ describe("US-01 existing browser sessions", () => {
 });
 
 describe("US-01 available sign-in links", () => {
-  it("links to the partner application and password recovery", async () => {
+  it("links to the partner application, password recovery and account creation", async () => {
     renderSignIn();
     await screen.findByRole("heading", { name: "Connexion" });
     expect(screen.getByRole("link", { name: /devenir partenaire/i })).toHaveAttribute(
@@ -454,6 +454,9 @@ describe("US-01 available sign-in links", () => {
       "href",
       "/forgot-password",
     );
-    expect(screen.queryByRole("link", { name: "Créer un compte" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Créer un compte" })).toHaveAttribute(
+      "href",
+      "/sign-up",
+    );
   });
 });
