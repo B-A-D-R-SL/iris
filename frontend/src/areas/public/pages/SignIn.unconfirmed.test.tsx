@@ -32,8 +32,10 @@ function mockUnconfirmed() {
 
 async function signIn(email: string, password: string, submit: string) {
   const user = userEvent.setup();
-  await user.type(screen.getByRole("textbox", { name: email }), "new.applicant@example.test");
-  await user.type(screen.getByLabelText(password), "Uncommon-secret-9146!");
+  await user.click(screen.getByRole("textbox", { name: email }));
+  await user.paste("new.applicant@example.test");
+  await user.click(screen.getByLabelText(password));
+  await user.paste("Uncommon-secret-9146!");
   await user.click(screen.getByRole("button", { name: submit }));
 }
 

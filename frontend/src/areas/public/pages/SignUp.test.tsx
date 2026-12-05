@@ -42,7 +42,13 @@ async function openForm() {
   return { user, ...view };
 }
 
-/** Fill a valid form; `overrides` replaces what is typed in a field, `terms: "unticked"` skips the box. */
+/** Paste rather than type: one input event per field keeps the tests fast under coverage. */
+async function enter(user: ReturnType<typeof userEvent.setup>, label: string, text: string) {
+  await user.click(screen.getByLabelText(label));
+  await user.paste(text);
+}
+
+/** Fill a valid form; `overrides` replaces what is entered in a field, `terms: "unticked"` skips the box. */
 async function fill(
   user: ReturnType<typeof userEvent.setup>,
   { terms, ...overrides }: Record<string, string> = {},
@@ -54,7 +60,7 @@ async function fill(
     ...overrides,
   };
   for (const [label, text] of Object.entries(typed)) {
-    await user.type(screen.getByLabelText(label), text);
+    await enter(user, label, text);
   }
   if (terms !== "unticked") await user.click(screen.getByRole("checkbox"));
 }
@@ -182,9 +188,9 @@ it("starts on English after the visitor switched the page to English", async () 
   await user.click(screen.getByRole("button", { name: "English" }));
   expect(await screen.findByRole("heading", { name: "Create your account" })).toBeVisible();
   expect(screen.getByRole("radio", { name: "English" })).toBeChecked();
-  await user.type(screen.getByLabelText("Email address"), EMAIL);
-  await user.type(screen.getByLabelText("Password"), PASSWORD);
-  await user.type(screen.getByLabelText("Confirm password"), PASSWORD);
+  await enter(user, "Email address", EMAIL);
+  await enter(user, "Password", PASSWORD);
+  await enter(user, "Confirm password", PASSWORD);
   await user.click(screen.getByRole("checkbox"));
   await user.click(screen.getByRole("button", { name: "Create my account" }));
   expect(await screen.findByText(/valid for 24 hours/)).toBeVisible();
