@@ -79,7 +79,7 @@
       "checkTitle": "Confirmez votre courriel",
       "checkText": "Nous avons envoyé un lien à {{email}}. Il est valide pendant 24 heures.",
       "notReceivedTitle": "Vous ne l'avez pas reçu?",
-      "notReceivedText": "Vérifiez vos courriels indésirables. Pour recevoir un nouveau lien, connectez-vous avec votre courriel et votre mot de passe.",
+      "notReceivedText": "Vérifiez vos courriels indésirables. Pour recevoir un nouveau lien, connectez-vous avec votre courriel et votre mot de passe. Si vous aviez déjà un compte, connectez-vous ou réinitialisez votre mot de passe.",
       "changeEmail": "Corriger mon courriel"
     },
     "verifyEmail": {

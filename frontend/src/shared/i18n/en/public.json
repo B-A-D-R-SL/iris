@@ -79,7 +79,7 @@
       "checkTitle": "Confirm your email",
       "checkText": "We sent a link to {{email}}. It is valid for 24 hours.",
       "notReceivedTitle": "Didn't get it?",
-      "notReceivedText": "Check your junk mail. To get a new link, sign in with your email and password.",
+      "notReceivedText": "Check your junk mail. To get a new link, sign in with your email and password. If you already had an account, sign in or reset your password.",
       "changeEmail": "Use a different email"
     },
     "verifyEmail": {

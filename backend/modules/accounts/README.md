@@ -235,12 +235,16 @@ The public page `/sign-up` (Figma R02, adapted) asks for an email, a password an
 its confirmation (at least 10 characters, the invitation page's help text), the
 language for our emails (following the page's language until the visitor picks
 one) and the terms, which open in a new tab so the form is kept. The email is
-trimmed; passwords are not. Client checks only give quick feedback; the backend
-applies the password policy. Refusals the visitor fixes (`invalid` email, password
+trimmed. The password is sent as typed; allauth's signup input drops spaces around
+it, as its sign-in and reset inputs do, so the client's 10-character check counts
+it without them. Client checks only give quick feedback; the backend applies the
+password policy. Refusals the visitor fixes (`invalid` email, password
 policy codes, `terms_required`) show on their field, the others in a focused notice.
 A pending `verify_email` answer shows "Confirm your email" with the address and the
-way to get a new link; "Use a different email" returns to the form with the email
-kept and the passwords cleared.
+way to get a new link. The same answer covers an email that already has an account,
+so the page also tells that person to sign in or reset the password, with a link to
+`/forgot-password`. "Use a different email" returns to the form with the email kept
+and the passwords cleared.
 
 `/verify-email/:key` keeps the key in memory and replaces the address with
 `/verify-email`, like the reset page. It confirms only on "Confirmer mon courriel":

@@ -24,6 +24,10 @@ export function CheckEmail({ email, onChangeEmail }: { email: string; onChangeEm
       <Anchor component={Link} to="/sign-in">
         {t("auth.common.signIn")}
       </Anchor>
+      {/* The same answer covers an email that already has an account (no enumeration). */}
+      <Anchor component={Link} to="/forgot-password">
+        {t("auth.common.forgotPassword")}
+      </Anchor>
       <Button variant="subtle" onClick={onChangeEmail} fullWidth>
         {t("auth.signup.changeEmail")}
       </Button>

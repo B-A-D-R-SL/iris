@@ -32,9 +32,10 @@ export function useSignUpForm() {
     validateInputOnBlur: true,
     validate: {
       email: allOf(isRequired(), isEmail(), hasLength({ max: 254 })),
+      // allauth drops spaces around the password, as at sign-in: they do not count.
       password: (value) =>
         isRequired()(value) ||
-        (value.length < 10 ? validationMessage("auth.invitation.passwordTooShort") : null),
+        (value.trim().length < 10 ? validationMessage("auth.invitation.passwordTooShort") : null),
       passwordConfirm: (value, values) =>
         isRequired()(value) ||
         (value === values.password ? null : validationMessage("auth.invitation.passwordMismatch")),

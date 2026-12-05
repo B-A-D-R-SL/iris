@@ -63,6 +63,14 @@ def test_password_rules(client: Any, password: str, code: str) -> None:
     assert not User.objects.filter(email=EMAIL).exists()
 
 
+def test_spaces_around_the_password_are_dropped_as_at_sign_in(client: Any) -> None:
+    """allauth's signup and login inputs both strip the password (Django CharField)."""
+    assert pending_verification(sign_up(client, password=f"  {PASSWORD}  "))
+    user = new_account()
+    assert user.check_password(PASSWORD)
+    assert not user.check_password(f"  {PASSWORD}  ")
+
+
 @pytest.mark.parametrize("accept", [False, None])
 def test_terms_must_be_accepted(client: Any, accept: bool | None) -> None:
     response = sign_up(client, accept_terms=accept)

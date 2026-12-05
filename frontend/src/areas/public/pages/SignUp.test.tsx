@@ -115,6 +115,11 @@ it.each([
     "Entrez le même mot de passe dans les deux champs.",
   ],
   [{ terms: "unticked" }, "Acceptez les conditions pour continuer."],
+  // The server drops spaces around the password, so they do not count.
+  [
+    { "Mot de passe": "  abcdefgh  ", "Confirmer le mot de passe": "  abcdefgh  " },
+    "Utilisez au moins 10 caractères.",
+  ],
 ])("blocks the request when %j", async (overrides, message) => {
   const fetchMock = mockServer([]);
   const { user } = await openForm();
@@ -133,6 +138,12 @@ it("sends the trimmed email and the exact password, then asks to confirm the ema
   expect(screen.getByText(/Nous avons envoyé un lien à new.applicant@example.test/)).toBeVisible();
   expect(screen.getByText(/Vérifiez vos courriels indésirables/)).toBeVisible();
   expect(screen.getByRole("link", { name: "Connexion" })).toHaveAttribute("href", "/sign-in");
+  // The same answer covers an email that already has an account: show the way back in.
+  expect(screen.getByText(/Si vous aviez déjà un compte/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Mot de passe oublié?" })).toHaveAttribute(
+    "href",
+    "/forgot-password",
+  );
   const [[, init]] = signupCalls(fetchMock);
   expect(JSON.parse(String(init?.body))).toEqual({
     email: EMAIL,
