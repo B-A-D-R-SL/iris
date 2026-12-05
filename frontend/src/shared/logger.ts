@@ -14,6 +14,7 @@ type FrontendEvent =
   | "sign_out_failed"
   | "signup_failed_unexpectedly"
   | "email_confirmation_failed_unexpectedly"
+  | "email_confirmation_profile_unavailable"
   | "password_reset_request_failed"
   | "password_reset_response_invalid"
   | "invitation_accept_failed_unexpectedly"

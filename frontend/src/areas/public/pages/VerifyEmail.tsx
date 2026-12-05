@@ -8,6 +8,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { confirmEmail, SignUpError, type SignUpErrorCode } from "../../../features/accounts/signup";
 import { useAuth } from "../../../shared/auth/authContext";
 import { homePathFor } from "../../../shared/auth/roles";
+import { logger } from "../../../shared/logger";
 import { Notice } from "../../../shared/ui";
 
 type Outcome = { code: "confirmed" | SignUpErrorCode };
@@ -52,7 +53,10 @@ function useConfirmation(key: string) {
     try {
       if ((await confirmEmail(key, i18n.language)) === "signedIn") {
         // Confirmed either way: without a profile, the person signs in next.
-        const user = await retryProfile().catch(() => null);
+        const user = await retryProfile().catch(() => {
+          logger.warning("email_confirmation_profile_unavailable");
+          return null;
+        });
         if (user) return navigate(homePathFor(user.role), { replace: true });
       }
       setOutcome({ code: "confirmed" });

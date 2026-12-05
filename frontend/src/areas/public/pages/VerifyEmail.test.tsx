@@ -89,10 +89,15 @@ it("signs in the browser that signed up and opens the beneficiary home", async (
 });
 
 it("says the email is confirmed when the session cannot be loaded after signing in", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
   mockServer(Response.json(SIGNED_IN), "broken");
   const { user } = await open();
   await press(user);
   expect(await screen.findByText(/Votre courriel est confirmé/)).toBeVisible();
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringContaining('"event":"email_confirmation_profile_unavailable"'),
+  );
+  expect(warn.mock.calls.flat().join(" ")).not.toContain(KEY);
 });
 
 it("confirms without a session in another browser and offers to sign in", async () => {

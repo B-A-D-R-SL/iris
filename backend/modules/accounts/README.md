@@ -255,4 +255,6 @@ confirmed and links to sign-in, HTTP 400 explains an invalid, expired or used li
 and how to get a new one. Sign-in shows `auth.login.emailUnconfirmed` for an
 unconfirmed account. Requests are in `frontend/src/features/accounts/signup.ts`;
 unexpected answers log only `signup_failed_unexpectedly` or
-`email_confirmation_failed_unexpectedly`.
+`email_confirmation_failed_unexpectedly`. If the profile cannot be reloaded after an
+HTTP 200, the page logs `email_confirmation_profile_unavailable` (a warning) and
+still says the email is confirmed.
