@@ -24,13 +24,13 @@ pytestmark = pytest.mark.django_db
 MESSAGES = {
     "en": (
         "This account's email address is not confirmed. Ask the person to confirm "
-        "it, or to reset the password if they did not create the account, then "
-        "link it."
+        "it, then link it. If they did not create the account, they must also "
+        "reset the password."
     ),
     "fr": (
         "L'adresse courriel de ce compte n'est pas confirmée. Demandez à la personne "
-        "de la confirmer, ou de réinitialiser le mot de passe si elle n'a pas créé ce "
-        "compte, puis liez-le."
+        "de la confirmer, puis liez-le. Si elle n'a pas créé ce compte, elle doit "
+        "aussi réinitialiser le mot de passe."
     ),
 }
 

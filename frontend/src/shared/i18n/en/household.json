@@ -141,7 +141,7 @@
       "noEmail": "No email on file: the household is served at the counter. An online account is optional.",
       "cannotLinkNotBeneficiary": "{{email}} belongs to a staff or store account, which can't be linked to a household. Serve the household at the counter or ask for another email.",
       "cannotLinkInactive": "The account using {{email}} is deactivated, so it can't be linked.",
-      "cannotLinkEmailUnconfirmed": "The account using {{email}} has not confirmed its email address. Ask the person to confirm it, or to reset the password if they did not create the account, then link it.",
+      "cannotLinkEmailUnconfirmed": "The account using {{email}} has not confirmed its email address. Ask the person to confirm it, then link it. If they did not create the account, they must also reset the password.",
       "cannotLinkHasHousehold": "The account using {{email}} is already linked to another household.",
       "link": "Link this account",
       "linkTitle": "Link the Iris account to this file",
