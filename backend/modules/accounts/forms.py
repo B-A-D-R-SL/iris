@@ -5,6 +5,7 @@ import logging
 from typing import Any
 
 from django import forms
+from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -52,6 +53,10 @@ class SignupForm(forms.Form):
                 validate_password(password, User(email=email))
             except ValidationError as error:
                 self.add_error("password", error)
+        # allauth's clean_email has run. An existing email skips the hashing a new
+        # account pays for, so pay it here: the response time must not tell them apart.
+        if password and getattr(self, "account_already_exists", False):
+            make_password(password)
         return cleaned
 
     def signup(self, request: HttpRequest, user: User) -> None:

@@ -5,12 +5,18 @@ from typing import Any
 
 import pytest
 from django.conf import settings
+from django.contrib.auth.hashers import get_hasher
 from django.core.cache import cache
 from django.test import Client
 
 from modules.accounts.models import User
 from modules.accounts.tests.factories import UserFactory
-from modules.accounts.tests.signup.helpers import EMAIL, pending_verification, sign_up
+from modules.accounts.tests.signup.helpers import (
+    EMAIL,
+    PASSWORD,
+    pending_verification,
+    sign_up,
+)
 from modules.notifications.models import EmailLog
 from modules.stores.tests.factories import StoreFactory
 
@@ -60,3 +66,23 @@ def test_existing_email_gets_the_same_answer_and_tells_only_its_owner(
     assert job["context"] == {
         "reset_url": f"{settings.PUBLIC_APP_ORIGIN}/forgot-password"
     }
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_new_and_existing_email_both_hash_the_password_once(
+    client: Any, monkeypatch: Any, existing: bool
+) -> None:
+    """Hashing dominates the response time, so both answers take as long."""
+    if existing:
+        UserFactory(email=EMAIL)
+    hasher = type(get_hasher())
+    encode = hasher.encode
+    hashed: list[str] = []
+
+    def counting_encode(self: Any, password: str, *args: Any, **kwargs: Any) -> str:
+        hashed.append(password)
+        return encode(self, password, *args, **kwargs)
+
+    monkeypatch.setattr(hasher, "encode", counting_encode)
+    assert pending_verification(sign_up(client))
+    assert hashed == [PASSWORD]

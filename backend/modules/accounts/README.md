@@ -217,7 +217,8 @@ language with a link to `{PUBLIC_APP_ORIGIN}/verify-email/{key}`, valid 24 hours
 (`ACCOUNT_EMAIL_CONFIRMATION_EXPIRE_DAYS = 1`, a fixed security setting like
 US-03's reset lifetime). An email that already has an account (active, deactivated
 or unconfirmed) gets the same answer and no account is created
-(`ACCOUNT_PREVENT_ENUMERATION`). The address's owner gets the `account_exists` email
+(`ACCOUNT_PREVENT_ENUMERATION`). `SignupForm.clean` still hashes the password, so the
+answer takes as long as a real sign-up and its timing reveals nothing. The address's owner gets the `account_exists` email
 instead, with a link to reset the password (at most one every 3 minutes). Signing in before confirming answers the same
 pending flow and sends a new link, at most one every 3 minutes per address.
 
