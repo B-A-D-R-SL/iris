@@ -61,6 +61,7 @@ Final French/English wording remains subject to the sponsor review recorded in
 | Template key | Required context | Default action |
 | --- | --- | --- |
 | `account_confirmation` | `confirmation_url` | Supplied confirmation link to `/verify-email/{key}`, valid 24 hours (US-02) |
+| `account_exists` | `reset_url` | Supplied link to `/forgot-password`, sent to the owner of an email someone signed up with again (US-02) |
 | `password_reset` | `reset_url` | Supplied reset link |
 | `invitation` | `invitation_url` | Supplied invitation link |
 | `walk_in_set_password` | `invitation_url` | Supplied invitation link |

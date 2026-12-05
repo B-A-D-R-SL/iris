@@ -165,7 +165,6 @@ def test_secondary_address_keeps_the_accounts_saved_language(
     "prefix",
     [
         "account/email/unknown_account",
-        "account/email/account_already_exists",
         "unreviewed-secret-prefix",
     ],
 )

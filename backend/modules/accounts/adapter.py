@@ -34,6 +34,12 @@ _NOTIFICATION_TEMPLATES = {
         "password_reset_url",
         "reset_url",
     ),
+    # US-02: sent to the owner of an email someone tried to sign up with again.
+    "account/email/account_already_exists": (
+        "account_exists",
+        "password_reset_url",
+        "reset_url",
+    ),
 }
 
 

@@ -36,6 +36,8 @@ _TEMPLATES = {
         frozenset({"confirmation_url"}), "confirmation_url"
     ),
     "password_reset": _Template(frozenset({"reset_url"}), "reset_url"),
+    # US-02: a sign-up with a used email tells only the owner, with the reset page.
+    "account_exists": _Template(frozenset({"reset_url"}), "reset_url"),
     "invitation": _Template(frozenset({"invitation_url"}), "invitation_url"),
     "walk_in_set_password": _Template(frozenset({"invitation_url"}), "invitation_url"),
     "partner_application_received": _Template(

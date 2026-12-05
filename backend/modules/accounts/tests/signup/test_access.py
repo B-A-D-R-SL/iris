@@ -4,11 +4,14 @@
 from typing import Any
 
 import pytest
+from django.conf import settings
+from django.core.cache import cache
 from django.test import Client
 
 from modules.accounts.models import User
 from modules.accounts.tests.factories import UserFactory
 from modules.accounts.tests.signup.helpers import EMAIL, pending_verification, sign_up
+from modules.notifications.models import EmailLog
 from modules.stores.tests.factories import StoreFactory
 
 pytestmark = pytest.mark.django_db
@@ -34,7 +37,7 @@ def test_signup_requires_csrf() -> None:
 
 
 @pytest.mark.parametrize("state", ["active", "inactive", "unconfirmed"])
-def test_existing_email_gets_the_same_answer_and_no_new_account(
+def test_existing_email_gets_the_same_answer_and_tells_only_its_owner(
     client: Any,
     queued_mail: list[dict[str, Any]],
     django_capture_on_commit_callbacks: Any,
@@ -43,10 +46,17 @@ def test_existing_email_gets_the_same_answer_and_no_new_account(
     if state == "unconfirmed":
         sign_up(Client())
         queued_mail.clear()
+        cache.clear()  # past allauth's 3-minute cooldown for that address
     else:
         UserFactory(email=EMAIL, is_active=state == "active")
     with django_capture_on_commit_callbacks(execute=True):
         response = sign_up(client, email="New-Applicant@Example.test")
     assert pending_verification(response)
     assert User.objects.filter(email__iexact=EMAIL).count() == 1
-    assert queued_mail == []
+    # The email goes to the address's owner, not to whoever filled in the form.
+    [job] = queued_mail
+    log = EmailLog.objects.get(pk=job["email_log_id"])
+    assert (log.template_key, log.to_email) == ("account_exists", EMAIL)
+    assert job["context"] == {
+        "reset_url": f"{settings.PUBLIC_APP_ORIGIN}/forgot-password"
+    }

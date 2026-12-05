@@ -358,7 +358,7 @@ HEADLESS_FRONTEND_URLS = {
     "account_reset_password": f"{PUBLIC_APP_ORIGIN}/forgot-password",
     "account_reset_password_from_key": f"{PUBLIC_APP_ORIGIN}/reset-password/{{key}}",
     "account_confirm_email": f"{PUBLIC_APP_ORIGIN}/verify-email/{{key}}",
-    # allauth builds it for the "account already exists" mail, which is skipped.
+    # allauth builds it for the "account already exists" mail, which links to reset.
     "account_signup": f"{PUBLIC_APP_ORIGIN}/sign-up",
 }
 
