@@ -79,6 +79,15 @@
       "notReceivedTitle": "Vous ne l'avez pas reçu?",
       "notReceivedText": "Vérifiez vos courriels indésirables. Pour recevoir un nouveau lien, connectez-vous avec votre courriel et votre mot de passe.",
       "changeEmail": "Corriger mon courriel"
+    },
+    "verifyEmail": {
+      "title": "Confirmez votre courriel",
+      "text": "Appuyez sur le bouton pour confirmer votre adresse courriel.",
+      "submit": "Confirmer mon courriel",
+      "confirmed": "Votre courriel est confirmé. Vous pouvez maintenant vous connecter.",
+      "invalidLink": "Ce lien est invalide, a expiré ou a déjà été utilisé. Si vous avez déjà confirmé votre courriel, connectez-vous. Sinon, connectez-vous pour recevoir un nouveau lien.",
+      "rateLimited": "Trop de tentatives. Réessayez plus tard.",
+      "unavailable": "La confirmation du courriel est indisponible. Réessayez."
     }
   },
   "public": {

@@ -79,6 +79,15 @@
       "notReceivedTitle": "Didn't get it?",
       "notReceivedText": "Check your junk mail. To get a new link, sign in with your email and password.",
       "changeEmail": "Use a different email"
+    },
+    "verifyEmail": {
+      "title": "Confirm your email",
+      "text": "Press the button to confirm your email address.",
+      "submit": "Confirm my email",
+      "confirmed": "Your email is confirmed. You can now sign in.",
+      "invalidLink": "This link is invalid, has expired or was already used. If you already confirmed your email, sign in. Otherwise, sign in to get a new link.",
+      "rateLimited": "Too many attempts. Please try again later.",
+      "unavailable": "Email confirmation is unavailable. Please try again."
     }
   },
   "public": {
