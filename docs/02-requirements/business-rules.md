@@ -119,6 +119,7 @@ Issuing screens and invitation emails belong to the calling workflows.
 | BR-SIGNUP-002 | A new account cannot sign in until its email is confirmed through the emailed link, valid **24 hours** *(security setting, not a RuleSet value)*, so it cannot apply before then. Signing in before confirming sends a new link, at most one every 3 minutes. Confirming in the browser that signed up also signs in; elsewhere it only confirms. |
 | BR-SIGNUP-003 | Signing up with an email that already has an account, active, deactivated or unconfirmed, gets the same answer as a new signup and changes nothing, so the form never reveals which emails have accounts. |
 | BR-SIGNUP-004 | Accounts created any other way (invitations, staff and admin tools, seed data) have their email confirmed when they are created; the US-02 migration confirmed every account that existed before. |
+| BR-SIGNUP-005 | An online account whose email nobody confirmed does not hold that email yet: staff can still send an invitation for it, and accepting the invitation replaces the unconfirmed account, because the invitation link proves the email. A confirmed account keeps its email. |
 
 Sources: [US-02 #426](https://github.com/B-A-D-R-SL/iris/issues/426) and its
 unit-tests task [#760](https://github.com/B-A-D-R-SL/iris/issues/760). Logs name

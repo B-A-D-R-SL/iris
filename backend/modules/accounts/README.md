@@ -69,7 +69,7 @@ Invitation services:
 
 `queries.invitation_is_usable(token, email)` exposes a public boolean for the
 notification worker's invitation preflight. Accounts checks the recipient,
-token, expiry, acceptance and absence of an existing account. A token valid at
+token, expiry, acceptance and that no confirmed account uses the email. A token valid at
 preflight can still change state before an in-flight email reaches its recipient;
 expired/reissued links remain invalid in Iris.
 

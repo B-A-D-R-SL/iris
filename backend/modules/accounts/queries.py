@@ -101,16 +101,17 @@ def invitation_is_usable(token: str, email: str) -> bool:
     race a transport call already in progress. Accounts enforces validity again
     when the recipient attempts to accept the invitation.
     """
-    from modules.accounts.models import Invitation, User
+    from modules.accounts.models import Invitation
 
     if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
         return False
-    return (
-        Invitation.objects.filter(
-            token_hash=sha256(token.encode("utf-8")).hexdigest(),
-            email__iexact=email,
-            expires_at__gt=timezone.now(),
-            accepted_at__isnull=True,
-        ).exists()
-        and not User.objects.filter(email__iexact=email).exists()
-    )
+    if not Invitation.objects.filter(
+        token_hash=sha256(token.encode("utf-8")).hexdigest(),
+        email__iexact=email,
+        expires_at__gt=timezone.now(),
+        accepted_at__isnull=True,
+    ).exists():
+        return False
+    # US-02: an online sign-up nobody confirmed gives way when the link is accepted.
+    account = account_for_email(email)
+    return account is None or not account.email_confirmed

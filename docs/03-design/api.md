@@ -176,7 +176,9 @@ The invitation token authorizes the operation; callers cannot choose the email,
 name, role or store in the request. Signed-in sessions must send `X-CSRFToken`.
 Acceptance creates a new active user from the invitation and sets a password using
 the configured sign-up validators. An email already registered to an active or
-inactive user is refused case-insensitively; no existing account is overwritten.
+inactive user whose email is confirmed is refused case-insensitively and never
+overwritten. An online sign-up nobody confirmed (US-02, BR-SIGNUP-005) is replaced:
+the invitation link proves the email.
 
 Request (JSON): `{"token": "<invitation token>", "password": "<new password>"}`.
 Success is HTTP 200 with `{"accepted": true}`. Acceptance does not sign in the
@@ -190,7 +192,7 @@ English messages:
 | 400 | `invitation_invalid` | The token is malformed or unknown. |
 | 400 | `invitation_expired` | The saved invitation expiry has been reached. |
 | 400 | `invitation_used` | The invitation has already been accepted. |
-| 400 | `email_already_registered` | The invited email already belongs to an account. |
+| 400 | `email_already_registered` | The invited email already belongs to an account whose email is confirmed. |
 | 400 | `validation_error` | Password or request validation failed. |
 | 503 | `invitation_unavailable` | Service availability error mapping. |
 
