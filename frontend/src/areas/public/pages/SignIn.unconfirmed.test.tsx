@@ -60,7 +60,7 @@ it("asks an unconfirmed account to confirm its email and stays on sign-in", asyn
   await screen.findByRole("heading", { name: "Connexion" });
   await signIn("Courriel", "Mot de passe", "Connexion");
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Confirmez votre courriel avant de vous connecter. Nous vous avons envoyé un nouveau lien (au plus un toutes les 3 minutes).",
+    "Confirmez votre courriel avant de vous connecter. Le lien que nous vous avons envoyé est valide 24 heures. Pour en recevoir un nouveau, connectez-vous de nouveau après 3 minutes.",
   );
   expect(screen.getByRole("textbox", { name: "Courriel" })).not.toHaveAttribute(
     "aria-invalid",
@@ -88,6 +88,6 @@ it("explains an unconfirmed account in English", async () => {
   );
   await signIn("Email address", "Password", "Sign in");
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Confirm your email before signing in. We sent you a new link (at most one every 3 minutes).",
+    "Confirm your email before signing in. The link we sent you is valid for 24 hours. To get a new one, sign in again after 3 minutes.",
   );
 });

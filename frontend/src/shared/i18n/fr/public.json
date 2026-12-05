@@ -17,7 +17,7 @@
       "invalidEmail": "Entrez un courriel valide.",
       "invalidCredentials": "Le courriel ou le mot de passe est incorrect.",
       "locked": "Trop de tentatives. Réessayez dans 15 minutes.",
-      "emailUnconfirmed": "Confirmez votre courriel avant de vous connecter. Nous vous avons envoyé un nouveau lien (au plus un toutes les 3 minutes).",
+      "emailUnconfirmed": "Confirmez votre courriel avant de vous connecter. Le lien que nous vous avons envoyé est valide 24 heures. Pour en recevoir un nouveau, connectez-vous de nouveau après 3 minutes.",
       "unavailable": "La connexion est indisponible. Réessayez.",
       "noAccount": "Pas encore de compte?"
     },

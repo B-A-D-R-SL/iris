@@ -17,7 +17,7 @@
       "invalidEmail": "Enter a valid email address.",
       "invalidCredentials": "The email address or password is incorrect.",
       "locked": "Too many attempts. Try again in 15 minutes.",
-      "emailUnconfirmed": "Confirm your email before signing in. We sent you a new link (at most one every 3 minutes).",
+      "emailUnconfirmed": "Confirm your email before signing in. The link we sent you is valid for 24 hours. To get a new one, sign in again after 3 minutes.",
       "unavailable": "Sign in is unavailable. Please try again.",
       "noAccount": "No account yet?"
     },

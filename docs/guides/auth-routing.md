@@ -47,7 +47,8 @@ presses the button, so mail scanners opening the link confirm nothing. HTTP 200
 means this browser is now signed in: the frontend reloads the profile and opens the
 role's home. HTTP 401 means the email is confirmed and the person signs in next.
 Signing in to an unconfirmed account answers the same pending flow; the sign-in page
-shows its own message (`email_unconfirmed`) saying a new link was sent.
+shows its own message (`email_unconfirmed`): the emailed link stays valid 24 hours, and
+signing in again after 3 minutes sends a new one (allauth sends at most one every 3 minutes).
 
 FIX-14 removes the dormant frontend two-factor API request and code-entry step
 until US-09 supplies the server flow. `allauth.mfa` is not installed. An unexpected
