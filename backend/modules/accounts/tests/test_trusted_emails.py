@@ -65,14 +65,44 @@ def test_raw_fixture_load_is_left_alone() -> None:
     assert not EmailAddress.objects.filter(user=user).exists()
 
 
-def test_migration_confirms_every_existing_account_once() -> None:
-    without: Any = UserFactory()
-    EmailAddress.objects.filter(user=without).delete()
-    already: Any = UserFactory()
+def confirm_existing_emails() -> None:
     migration = importlib.import_module(
         "modules.accounts.migrations.0007_confirm_existing_emails"
     )
     migration.confirm_existing_emails(django_apps, None)
+
+
+def test_migration_confirms_every_existing_account_once() -> None:
+    without: Any = UserFactory()
+    EmailAddress.objects.filter(user=without).delete()
+    already: Any = UserFactory()
+    confirm_existing_emails()
     address = EmailAddress.objects.get(user=without)
     assert (address.verified, address.primary) == (True, True)
     assert EmailAddress.objects.filter(user=already).count() == 1
+
+
+def test_migration_confirms_an_unverified_sign_in_address(client: Any) -> None:
+    User.objects.create_user("Added.Later@example.test", PASSWORD)
+    EmailAddress.objects.update(verified=False)
+    confirm_existing_emails()
+    response = client.post(
+        LOGIN,
+        {"email": "added.later@example.test", "password": PASSWORD},
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    assert EmailAddress.objects.count() == 1
+
+
+def test_migration_adds_the_sign_in_address_beside_another_one() -> None:
+    user: Any = UserFactory(email="main@example.test")
+    EmailAddress.objects.filter(user=user).update(
+        email="other@example.test", verified=False
+    )
+    confirm_existing_emails()
+    assert set(
+        EmailAddress.objects.filter(user=user).values_list(
+            "email", "verified", "primary"
+        )
+    ) == {("other@example.test", False, True), ("main@example.test", True, False)}

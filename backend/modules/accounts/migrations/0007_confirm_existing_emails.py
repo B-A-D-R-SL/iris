@@ -14,12 +14,20 @@ from django.db import migrations
 def confirm_existing_emails(apps: Any, schema_editor: Any) -> None:
     user_model = apps.get_model("accounts", "User")
     email_address = apps.get_model("account", "EmailAddress")
-    with_address = email_address.objects.values("user_id")
-    email_address.objects.bulk_create(
-        email_address(
-            user_id=user.pk, email=user.email.lower(), primary=True, verified=True
-        )
-        for user in user_model.objects.exclude(pk__in=with_address).exclude(email="")
+    for user in user_model.objects.exclude(email="").iterator():
+        confirm_sign_in_address(email_address, user)
+
+
+def confirm_sign_in_address(email_address: Any, user: Any) -> None:
+    """Verify the row for the sign-in email; other addresses stay as they are."""
+    addresses = email_address.objects.filter(user_id=user.pk)
+    if addresses.filter(email__iexact=user.email).update(verified=True):
+        return
+    email_address.objects.create(
+        user_id=user.pk,
+        email=user.email.lower(),
+        primary=not addresses.filter(primary=True).exists(),
+        verified=True,
     )
 
 
