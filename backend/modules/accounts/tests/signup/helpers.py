@@ -36,3 +36,28 @@ def field_errors(response: Any) -> list[tuple[str, str]]:
     return [
         (error.get("param"), error.get("code")) for error in response.json()["errors"]
     ]
+
+
+VERIFY = "/api/auth/browser/v1/auth/email/verify"
+VERIFY_PATH = "/verify-email/"
+
+
+def confirmation_key(job: dict[str, Any]) -> str:
+    """The key in a queued confirmation email's link, decoded as the browser does."""
+    from urllib.parse import unquote
+
+    from django.conf import settings
+
+    url = str(job["context"]["confirmation_url"])
+    prefix = settings.PUBLIC_APP_ORIGIN + VERIFY_PATH
+    assert url.startswith(prefix), "the link must open the frontend's confirm page"
+    return unquote(url.removeprefix(prefix))
+
+
+def verify(client: Any, key: str) -> Any:
+    return client.post(VERIFY, {"key": key}, content_type="application/json")
+
+
+def error_code(response: Any) -> str:
+    [error] = response.json()["errors"]
+    return str(error["code"])

@@ -5,7 +5,7 @@ import logging
 from typing import Any
 
 from allauth.account.models import EmailAddress
-from allauth.account.signals import password_reset
+from allauth.account.signals import email_confirmed, password_reset
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.signals import user_logged_in, user_logged_out
 from django.db import transaction
@@ -62,5 +62,16 @@ def password_reset_completed(**kwargs: Any) -> None:
     transaction.on_commit(
         lambda: logger.info(
             "Password reset completed", extra={"event": "password_reset_completed"}
+        )
+    )
+
+
+@receiver(email_confirmed, dispatch_uid="accounts.email_confirmed")
+def email_confirmed_logged(email_address: EmailAddress, **kwargs: Any) -> None:
+    """Record a confirmed email (US-02) with only the account's ID."""
+    user_id = email_address.user_id
+    transaction.on_commit(
+        lambda: logger.info(
+            "Email confirmed", extra={"event": "email_confirmed", "user_id": user_id}
         )
     )
