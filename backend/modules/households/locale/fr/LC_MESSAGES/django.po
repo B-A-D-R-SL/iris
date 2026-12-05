@@ -270,3 +270,12 @@ msgstr "N'incluez pas de renseignements personnels ou financiers."
 
 msgid "Enter at most %(limit)s characters."
 msgstr "Entrez au maximum %(limit)s caractères."
+
+msgid ""
+"This account's email address is not confirmed. Ask the person to confirm "
+"it, or to reset the password if they did not create the account, then "
+"link it."
+msgstr ""
+"L'adresse courriel de ce compte n'est pas confirmée. Demandez à la personne "
+"de la confirmer, ou de réinitialiser le mot de passe si elle n'a pas créé ce "
+"compte, puis liez-le."
