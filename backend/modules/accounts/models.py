@@ -24,7 +24,26 @@ class UserManager(BaseUserManager["User"]):
         user = self.model(email=self.normalize_email(email).lower(), **extra_fields)
         user.set_password(password)
         user.save(using=self._db)
+        # US-02: invitations, superusers and factories vouch for the email.
+        self.trust_email(user)
         return user
+
+    def trust_email(self, user: "User") -> None:
+        """Confirm the email of an account whose creator vouches for it (US-02).
+
+        Online signup never calls this, so its accounts must confirm their email.
+        """
+        from allauth.account.models import EmailAddress
+
+        addresses = EmailAddress.objects.filter(user=user)
+        if addresses.filter(email__iexact=user.email).update(verified=True):
+            return
+        EmailAddress.objects.create(
+            user=user,
+            email=user.email.lower(),
+            primary=not addresses.filter(primary=True).exists(),
+            verified=True,
+        )
 
     def create_superuser(
         self, email: str, password: str | None = None, **extra_fields: Any
@@ -58,10 +77,6 @@ class User(AbstractUser):
     terms_accepted_at = models.DateTimeField(
         _("Terms accepted at"), null=True, blank=True
     )
-
-    # US-02: not stored. Online signup sets it before saving, so the new account
-    # must confirm its email; every other account's email is trusted on creation.
-    awaits_email_confirmation: bool = False
 
     objects: ClassVar[UserManager] = UserManager()  # type: ignore[assignment]
     USERNAME_FIELD = "email"

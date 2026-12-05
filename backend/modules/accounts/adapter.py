@@ -55,12 +55,6 @@ class AccountAdapter(DefaultAccountAdapter):
         """Anonymous visitors may create a household account (US-02)."""
         return True
 
-    def new_user(self, request: HttpRequest) -> User:
-        """An online signup must confirm its email before it can sign in."""
-        user: User = super().new_user(request)
-        user.awaits_email_confirmation = True
-        return user
-
     def send_mail(
         self, template_prefix: str, email: str, context: dict[str, Any]
     ) -> None:

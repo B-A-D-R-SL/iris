@@ -1,8 +1,9 @@
 # AI contribution: 50% or more AI-generated
-"""US-02: every account not created by online signup has a confirmed email.
+"""US-02: only accounts made through a trusted path start with a confirmed email.
 
-allauth admits an account only when its email has a verified EmailAddress row,
-so accounts made by staff, invitations, seeds and tests are trusted on creation.
+allauth admits an account only when its email has a verified EmailAddress row.
+create_user (invitations, superusers, factories), the seed and the dev admin
+vouch for the email; any other new account must confirm it.
 """
 
 import importlib
@@ -12,7 +13,7 @@ import pytest
 from allauth.account.models import EmailAddress
 from django.apps import apps as django_apps
 
-from modules.accounts import services, signals
+from modules.accounts import services
 from modules.accounts.models import User
 from modules.accounts.tests.factories import UserFactory
 
@@ -49,20 +50,20 @@ def test_invited_account_has_a_verified_email(issue_invitation: Any) -> None:
     ).exists()
 
 
-def test_account_awaiting_confirmation_gets_no_address() -> None:
-    user = User(email="online@example.test")
-    user.awaits_email_confirmation = True
-    user.save()
-    assert not EmailAddress.objects.filter(user=user).exists()
+def test_account_saved_without_a_trusted_path_has_no_verified_address() -> None:
+    user = User.objects.create(email="saved-directly@example.test")
+    assert not EmailAddress.objects.filter(user=user, verified=True).exists()
 
 
-def test_raw_fixture_load_is_left_alone() -> None:
-    user: Any = UserFactory()
-    EmailAddress.objects.filter(user=user).delete()
-    signals.confirm_email_of_account_made_by_staff(
-        User, instance=user, created=True, raw=True
+def test_trusting_an_email_again_keeps_one_verified_address() -> None:
+    user: Any = UserFactory(email="Seeded@Example.TEST")
+    User.objects.trust_email(user)
+    address = EmailAddress.objects.get(user=user)
+    assert (address.email, address.verified, address.primary) == (
+        "seeded@example.test",
+        True,
+        True,
     )
-    assert not EmailAddress.objects.filter(user=user).exists()
 
 
 def confirm_existing_emails() -> None:

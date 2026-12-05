@@ -54,6 +54,11 @@ def _identity_text(value: str, field: str) -> str:
     return value.strip()
 
 
+def trust_email(user: User) -> None:
+    """Confirm the email of an account a trusted command made (US-02)."""
+    User.objects.trust_email(user)
+
+
 def _require_new_email(email: str) -> None:
     """An invitation can never reset or reactivate an existing account."""
     if User.objects.filter(email__iexact=email).exists():

@@ -220,12 +220,12 @@ or unconfirmed) gets the same answer, and no account or email is created
 (`ACCOUNT_PREVENT_ENUMERATION`). Signing in before confirming answers the same
 pending flow and sends a new link, at most one every 3 minutes per address.
 
-Accounts created any other way (invitations, `create_user`, the Django admin,
-`seed`, `create_dev_admin`, test factories) get a verified primary `EmailAddress`
-from the `post_save` receiver `confirm_email_of_account_made_by_staff`; online
-sign-up opts out by setting the unsaved `User.awaits_email_confirmation` flag in
-`AccountAdapter.new_user`. Migration `0007_confirm_existing_emails` confirmed every
-account that existed before; its reverse keeps the rows.
+Trust is opt-in. `UserManager.create_user` (invitations, `createsuperuser`, test
+factories), `seed` and `create_dev_admin` call `UserManager.trust_email`, which gives
+the account a verified `EmailAddress`. Any other new account, including every online
+sign-up (allauth never calls `create_user`), starts unconfirmed and must confirm its
+email. Migration `0007_confirm_existing_emails` confirmed the sign-in address of
+every account that existed before; its reverse keeps the rows.
 
 Tests in `tests/signup/` and `tests/test_trusted_emails.py` trace #426 and #760.
 
