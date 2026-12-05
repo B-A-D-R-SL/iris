@@ -2,7 +2,7 @@
 # Accounts module
 
 **Owner pair:** Platform & setup
-**Status:** US-01 browser sign-in, sign-out, and current-user endpoint implemented; US-08 language choice implemented; US-04 invitation acceptance backend and public page implemented; issuing workflows pending
+**Status:** US-01 browser sign-in, sign-out, and current-user endpoint implemented; US-08 language choice implemented; US-04 invitation acceptance backend and public page implemented; US-02 online sign-up with email confirmation implemented; issuing workflows pending
 
 ## Responsibility
 
@@ -28,7 +28,7 @@ with no user details when the language actually changes, and always sends `langu
 the transaction so households keeps the holder's file in the same language
 (BR-LANG-002, BR-LANG-003). `queries.account_for_email` includes the account's
 `preferred_language` for that purpose.
-Public signup remains closed until US-02 adds email verification.
+Anonymous visitors create beneficiary accounts online and confirm their email (US-02, below).
 Only the browser headless client is enabled; `/api/auth/app/v1/` routes return 404.
 The `AuthCache` stores failed-attempt counters in PostgreSQL so workers share
 the five-attempt, 15-minute lockout. The Django admin uses
@@ -132,9 +132,10 @@ handled by the shared notification service: EmailLog records
 `email_configuration_invalid` with zero attempts and no job. The adapter does not
 raise an early URL-type error. Valid supported flows retain their URL/token
 ownership and captured language.
-Signup remains closed.
-US-03 configures the password-reset frontend action URLs. US-02 must configure
-its own signup/confirmation URLs and any additional mail types before enabling signup.
+US-03 configures the password-reset frontend action URLs and US-02 the
+confirmation URL (`/verify-email/{key}`). The `account_already_exists` mail
+allauth sends when someone signs up with a registered email stays unsupported,
+so it is skipped like any other unsupported type.
 
 US-13 partner approval and operator reissue now build and queue manager
 invitations through the shared service. Staff/store-team issuing screens and
@@ -195,3 +196,35 @@ replay, every role, token ownership, native limits, CSRF, password policy,
 invalid payloads, trusted origin, and private queue/database failures.
 Frontend tests next to the helpers and public pages cover both languages,
 accessible labels/focus, retry and the real headless response contract.
+
+## Online sign-up (US-02)
+
+Anonymous visitors sign up through allauth's browser
+`POST /api/auth/browser/v1/auth/signup` with `email`, `password`,
+`preferred_language` (`fr` or `en`, default `fr`) and `accept_terms` (must be
+true, otherwise `terms_required`). `forms.SignupForm` adds the last two fields,
+re-checks the password against the email (allauth's headless signup validates it
+without the user, so `password_too_similar` would otherwise never apply), saves the
+language and `terms_accepted_at`, and logs `signup_completed` with the user ID after
+commit. Any other field (`role`, `store`, `household`) is ignored: the account is an
+active beneficiary with no store and no household. Signed-in sessions get 409,
+missing CSRF 403, and allauth limits sign-ups to 20 per minute per IP.
+
+`ACCOUNT_EMAIL_VERIFICATION = "mandatory"`: an account signs in only once its email
+has a verified allauth `EmailAddress`. Sign-up answers HTTP 401 with a pending
+`verify_email` flow and queues the `account_confirmation` email in the chosen
+language with a link to `{PUBLIC_APP_ORIGIN}/verify-email/{key}`, valid 24 hours
+(`ACCOUNT_EMAIL_CONFIRMATION_EXPIRE_DAYS = 1`, a fixed security setting like
+US-03's reset lifetime). An email that already has an account (active, deactivated
+or unconfirmed) gets the same answer, and no account or email is created
+(`ACCOUNT_PREVENT_ENUMERATION`). Signing in before confirming answers the same
+pending flow and sends a new link, at most one every 3 minutes per address.
+
+Accounts created any other way (invitations, `create_user`, the Django admin,
+`seed`, `create_dev_admin`, test factories) get a verified primary `EmailAddress`
+from the `post_save` receiver `confirm_email_of_account_made_by_staff`; online
+sign-up opts out by setting the unsaved `User.awaits_email_confirmation` flag in
+`AccountAdapter.new_user`. Migration `0007_confirm_existing_emails` confirmed every
+account that existed before; its reverse keeps the rows.
+
+Tests in `tests/signup/` and `tests/test_trusted_emails.py` trace #426 and #760.

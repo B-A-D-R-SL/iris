@@ -1,0 +1,52 @@
+# AI contribution: 50% or more AI-generated
+"""US-02 (#426): who may sign up, and what an email already in use reveals."""
+
+from typing import Any
+
+import pytest
+from django.test import Client
+
+from modules.accounts.models import User
+from modules.accounts.tests.factories import UserFactory
+from modules.accounts.tests.signup.helpers import EMAIL, pending_verification, sign_up
+from modules.stores.tests.factories import StoreFactory
+
+pytestmark = pytest.mark.django_db
+ROLES = ["beneficiary", "store_staff", "store_manager", "intake_worker", "admin"]
+
+
+def test_anonymous_visitor_may_sign_up(client: Any) -> None:
+    assert pending_verification(sign_up(client))
+    assert User.objects.filter(email=EMAIL).exists()
+
+
+@pytest.mark.parametrize("role", ROLES)
+def test_signed_in_roles_are_refused(client: Any, role: str) -> None:
+    store = StoreFactory() if role.startswith("store_") else None
+    client.force_login(UserFactory(role=role, store=store))
+    assert sign_up(client).status_code == 409
+    assert not User.objects.filter(email=EMAIL).exists()
+
+
+def test_signup_requires_csrf() -> None:
+    assert sign_up(Client(enforce_csrf_checks=True)).status_code == 403
+    assert not User.objects.filter(email=EMAIL).exists()
+
+
+@pytest.mark.parametrize("state", ["active", "inactive", "unconfirmed"])
+def test_existing_email_gets_the_same_answer_and_no_new_account(
+    client: Any,
+    queued_mail: list[dict[str, Any]],
+    django_capture_on_commit_callbacks: Any,
+    state: str,
+) -> None:
+    if state == "unconfirmed":
+        sign_up(Client())
+        queued_mail.clear()
+    else:
+        UserFactory(email=EMAIL, is_active=state == "active")
+    with django_capture_on_commit_callbacks(execute=True):
+        response = sign_up(client, email="New-Applicant@Example.test")
+    assert pending_verification(response)
+    assert User.objects.filter(email__iexact=EMAIL).count() == 1
+    assert queued_mail == []

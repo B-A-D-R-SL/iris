@@ -111,3 +111,9 @@ msgstr "Choisissez le français ou l'anglais."
 
 msgid "You are now signed in to another account. Choose the language again."
 msgstr "Vous êtes maintenant connecté à un autre compte. Choisissez de nouveau la langue."
+
+msgid "Terms accepted at"
+msgstr "Conditions acceptées le"
+
+msgid "Accept the terms of use and the privacy policy."
+msgstr "Acceptez les conditions d'utilisation et la politique de confidentialité."

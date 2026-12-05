@@ -10,8 +10,10 @@ Only `/api/auth/browser/v1/...` routes are enabled. App-client routes under
 The backend mounts `allauth.headless.urls` **once**, at `/api/auth/`.
 The former `/_allauth/` development route has been removed to avoid duplicate
 Django URL namespaces. US-01 uses the browser sign-in and sign-out operations;
-`/api/me/` supplies the current profile. Public registration stays closed until
-US-02 adds email verification. MFA enrollment remains later work (US-09, Release 2).
+`/api/me/` supplies the current profile. US-02 opens browser sign-up
+(`.../auth/signup`) with mandatory email confirmation (`.../auth/email/verify`);
+see the [accounts module](../../backend/modules/accounts/README.md#online-sign-up-us-02).
+MFA enrollment remains later work (US-09, Release 2).
 
 US-03 supplies `/forgot-password` and `/reset-password/:key` in French and
 English. Allauth's browser `/api/auth/browser/v1/auth/password/request` returns

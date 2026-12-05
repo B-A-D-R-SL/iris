@@ -52,8 +52,14 @@ class AccountAdapter(DefaultAccountAdapter):
             )
 
     def is_open_for_signup(self, request: HttpRequest) -> bool:
-        """Keep public registration closed until US-02 adds email verification."""
-        return False
+        """Anonymous visitors may create a household account (US-02)."""
+        return True
+
+    def new_user(self, request: HttpRequest) -> User:
+        """An online signup must confirm its email before it can sign in."""
+        user: User = super().new_user(request)
+        user.awaits_email_confirmation = True
+        return user
 
     def send_mail(
         self, template_prefix: str, email: str, context: dict[str, Any]

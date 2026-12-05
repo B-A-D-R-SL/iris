@@ -22,7 +22,6 @@ from modules.stores.tests.factories import StoreFactory
 pytestmark = pytest.mark.django_db
 LOGIN = "/api/auth/browser/v1/auth/login"
 SESSION = "/api/auth/browser/v1/auth/session"
-SIGNUP = "/api/auth/browser/v1/auth/signup"
 PASSWORD = "test-password-424"
 USER_EMAIL = "generated-0@example.test"
 
@@ -93,16 +92,6 @@ def test_superuser_creation():
 def test_passwords_need_at_least_ten_characters():
     with pytest.raises(ValidationError):
         validate_password("shortpass")
-
-
-def test_public_sign_up_is_closed(client):
-    response = client.post(
-        SIGNUP,
-        {"email": "new-household@example.test", "password": PASSWORD},
-        content_type="application/json",
-    )
-    assert response.status_code == 403
-    assert not User.objects.filter(email="new-household@example.test").exists()
 
 
 @pytest.mark.parametrize("role", [UserRole.STORE_STAFF, UserRole.STORE_MANAGER])

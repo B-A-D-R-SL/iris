@@ -28,6 +28,8 @@ server allows it; "–" means it refuses it.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Apply to become a partner | `POST /api/partner-applications/` (`AllowAny`, 5/hour/IP) | Yes | Yes | Yes | Yes | Yes | Yes | `/partner/apply`, public |
 | Accept an invitation | `POST /api/invitations/accept/` (`AllowAny`) | Yes | Yes | Yes | Yes | Yes | Yes | `/invitation/:token`, public |
+| Create a household account | `POST /api/auth/browser/v1/auth/signup` (allauth; signed-in sessions get 409; 20/min/IP) | – | – | – | – | – | Yes | `/sign-up`, public (US-02) |
+| Confirm an email | `POST /api/auth/browser/v1/auth/email/verify` (allauth; the emailed key confirms only its own account) | Yes | Yes | Yes | Yes | Yes | Yes | `/verify-email/:key`, public (US-02) |
 | Read active categories | `GET /api/categories/` (`AllowAny`) | Yes | Yes | Yes | Yes | Yes | Yes | used by public and store forms |
 | Read own profile | `GET /api/me/` (default `IsAuthenticated`) | Yes | Yes | Yes | Yes | Yes | – | sign-in and every guard |
 | Change own language | `PATCH /api/me/` (default `IsAuthenticated`, own account only) | Yes | Yes | Yes | Yes | Yes | – | language switch in every top bar or account menu (US-08) |
@@ -59,8 +61,9 @@ Notes:
   that link when its set-password invitation is accepted, or when staff link an
   existing account at the counter (BR-HH-ACCOUNT-001 to 004, US-93
   [#704](https://github.com/B-A-D-R-SL/iris/issues/704)).
-- Sign-in, sign-out and password reset are allauth routes under `/api/auth/`;
-  public sign-up is closed (`AccountAdapter.is_open_for_signup`).
+- Sign-in, sign-out, password reset, sign-up and email confirmation are allauth
+  routes under `/api/auth/`. Sign-up is open to anonymous visitors only and a new
+  account signs in once its email is confirmed (BR-SIGNUP-001 to 004, US-02).
 - Sources: the permission classes in `backend/modules/*/api/` (households
   `api/views.py`, documents `api/views.py`, stores `api/staff_views.py` and
   `api/staff_store_views.py` and `api/profile_views.py`, categories `api/staff_views.py`, audit
@@ -107,6 +110,19 @@ new-account-only scope decision recorded on the wiki's
 Tokens contain 32 random bytes; store only their SHA-256 hash. The public
 acceptance endpoint sets the password and leaves the browser session unchanged.
 Issuing screens and invitation emails belong to the calling workflows.
+
+## Online accounts (US-02)
+
+| Rule ID | Business rule |
+| --- | --- |
+| BR-SIGNUP-001 | An applicant creates an account online with an email address, a password (at least 10 characters, not a common password, not entirely numeric, not similar to the email), its confirmation, a preferred language (French by default) and acceptance of the terms of use and privacy policy. The account is an active beneficiary with no store and no household; the request cannot choose another role, a store or a household. The time the terms were accepted is saved (`terms_accepted_at`). |
+| BR-SIGNUP-002 | A new account cannot sign in until its email is confirmed through the emailed link, valid **24 hours** *(security setting, not a RuleSet value)*, so it cannot apply before then. Signing in before confirming sends a new link, at most one every 3 minutes. Confirming in the browser that signed up also signs in; elsewhere it only confirms. |
+| BR-SIGNUP-003 | Signing up with an email that already has an account, active, deactivated or unconfirmed, gets the same answer as a new signup and changes nothing, so the form never reveals which emails have accounts. |
+| BR-SIGNUP-004 | Accounts created any other way (invitations, staff and admin tools, seed data) have their email confirmed when they are created; the US-02 migration confirmed every account that existed before. |
+
+Sources: [US-02 #426](https://github.com/B-A-D-R-SL/iris/issues/426) and its
+unit-tests task [#760](https://github.com/B-A-D-R-SL/iris/issues/760). Logs name
+the user ID only (`signup_completed`, `email_confirmed`).
 
 ## Language (US-08)
 
