@@ -59,7 +59,26 @@
       "password": "Password",
       "passwordConfirm": "Confirm password",
       "preferredLanguage": "Language",
-      "acceptTerms": "I accept the terms of use and the privacy policy"
+      "acceptTerms": "I accept the terms of use and the privacy policy",
+      "title": "Create your account",
+      "intro": "Your account lets you come back to your application and read messages from our team.",
+      "languageHelp": "For our emails.",
+      "languageFr": "Français",
+      "languageEn": "English",
+      "readTerms": "Read the terms and privacy policy",
+      "submit": "Create my account",
+      "back": "Back",
+      "checkForm": "Check the fields and try again.",
+      "termsRequired": "Accept the terms to continue.",
+      "invalidEmail": "Enter a valid email address.",
+      "weakPassword": "Choose a less common password that is hard to guess.",
+      "rateLimited": "Too many attempts. Please try again later.",
+      "unavailable": "Account creation is unavailable. Please try again.",
+      "checkTitle": "Confirm your email",
+      "checkText": "We sent a link to {{email}}. It is valid for 24 hours.",
+      "notReceivedTitle": "Didn't get it?",
+      "notReceivedText": "Check your junk mail. To get a new link, sign in with your email and password.",
+      "changeEmail": "Use a different email"
     }
   },
   "public": {

@@ -59,7 +59,26 @@
       "password": "Mot de passe",
       "passwordConfirm": "Confirmer le mot de passe",
       "preferredLanguage": "Langue",
-      "acceptTerms": "J'accepte les conditions d'utilisation et la politique de confidentialité"
+      "acceptTerms": "J'accepte les conditions d'utilisation et la politique de confidentialité",
+      "title": "Créez votre compte",
+      "intro": "Votre compte vous permet de reprendre votre demande et de lire les messages de notre équipe.",
+      "languageHelp": "Pour nos courriels.",
+      "languageFr": "Français",
+      "languageEn": "English",
+      "readTerms": "Lire les conditions et la politique de confidentialité",
+      "submit": "Créer mon compte",
+      "back": "Retour",
+      "checkForm": "Vérifiez les champs et réessayez.",
+      "termsRequired": "Acceptez les conditions pour continuer.",
+      "invalidEmail": "Entrez un courriel valide.",
+      "weakPassword": "Choisissez un mot de passe moins courant et difficile à deviner.",
+      "rateLimited": "Trop de tentatives. Réessayez plus tard.",
+      "unavailable": "La création de compte est indisponible. Réessayez.",
+      "checkTitle": "Confirmez votre courriel",
+      "checkText": "Nous avons envoyé un lien à {{email}}. Il est valide pendant 24 heures.",
+      "notReceivedTitle": "Vous ne l'avez pas reçu?",
+      "notReceivedText": "Vérifiez vos courriels indésirables. Pour recevoir un nouveau lien, connectez-vous avec votre courriel et votre mot de passe.",
+      "changeEmail": "Corriger mon courriel"
     }
   },
   "public": {
