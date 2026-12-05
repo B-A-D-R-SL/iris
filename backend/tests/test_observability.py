@@ -179,7 +179,9 @@ def test_queue_filter_does_not_change_application_events() -> None:
     assert record.__dict__ == original
 
 
-@pytest.mark.parametrize("event", ["sign_in_succeeded", "signed_out"])
+@pytest.mark.parametrize(
+    "event", ["sign_in_succeeded", "signed_out", "signup_completed", "email_confirmed"]
+)
 def test_auth_success_logs_only_uuid_as_account_detail(event):
     """Successful authentication logs expose only the account UUID."""
     user_id = UUID("00000000-0000-4000-8000-000000000011")

@@ -21,7 +21,10 @@ from django.http import HttpRequest, HttpResponseBase
 _STANDARD_LOG_FIELDS = frozenset(logging.LogRecord("", 0, "", 0, "", (), None).__dict__)
 
 _request_id: ContextVar[str | None] = ContextVar("iris_request_id", default=None)
-_AUTH_USER_EVENTS = frozenset({"sign_in_succeeded", "signed_out"})
+# US-02 adds the online signup and its email confirmation.
+_AUTH_USER_EVENTS = frozenset(
+    {"sign_in_succeeded", "signed_out", "signup_completed", "email_confirmed"}
+)
 _CONTACT_FIELDS = frozenset({"phone", "contact_phone", "postal_code"})
 _HTTP_METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"})
 _PHOTO_REFERENCE = re.compile(r"listing-photos/[0-9a-f]{32}\.(?:jpg|png)")

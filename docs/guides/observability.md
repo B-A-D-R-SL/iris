@@ -7,7 +7,8 @@ This is a reference implementation for epic #373. Backend logs are JSON lines em
 
 The JSON formatter deliberately **discards arbitrary log message text, exception messages and tracebacks**. Its allowed keys are `timestamp`, `level`, `logger`, `event`, `request_id`, `method`, `route`, `status_code`, `duration_ms`, `exc_type` and `reason`. The mail adapter failure event also permits a validated numeric `smtp_code`. `route` is the matched Django *route pattern*, not a URL containing resource IDs. Requests that do not match a route use `unmatched`.
 
-The `iris.auth` events `sign_in_succeeded` and `signed_out` also allow `user_id`,
+The `iris.auth` events `sign_in_succeeded`, `signed_out`, `signup_completed` and
+`email_confirmed` (US-02) also allow `user_id`,
 validated as a UUID. This is the only account identifier allowed in logs;
 failed sign-ins and lockouts do not identify the account.
 
