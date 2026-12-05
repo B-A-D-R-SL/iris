@@ -18,7 +18,8 @@
       "invalidCredentials": "The email address or password is incorrect.",
       "locked": "Too many attempts. Try again in 15 minutes.",
       "emailUnconfirmed": "Confirm your email before signing in. We sent you a new link (at most one every 3 minutes).",
-      "unavailable": "Sign in is unavailable. Please try again."
+      "unavailable": "Sign in is unavailable. Please try again.",
+      "noAccount": "No account yet?"
     },
     "passwordReset": {
       "requestHelp": "Enter the email address you use to sign in.",

@@ -24,7 +24,7 @@ export function CheckEmail({ email, onChangeEmail }: { email: string; onChangeEm
       <Anchor component={Link} to="/sign-in">
         {t("auth.common.signIn")}
       </Anchor>
-      <Button variant="default" onClick={onChangeEmail} fullWidth>
+      <Button variant="subtle" onClick={onChangeEmail} fullWidth>
         {t("auth.signup.changeEmail")}
       </Button>
     </Stack>

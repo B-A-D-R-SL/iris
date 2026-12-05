@@ -70,13 +70,12 @@ it("asks an unconfirmed account to confirm its email and stays on sign-in", asyn
   expect(logged).not.toHaveBeenCalled();
 });
 
-it("links the sign-in page to account creation", async () => {
+it("links the sign-in page to account creation (Figma R2.1)", async () => {
   mockUnconfirmed();
   renderWithProviders(<App />, { route: "/sign-in" });
-  expect(await screen.findByRole("link", { name: "Créer un compte" })).toHaveAttribute(
-    "href",
-    "/sign-up",
-  );
+  const link = await screen.findByRole("link", { name: "Créer un compte" });
+  expect(link).toHaveAttribute("href", "/sign-up");
+  expect(link.parentElement).toHaveTextContent(/^Pas encore de compte\? Créer un compte$/);
 });
 
 it("explains an unconfirmed account in English", async () => {

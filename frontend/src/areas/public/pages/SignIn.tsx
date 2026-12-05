@@ -1,5 +1,5 @@
 // AI contribution: 50% or more AI-generated
-import { Anchor, Button, PasswordInput, Stack, Title } from "@mantine/core";
+import { Anchor, Button, PasswordInput, Stack, Text, Title } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -182,9 +182,12 @@ function SignInLinks() {
       <Anchor component={Link} to="/forgot-password" size="sm">
         {t("auth.common.forgotPassword")}
       </Anchor>
-      <Anchor component={Link} to="/sign-up" size="sm">
-        {t("auth.common.createAccount")}
-      </Anchor>
+      <Text size="sm">
+        {t("auth.login.noAccount")}{" "}
+        <Anchor component={Link} to="/sign-up" size="sm">
+          {t("auth.common.createAccount")}
+        </Anchor>
+      </Text>
       <Anchor component={Link} to="/partner/apply" size="sm">
         {t("store.partnerApplication.becomePartner")}
       </Anchor>

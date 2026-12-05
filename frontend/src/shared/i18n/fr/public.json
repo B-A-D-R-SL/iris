@@ -18,7 +18,8 @@
       "invalidCredentials": "Le courriel ou le mot de passe est incorrect.",
       "locked": "Trop de tentatives. Réessayez dans 15 minutes.",
       "emailUnconfirmed": "Confirmez votre courriel avant de vous connecter. Nous vous avons envoyé un nouveau lien (au plus un toutes les 3 minutes).",
-      "unavailable": "La connexion est indisponible. Réessayez."
+      "unavailable": "La connexion est indisponible. Réessayez.",
+      "noAccount": "Pas encore de compte?"
     },
     "passwordReset": {
       "requestHelp": "Entrez le courriel que vous utilisez pour vous connecter.",
