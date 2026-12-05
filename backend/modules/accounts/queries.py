@@ -58,6 +58,8 @@ class AccountSummary:
     role: str
     is_active: bool
     preferred_language: str
+    # US-02: whether someone proved they own the email (allauth's verified address).
+    email_confirmed: bool
 
 
 def account_for_email(email: str, *, lock: bool = False) -> AccountSummary | None:
@@ -66,13 +68,26 @@ def account_for_email(email: str, *, lock: bool = False) -> AccountSummary | Non
     With `lock`, the row stays locked until the caller's transaction ends, so
     the role and activation a caller checks cannot change before it commits.
     """
+    from allauth.account.models import EmailAddress
+    from django.db.models import Exists, OuterRef
+
     from modules.accounts.models import User
 
     users = User.objects.select_for_update() if lock else User.objects
+    confirmed = EmailAddress.objects.filter(
+        user_id=OuterRef("pk"), email__iexact=OuterRef("email"), verified=True
+    )
     row = (
         users.filter(email__iexact=email)
+        .annotate(email_confirmed=Exists(confirmed))
         .values(
-            "id", "first_name", "last_name", "role", "is_active", "preferred_language"
+            "id",
+            "first_name",
+            "last_name",
+            "role",
+            "is_active",
+            "preferred_language",
+            "email_confirmed",
         )
         .first()
     )

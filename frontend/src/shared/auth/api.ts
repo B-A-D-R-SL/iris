@@ -3,7 +3,12 @@
 const AUTH = "/api/auth/browser/v1/auth";
 
 export type AuthErrorCode =
-  "invalid_credentials" | "locked" | "unavailable" | "profile_unavailable";
+  | "invalid_credentials"
+  | "locked"
+  | "unavailable"
+  | "profile_unavailable"
+  // US-02: the email is not confirmed yet; allauth has sent a new link.
+  | "email_unconfirmed";
 
 export class AuthError extends Error {
   readonly code: AuthErrorCode;
@@ -17,7 +22,7 @@ export class AuthError extends Error {
 
 type AuthBody = {
   errors?: { code?: string }[];
-  data?: { flows?: { id?: string }[] };
+  data?: { flows?: { id?: string; is_pending?: boolean }[] };
 };
 
 function csrfCookie(): string | null {
@@ -88,6 +93,12 @@ export async function loginWithPassword(
   const body = await readBody(response);
   if (response.status === 401 && body.data?.flows?.some((flow) => flow.id === "mfa_authenticate")) {
     throw new AuthError("unavailable");
+  }
+  if (
+    response.status === 401 &&
+    body.data?.flows?.some((flow) => flow.id === "verify_email" && flow.is_pending === true)
+  ) {
+    throw new AuthError("email_unconfirmed");
   }
   if (body.errors?.some((error) => error.code === "too_many_login_attempts")) {
     throw new AuthError("locked");

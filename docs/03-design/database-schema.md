@@ -38,7 +38,11 @@ Iris follows an Agile methodology. Small design changes can be made in later spr
 
 Users sign in with email and password through Django/allauth. The User password field stores an encoded password hash and its hashing metadata. Django handles password hashing and verification. Password hashes are excluded from API responses.
 
-Public household sign-up remains closed; email verification belongs to US-02.
+Applicants create their own beneficiary account online (US-02). allauth keeps each
+account's email in an `EmailAddress` row (allauth's `account` app, outside this ERD);
+an account signs in only once that email is verified. Online sign-ups verify it through
+a link valid 24 hours; every other account, and every account that existed before
+US-02, has it verified when created.
 An invited person accepts a one-use invitation to create a new active User carrying
 the invited role and optional store assignment. Existing active or inactive accounts
 with the invited email are refused case-insensitively and are not overwritten
@@ -72,6 +76,7 @@ A person who can sign in to Iris.
 | is_superuser | boolean | — | Django permission bypass flag; distinct from the Iris admin role. |
 | is_staff | boolean | — | Django admin-site access flag; distinct from the Iris role. |
 | created_at | datetime | — | Creation time. |
+| terms_accepted_at | datetime | — | When the applicant accepted the terms of use and privacy policy at online sign-up (US-02). Null for accounts created any other way. |
 | updated_at | datetime | — | Last-save time. |
 
 **Documented constraints and business rules**

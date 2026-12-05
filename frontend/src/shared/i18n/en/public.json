@@ -17,7 +17,9 @@
       "invalidEmail": "Enter a valid email address.",
       "invalidCredentials": "The email address or password is incorrect.",
       "locked": "Too many attempts. Try again in 15 minutes.",
-      "unavailable": "Sign in is unavailable. Please try again."
+      "emailUnconfirmed": "Confirm your email before signing in. The link we sent you is valid for 24 hours. To get a new one, sign in again after 3 minutes.",
+      "unavailable": "Sign in is unavailable. Please try again.",
+      "noAccount": "No account yet?"
     },
     "passwordReset": {
       "requestHelp": "Enter the email address you use to sign in.",
@@ -59,7 +61,35 @@
       "password": "Password",
       "passwordConfirm": "Confirm password",
       "preferredLanguage": "Language",
-      "acceptTerms": "I accept the terms of use and the privacy policy"
+      "acceptTerms": "I accept the terms of use and the privacy policy",
+      "title": "Create your account",
+      "intro": "Your account lets you come back to your application and read messages from our team.",
+      "languageHelp": "For our emails.",
+      "languageFr": "Français",
+      "languageEn": "English",
+      "readTerms": "Read the terms and privacy policy",
+      "submit": "Create my account",
+      "back": "Back",
+      "checkForm": "Check the fields and try again.",
+      "termsRequired": "Accept the terms to continue.",
+      "invalidEmail": "Enter a valid email address.",
+      "weakPassword": "Choose a less common password that is hard to guess.",
+      "rateLimited": "Too many attempts. Please try again later.",
+      "unavailable": "Account creation is unavailable. Please try again.",
+      "checkTitle": "Confirm your email",
+      "checkText": "We sent a link to {{email}}. It is valid for 24 hours.",
+      "notReceivedTitle": "Didn't get it?",
+      "notReceivedText": "Check your junk mail. To get a new link, sign in with your email and password. If you already had an account, sign in or reset your password.",
+      "changeEmail": "Use a different email"
+    },
+    "verifyEmail": {
+      "title": "Confirm your email",
+      "text": "Press the button to confirm your email address.",
+      "submit": "Confirm my email",
+      "confirmed": "Your email is confirmed. You can now sign in.",
+      "invalidLink": "This link is invalid, has expired or was already used. If you already confirmed your email, sign in. Otherwise, sign in to get a new link.",
+      "rateLimited": "Too many attempts. Please try again later.",
+      "unavailable": "Email confirmation is unavailable. Please try again."
     }
   },
   "public": {

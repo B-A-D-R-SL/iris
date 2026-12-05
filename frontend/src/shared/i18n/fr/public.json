@@ -17,7 +17,9 @@
       "invalidEmail": "Entrez un courriel valide.",
       "invalidCredentials": "Le courriel ou le mot de passe est incorrect.",
       "locked": "Trop de tentatives. Réessayez dans 15 minutes.",
-      "unavailable": "La connexion est indisponible. Réessayez."
+      "emailUnconfirmed": "Confirmez votre courriel avant de vous connecter. Le lien que nous vous avons envoyé est valide 24 heures. Pour en recevoir un nouveau, connectez-vous de nouveau après 3 minutes.",
+      "unavailable": "La connexion est indisponible. Réessayez.",
+      "noAccount": "Pas encore de compte?"
     },
     "passwordReset": {
       "requestHelp": "Entrez le courriel que vous utilisez pour vous connecter.",
@@ -59,7 +61,35 @@
       "password": "Mot de passe",
       "passwordConfirm": "Confirmer le mot de passe",
       "preferredLanguage": "Langue",
-      "acceptTerms": "J'accepte les conditions d'utilisation et la politique de confidentialité"
+      "acceptTerms": "J'accepte les conditions d'utilisation et la politique de confidentialité",
+      "title": "Créez votre compte",
+      "intro": "Votre compte vous permet de reprendre votre demande et de lire les messages de notre équipe.",
+      "languageHelp": "Pour nos courriels.",
+      "languageFr": "Français",
+      "languageEn": "English",
+      "readTerms": "Lire les conditions et la politique de confidentialité",
+      "submit": "Créer mon compte",
+      "back": "Retour",
+      "checkForm": "Vérifiez les champs et réessayez.",
+      "termsRequired": "Acceptez les conditions pour continuer.",
+      "invalidEmail": "Entrez un courriel valide.",
+      "weakPassword": "Choisissez un mot de passe moins courant et difficile à deviner.",
+      "rateLimited": "Trop de tentatives. Réessayez plus tard.",
+      "unavailable": "La création de compte est indisponible. Réessayez.",
+      "checkTitle": "Confirmez votre courriel",
+      "checkText": "Nous avons envoyé un lien à {{email}}. Il est valide pendant 24 heures.",
+      "notReceivedTitle": "Vous ne l'avez pas reçu?",
+      "notReceivedText": "Vérifiez vos courriels indésirables. Pour recevoir un nouveau lien, connectez-vous avec votre courriel et votre mot de passe. Si vous aviez déjà un compte, connectez-vous ou réinitialisez votre mot de passe.",
+      "changeEmail": "Corriger mon courriel"
+    },
+    "verifyEmail": {
+      "title": "Confirmez votre courriel",
+      "text": "Appuyez sur le bouton pour confirmer votre adresse courriel.",
+      "submit": "Confirmer mon courriel",
+      "confirmed": "Votre courriel est confirmé. Vous pouvez maintenant vous connecter.",
+      "invalidLink": "Ce lien est invalide, a expiré ou a déjà été utilisé. Si vous avez déjà confirmé votre courriel, connectez-vous. Sinon, connectez-vous pour recevoir un nouveau lien.",
+      "rateLimited": "Trop de tentatives. Réessayez plus tard.",
+      "unavailable": "La confirmation du courriel est indisponible. Réessayez."
     }
   },
   "public": {

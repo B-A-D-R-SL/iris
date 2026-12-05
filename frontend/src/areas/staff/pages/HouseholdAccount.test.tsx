@@ -87,6 +87,15 @@ it("Household account card (US-93) explains why an existing account cannot be li
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
 
+it("Household account card (US-02) asks for the email to be confirmed before linking", () => {
+  show(state("cannot_link", { reason: "email_unconfirmed" }));
+  expect(screen.getByText(/holder@example.test has not confirmed its email/)).toBeVisible();
+  expect(
+    screen.getByText(/If they did not create the account, they must also reset the password/),
+  ).toBeVisible();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
 it("Household account card (US-93) keeps Link disabled until the ID check is ticked", async () => {
   show(linkable);
   await userEvent.click(screen.getByRole("button", { name: "Link this account" }));

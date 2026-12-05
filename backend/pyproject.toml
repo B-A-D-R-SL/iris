@@ -159,6 +159,12 @@ ignore_imports = [
     "modules.accounts.tests.password_reset.test_api -> modules.notifications.tasks",
     "modules.accounts.tests.password_reset.test_api -> modules.notifications.models",
     "modules.accounts.tests.password_reset.test_api -> modules.stores.tests.factories",
+    # US-02 signup tests inspect queued delivery, create store roles and check the
+    # new account holds no household; production accounts code does none of these.
+    "modules.accounts.tests.signup.** -> modules.notifications.tasks",
+    "modules.accounts.tests.signup.** -> modules.notifications.models",
+    "modules.accounts.tests.signup.** -> modules.stores.tests.factories",
+    "modules.accounts.tests.signup.test_fields -> modules.households.account_link_queries",
     "modules.stores.tests.test_partner_application_service -> modules.notifications.models",
     "modules.stores.tests.test_partner_application_service -> modules.notifications.tasks",
     "modules.stores.tests.test_partner_application_api -> modules.notifications.models",

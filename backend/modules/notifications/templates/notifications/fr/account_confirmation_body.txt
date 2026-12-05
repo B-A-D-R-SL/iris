@@ -1,2 +1,2 @@
 {# AI contribution: 50% or more AI-generated #}
-{% autoescape off %}Confirmez votre adresse courriel pour terminer la création de votre compte Iris.{% endautoescape %}
+{% autoescape off %}Confirmez votre adresse courriel pour terminer la création de votre compte Iris. Le lien est valide pendant 24 heures. Si vous n'avez pas créé de compte Iris, vous pouvez ignorer ce courriel.{% endautoescape %}

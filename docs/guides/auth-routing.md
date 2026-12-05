@@ -10,8 +10,10 @@ Only `/api/auth/browser/v1/...` routes are enabled. App-client routes under
 The backend mounts `allauth.headless.urls` **once**, at `/api/auth/`.
 The former `/_allauth/` development route has been removed to avoid duplicate
 Django URL namespaces. US-01 uses the browser sign-in and sign-out operations;
-`/api/me/` supplies the current profile. Public registration stays closed until
-US-02 adds email verification. MFA enrollment remains later work (US-09, Release 2).
+`/api/me/` supplies the current profile. US-02 opens browser sign-up
+(`.../auth/signup`) with mandatory email confirmation (`.../auth/email/verify`);
+see the [accounts module](../../backend/modules/accounts/README.md#online-sign-up-us-02).
+MFA enrollment remains later work (US-09, Release 2).
 
 US-03 supplies `/forgot-password` and `/reset-password/:key` in French and
 English. Allauth's browser `/api/auth/browser/v1/auth/password/request` returns
@@ -35,6 +37,18 @@ return 400, missing CSRF returns 403, and native throttling returns 429.
 Dedicated `backend/modules/accounts/tests/password_reset/test_api.py` coverage
 checks every role and anonymous callers, supplementing the general endpoint
 sweep's allauth exemption.
+
+US-02 supplies `/sign-up` and `/verify-email/:key` in French and English, and the
+welcome and sign-in pages link to `/sign-up`. A successful sign-up (HTTP 401 with a
+pending `verify_email` flow, the same answer for a new or an existing email) shows
+"check your email" instead of signing in. The confirmation page keeps the key in
+memory, replaces the address with `/verify-email` and confirms only when the person
+presses the button, so mail scanners opening the link confirm nothing. HTTP 200
+means this browser is now signed in: the frontend reloads the profile and opens the
+role's home. HTTP 401 means the email is confirmed and the person signs in next.
+Signing in to an unconfirmed account answers the same pending flow; the sign-in page
+shows its own message (`email_unconfirmed`): the emailed link stays valid 24 hours, and
+signing in again after 3 minutes sends a new one (allauth sends at most one every 3 minutes).
 
 FIX-14 removes the dormant frontend two-factor API request and code-entry step
 until US-09 supplies the server flow. `allauth.mfa` is not installed. An unexpected

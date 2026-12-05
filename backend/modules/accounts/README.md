@@ -2,7 +2,7 @@
 # Accounts module
 
 **Owner pair:** Platform & setup
-**Status:** US-01 browser sign-in, sign-out, and current-user endpoint implemented; US-08 language choice implemented; US-04 invitation acceptance backend and public page implemented; issuing workflows pending
+**Status:** US-01 browser sign-in, sign-out, and current-user endpoint implemented; US-08 language choice implemented; US-04 invitation acceptance backend and public page implemented; US-02 online sign-up with email confirmation implemented; issuing workflows pending
 
 ## Responsibility
 
@@ -28,7 +28,7 @@ with no user details when the language actually changes, and always sends `langu
 the transaction so households keeps the holder's file in the same language
 (BR-LANG-002, BR-LANG-003). `queries.account_for_email` includes the account's
 `preferred_language` for that purpose.
-Public signup remains closed until US-02 adds email verification.
+Anonymous visitors create beneficiary accounts online and confirm their email (US-02, below).
 Only the browser headless client is enabled; `/api/auth/app/v1/` routes return 404.
 The `AuthCache` stores failed-attempt counters in PostgreSQL so workers share
 the five-attempt, 15-minute lockout. The Django admin uses
@@ -132,9 +132,10 @@ handled by the shared notification service: EmailLog records
 `email_configuration_invalid` with zero attempts and no job. The adapter does not
 raise an early URL-type error. Valid supported flows retain their URL/token
 ownership and captured language.
-Signup remains closed.
-US-03 configures the password-reset frontend action URLs. US-02 must configure
-its own signup/confirmation URLs and any additional mail types before enabling signup.
+US-03 configures the password-reset frontend action URLs and US-02 the
+confirmation URL (`/verify-email/{key}`). The `account_already_exists` mail
+allauth sends when someone signs up with a registered email stays unsupported,
+so it is skipped like any other unsupported type.
 
 US-13 partner approval and operator reissue now build and queue manager
 invitations through the shared service. Staff/store-team issuing screens and
@@ -195,3 +196,61 @@ replay, every role, token ownership, native limits, CSRF, password policy,
 invalid payloads, trusted origin, and private queue/database failures.
 Frontend tests next to the helpers and public pages cover both languages,
 accessible labels/focus, retry and the real headless response contract.
+
+## Online sign-up (US-02)
+
+Anonymous visitors sign up through allauth's browser
+`POST /api/auth/browser/v1/auth/signup` with `email`, `password`,
+`preferred_language` (`fr` or `en`, default `fr`) and `accept_terms` (must be
+true, otherwise `terms_required`). `forms.SignupForm` adds the last two fields,
+re-checks the password against the email (allauth's headless signup validates it
+without the user, so `password_too_similar` would otherwise never apply), saves the
+language and `terms_accepted_at`, and logs `signup_completed` with the user ID after
+commit. Any other field (`role`, `store`, `household`) is ignored: the account is an
+active beneficiary with no store and no household. Signed-in sessions get 409,
+missing CSRF 403, and allauth limits sign-ups to 20 per minute per IP.
+
+`ACCOUNT_EMAIL_VERIFICATION = "mandatory"`: an account signs in only once its email
+has a verified allauth `EmailAddress`. Sign-up answers HTTP 401 with a pending
+`verify_email` flow and queues the `account_confirmation` email in the chosen
+language with a link to `{PUBLIC_APP_ORIGIN}/verify-email/{key}`, valid 24 hours
+(`ACCOUNT_EMAIL_CONFIRMATION_EXPIRE_DAYS = 1`, a fixed security setting like
+US-03's reset lifetime). An email that already has an account (active, deactivated
+or unconfirmed) gets the same answer, and no account or email is created
+(`ACCOUNT_PREVENT_ENUMERATION`). Signing in before confirming answers the same
+pending flow and sends a new link, at most one every 3 minutes per address.
+
+Accounts created any other way (invitations, `create_user`, the Django admin,
+`seed`, `create_dev_admin`, test factories) get a verified primary `EmailAddress`
+from the `post_save` receiver `confirm_email_of_account_made_by_staff`; online
+sign-up opts out by setting the unsaved `User.awaits_email_confirmation` flag in
+`AccountAdapter.new_user`. Migration `0007_confirm_existing_emails` confirmed every
+account that existed before; its reverse keeps the rows.
+
+Tests in `tests/signup/` and `tests/test_trusted_emails.py` trace #426 and #760.
+
+## Creating an account in the browser
+
+The public page `/sign-up` (Figma R02, adapted) asks for an email, a password and
+its confirmation (at least 10 characters, the invitation page's help text), the
+language for our emails (following the page's language until the visitor picks
+one) and the terms, which open in a new tab so the form is kept. The email is
+trimmed. The password is sent as typed; allauth's signup input drops spaces around
+it, as its sign-in and reset inputs do, so the client's 10-character check counts
+it without them. Client checks only give quick feedback; the backend applies the
+password policy. Refusals the visitor fixes (`invalid` email, password
+policy codes, `terms_required`) show on their field, the others in a focused notice.
+A pending `verify_email` answer shows "Confirm your email" with the address and the
+way to get a new link. The same answer covers an email that already has an account,
+so the page also tells that person to sign in or reset the password, with a link to
+`/forgot-password`. "Use a different email" returns to the form with the email kept
+and the passwords cleared.
+
+`/verify-email/:key` keeps the key in memory and replaces the address with
+`/verify-email`, like the reset page. It confirms only on "Confirmer mon courriel":
+HTTP 200 reloads the profile and opens the role's home, HTTP 401 says the email is
+confirmed and links to sign-in, HTTP 400 explains an invalid, expired or used link
+and how to get a new one. Sign-in shows `auth.login.emailUnconfirmed` for an
+unconfirmed account. Requests are in `frontend/src/features/accounts/signup.ts`;
+unexpected answers log only `signup_failed_unexpectedly` or
+`email_confirmation_failed_unexpectedly`.

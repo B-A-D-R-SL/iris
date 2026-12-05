@@ -54,6 +54,14 @@ class User(AbstractUser):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # US-02: when an online applicant accepted the terms and privacy policy.
+    terms_accepted_at = models.DateTimeField(
+        _("Terms accepted at"), null=True, blank=True
+    )
+
+    # US-02: not stored. Online signup sets it before saving, so the new account
+    # must confirm its email; every other account's email is trusted on creation.
+    awaits_email_confirmation: bool = False
 
     objects: ClassVar[UserManager] = UserManager()  # type: ignore[assignment]
     USERNAME_FIELD = "email"
