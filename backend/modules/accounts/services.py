@@ -81,7 +81,7 @@ def _replace_unconfirmed_account(email: str) -> None:
     account = queries.account_for_email(email, lock=True)
     if account is None:
         return
-    if account.email_confirmed:
+    if queries.email_confirmed_for_update(account.id):
         raise _email_registered()
     try:
         with transaction.atomic():

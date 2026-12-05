@@ -8,6 +8,7 @@ account; a confirmed account still keeps its email.
 from typing import Any
 
 import pytest
+from allauth.account.models import EmailAddress
 from django.core.exceptions import ValidationError
 from django.db.models import ProtectedError
 from django.db.models.query import QuerySet
@@ -75,6 +76,27 @@ def test_unconfirmed_account_with_records_is_kept(
         raise ProtectedError("referenced", set())
 
     monkeypatch.setattr(QuerySet, "delete", protected)
+    with pytest.raises(ValidationError) as error:
+        services.accept_invitation(token, INVITED_PASSWORD)
+    assert error.value.code == "email_already_registered"
+    assert User.objects.get(email=EMAIL).role == UserRole.BENEFICIARY
+
+
+def test_email_confirmed_during_acceptance_keeps_the_account(
+    client: Any, issue_invitation: Any, monkeypatch: Any
+) -> None:
+    """The owner confirms right after acceptance reads the account: it stays."""
+    sign_up(client)
+    token, _ = issue_invitation(email=EMAIL)
+    read = queries.account_for_email
+
+    def read_then_confirm(email: str, *, lock: bool = False) -> Any:
+        account = read(email, lock=lock)
+        if lock:
+            EmailAddress.objects.filter(email__iexact=email).update(verified=True)
+        return account
+
+    monkeypatch.setattr(queries, "account_for_email", read_then_confirm)
     with pytest.raises(ValidationError) as error:
         services.accept_invitation(token, INVITED_PASSWORD)
     assert error.value.code == "email_already_registered"

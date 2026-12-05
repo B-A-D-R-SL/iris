@@ -94,6 +94,18 @@ def account_for_email(email: str, *, lock: bool = False) -> AccountSummary | Non
     return AccountSummary(**row) if row else None
 
 
+def email_confirmed_for_update(user_id: UUID) -> bool:
+    """Lock the account's addresses, then say whether any is confirmed (US-02).
+
+    Confirming saves only the address row, which locking the user does not
+    cover. Reading under this lock counts a confirmation that commits first.
+    """
+    from allauth.account.models import EmailAddress
+
+    addresses = EmailAddress.objects.select_for_update().filter(user_id=user_id)
+    return any(addresses.values_list("verified", flat=True))
+
+
 def invitation_is_usable(token: str, email: str) -> bool:
     """Check a queued link's recipient and current validity without exposing it.
 
