@@ -105,6 +105,15 @@ it("shows the required errors for an empty form and sends nothing", async () => 
   expect(signupCalls(fetchMock)).toEqual([]);
 });
 
+it("removes the form notice once the visitor edits the fields", async () => {
+  mockServer([]);
+  const { user } = await openForm();
+  await submit(user);
+  expect(await screen.findByText("Vérifiez les champs et réessayez.")).toBeVisible();
+  await fill(user);
+  expect(screen.queryByText("Vérifiez les champs et réessayez.")).not.toBeInTheDocument();
+});
+
 it.each([
   [
     { "Mot de passe": "9-chars!!", "Confirmer le mot de passe": "9-chars!!" },

@@ -20,8 +20,9 @@ export function usePageLanguage(): "fr" | "en" {
 }
 
 /** Client checks mirror the server's for quick feedback; the server still decides. */
-export function useSignUpForm() {
+export function useSignUpForm(onValuesChange?: () => void) {
   return useForm<SignUpValues>({
+    onValuesChange,
     initialValues: {
       email: "",
       password: "",

@@ -40,9 +40,10 @@ function FailureNotice({ failure }: { failure: Failure | null }) {
 
 function useSignUp() {
   const pageLanguage = usePageLanguage();
-  const form = useSignUpForm();
-  const [sentTo, setSentTo] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
+  // An edit answers the notice; field errors stay with their fields.
+  const form = useSignUpForm(() => setFailure(null));
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
 
