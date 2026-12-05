@@ -68,6 +68,20 @@ def test_existing_email_gets_the_same_answer_and_tells_only_its_owner(
     }
 
 
+def count_hashes(monkeypatch: Any) -> list[str]:
+    """Every password the configured hasher encodes from now on."""
+    hasher = type(get_hasher())
+    encode = hasher.encode
+    passwords: list[str] = []
+
+    def counting_encode(self: Any, password: str, *args: Any, **kwargs: Any) -> str:
+        passwords.append(password)
+        return encode(self, password, *args, **kwargs)
+
+    monkeypatch.setattr(hasher, "encode", counting_encode)
+    return passwords
+
+
 @pytest.mark.parametrize("existing", [False, True])
 def test_new_and_existing_email_both_hash_the_password_once(
     client: Any, monkeypatch: Any, existing: bool
@@ -75,14 +89,21 @@ def test_new_and_existing_email_both_hash_the_password_once(
     """Hashing dominates the response time, so both answers take as long."""
     if existing:
         UserFactory(email=EMAIL)
-    hasher = type(get_hasher())
-    encode = hasher.encode
-    hashed: list[str] = []
-
-    def counting_encode(self: Any, password: str, *args: Any, **kwargs: Any) -> str:
-        hashed.append(password)
-        return encode(self, password, *args, **kwargs)
-
-    monkeypatch.setattr(hasher, "encode", counting_encode)
+    hashed = count_hashes(monkeypatch)
     assert pending_verification(sign_up(client))
     assert hashed == [PASSWORD]
+
+
+@pytest.mark.parametrize("existing", [False, True])
+@pytest.mark.parametrize(
+    "invalid", [{"accept_terms": False}, {"preferred_language": "de"}]
+)
+def test_rejected_sign_up_hashes_nothing_for_new_or_existing_email(
+    client: Any, monkeypatch: Any, existing: bool, invalid: dict[str, Any]
+) -> None:
+    """A refused form saves nothing, so neither email may pay for a hash."""
+    if existing:
+        UserFactory(email=EMAIL)
+    hashed = count_hashes(monkeypatch)
+    assert sign_up(client, **invalid).status_code == 400
+    assert hashed == []

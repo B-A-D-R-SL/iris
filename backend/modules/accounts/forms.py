@@ -53,9 +53,15 @@ class SignupForm(forms.Form):
                 validate_password(password, User(email=email))
             except ValidationError as error:
                 self.add_error("password", error)
-        # allauth's clean_email has run. An existing email skips the hashing a new
-        # account pays for, so pay it here: the response time must not tell them apart.
-        if password and getattr(self, "account_already_exists", False):
+        # allauth's clean_email has run. A valid sign-up with an existing email skips
+        # the hashing a new account pays for, so pay it here: the response time must
+        # not tell them apart. A refused form saves nothing either way, so it skips it.
+        # Nothing after this clean() adds errors: allauth only checks email2 and phone.
+        if (
+            password
+            and not self.errors
+            and getattr(self, "account_already_exists", False)
+        ):
             make_password(password)
         return cleaned
 
