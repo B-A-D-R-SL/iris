@@ -76,6 +76,7 @@ function TermsField({ form, pending }: FieldsProps) {
         {...form.getInputProps("acceptTerms", { type: "checkbox" })}
         label={t("auth.signup.acceptTerms")}
         name="accept_terms"
+        aria-required
         disabled={pending}
       />
       <Anchor href="/privacy" target="_blank" rel="noopener noreferrer" size="sm">

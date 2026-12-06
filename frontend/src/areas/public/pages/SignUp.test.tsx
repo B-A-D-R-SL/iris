@@ -86,7 +86,9 @@ it("shows the French sign-up form with its labelled fields", async () => {
   expect(screen.getByText(/au moins 10 caractères/)).toBeVisible();
   expect(screen.getByRole("radiogroup", { name: "Langue" })).toBeVisible();
   expect(screen.getByRole("radio", { name: "Français" })).toBeChecked();
-  expect(screen.getByRole("checkbox", { name: /J'accepte les conditions/ })).not.toBeChecked();
+  const accept = screen.getByRole("checkbox", { name: /J'accepte les conditions/ });
+  expect(accept).not.toBeChecked();
+  expect(accept).toHaveAttribute("aria-required", "true");
   const terms = screen.getByRole("link", { name: /Lire les conditions/ });
   expect(terms).toHaveAttribute("href", "/privacy");
   expect(terms).toHaveAttribute("target", "_blank");
