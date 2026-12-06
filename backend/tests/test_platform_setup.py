@@ -29,7 +29,12 @@ def test_dev_admin_is_created_and_idempotent(monkeypatch: pytest.MonkeyPatch) ->
     assert user.is_staff and user.is_superuser
     assert user.check_password("local-test-password")
     # US-02: the dev admin signs in without confirming its email.
-    assert EmailAddress.objects.filter(user=user, verified=True).count() == 1
+    assert (
+        EmailAddress.objects.filter(
+            user=user, email__iexact=user.email, verified=True
+        ).count()
+        == 1
+    )
 
 
 def test_dev_admin_refuses_non_debug(monkeypatch: pytest.MonkeyPatch) -> None:
