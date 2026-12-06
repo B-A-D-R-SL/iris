@@ -2,119 +2,27 @@
 import { QueryClient, focusManager, onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import App from "../../../../app/App";
-import type { Role } from "../../../../shared/auth/roles";
 import { walkInQueryKey } from "../../../../features/households/walkInApi";
-import type { WalkInDraft } from "../../../../features/households/walkInApi";
+import type { Role } from "../../../../shared/auth/roles";
 import i18n from "../../../../shared/i18n";
+import { expectNoAxeViolations, renderWithProviders } from "../../../../test/render";
 import {
-  expectNoAxeViolations,
-  inCurrentLanguage,
-  renderWithProviders,
-  testUser,
-} from "../../../../test/render";
+  ID,
+  button,
+  checkId,
+  draft,
+  fillHolder,
+  fixWalkInToday,
+  giveConsent,
+  mockApi,
+  sent,
+  sentBody,
+} from "../../../../test/walkInRegistration";
 
-const ID = "6f1c2c1e-0000-4000-8000-000000000017";
-
-/** A saved draft as the API returns it (generated data only). */
-function draft(overrides: Partial<WalkInDraft> = {}): WalkInDraft {
-  return {
-    id: ID,
-    channel: "walk_in",
-    status: "draft",
-    email: null,
-    preferred_language: "fr",
-    phone: "+15145550156",
-    street_number: "",
-    street_name: "",
-    unit: "",
-    city: "Montréal",
-    postal_code: "",
-    identity_checked_in_person: true,
-    consent_data_processing_at: "2026-11-02T14:05:00Z",
-    consent_text_version: "2026-11-v1",
-    members: [
-      {
-        id: "m1",
-        first_name: "Nadia",
-        last_name: "Démo",
-        date_of_birth: "1990-04-12",
-        relation: "holder",
-      },
-    ],
-    created_by_email: "sophie@example.org",
-    created_at: "2026-11-02T14:05:00Z",
-    updated_at: "2026-11-02T14:05:00Z",
-    verified_by_email: "sophie@example.org",
-    verified_at: "2026-11-02T14:05:00Z",
-    max_people: 15,
-    ...overrides,
-  } as WalkInDraft;
-}
-
-type Handler = () => Response;
-
-/** Fakes /api/me/ and the walk-in endpoints. */
-function mockApi({
-  role = "intake_worker",
-  create = () => Response.json(draft(), { status: 201 }),
-  update = () => Response.json(draft()),
-  read = () => Response.json(draft()),
-}: { role?: Role; create?: Handler; update?: Handler; read?: Handler } = {}) {
-  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input instanceof Request ? input.url : String(input);
-    const method = init?.method ?? "GET";
-    if (url.endsWith("/api/me/")) return Response.json(testUser(role, inCurrentLanguage()));
-    if (url.endsWith("/api/staff/households/") && method === "POST") return create();
-    if (url.endsWith(`/api/staff/households/${ID}/`) && method === "PATCH") return update();
-    if (url.endsWith(`/api/staff/households/${ID}/`) && method === "GET") return read();
-    return new Response(null, { status: 404 });
-  });
-  vi.stubGlobal("fetch", fetchMock);
-  return fetchMock;
-}
-
-function sentBody(fetchMock: ReturnType<typeof mockApi>, method: "POST" | "PATCH") {
-  const calls = fetchMock.mock.calls.filter(([, init]) => init?.method === method);
-  const last = calls.at(-1);
-  if (!last) throw new Error(`Nothing was sent with ${method}`);
-  return JSON.parse(last[1]?.body as string) as Record<string, unknown>;
-}
-
-const sent = (fetchMock: ReturnType<typeof mockApi>, method: string) =>
-  fetchMock.mock.calls.some(([, init]) => init?.method === method);
-
-const button = (name: string) => screen.getByRole("button", { name });
-
-async function fillHolder() {
-  await userEvent.type(screen.getByLabelText("Prénom"), "Nadia");
-  await userEvent.type(screen.getByLabelText("Nom de famille"), "Démo");
-  await userEvent.type(screen.getByLabelText("Date de naissance"), "1990-04-12");
-  await userEvent.type(screen.getByLabelText("Téléphone"), "5145550156");
-}
-
-const checkId = () =>
-  userEvent.click(
-    screen.getByRole("checkbox", { name: /Pièce d'identité avec photo vérifiée en personne/ }),
-  );
-
-const giveConsent = () =>
-  userEvent.click(
-    screen.getByRole("checkbox", {
-      name: /J'accepte que B\.A\.D\.R\. utilise ces renseignements/,
-    }),
-  );
-
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(2026, 10, 2, 9, 0));
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
+fixWalkInToday();
 
 it("only retries a failed audited read when staff request it", async () => {
   const read = vi
@@ -306,108 +214,6 @@ it("Walk-in registration saves the address before moving to members", async () =
   expect(screen.getByText("Nadia Démo est la personne 1 (personne responsable).")).toBeVisible();
 });
 
-/** A draft on the members step with `count` people, the holder included. */
-function draftWithPeople(count: number, overrides: Partial<WalkInDraft> = {}) {
-  const others = Array.from({ length: count - 1 }, (_, index) => ({
-    id: `m${index + 2}`,
-    first_name: `Enfant${index + 2}`,
-    last_name: "Démo",
-    date_of_birth: "2017-01-03",
-    relation: "child" as const,
-  }));
-  return draft({
-    street_number: "1234A",
-    street_name: "rue Saint-Denis",
-    postal_code: "H2X 1Y4",
-    members: [...draft().members, ...others],
-    ...overrides,
-  });
-}
-
-async function openMembersStep(saved: WalkInDraft) {
-  mockApi({ read: () => Response.json(saved) });
-  renderWithProviders(<App />, { route: `/staff/walk-in/${ID}` });
-  await screen.findByRole("heading", { name: "3. Membres du foyer" });
-}
-
-it("Walk-in registration stops adding people at 15, the holder included, and allows it again after a removal", async () => {
-  await openMembersStep(draftWithPeople(15));
-
-  expect(screen.getByRole("region", { name: "Personne 15" })).toBeVisible();
-  expect(button("Ajouter une personne")).toBeDisabled();
-  const limit = "Maximum de 15 personnes atteint, personne responsable incluse.";
-  expect(screen.getByText(limit)).toBeVisible();
-
-  await userEvent.click(button("Retirer la personne 15"));
-
-  expect(button("Ajouter une personne")).toBeEnabled();
-  expect(screen.queryByText(limit)).not.toBeInTheDocument();
-});
-
-// rule: BR-HH-001
-it("Walk-in registration takes the household limit from the server", async () => {
-  await openMembersStep(draftWithPeople(3, { max_people: 3 }));
-
-  expect(button("Ajouter une personne")).toBeDisabled();
-  expect(
-    screen.getByText("Maximum de 3 personnes atteint, personne responsable incluse."),
-  ).toBeVisible();
-});
-
-it("Walk-in registration keeps adding people when the server has no limit, and leaves the refusal to it", async () => {
-  await openMembersStep(draftWithPeople(15, { max_people: null }));
-
-  expect(button("Ajouter une personne")).toBeEnabled();
-  expect(screen.queryByText(/Maximum de/)).not.toBeInTheDocument();
-});
-
-it("Walk-in registration saves a new member and sends their ID on the next edit", async () => {
-  const child = {
-    first_name: "Léo",
-    last_name: "Démo",
-    date_of_birth: "2017-01-03",
-    relation: "child" as const,
-  };
-  const savedChild = { ...child, id: "m2" };
-  const ready = draft({
-    street_number: "1234A",
-    street_name: "rue Saint-Denis",
-    postal_code: "H2X 1Y4",
-  });
-  const fetchMock = mockApi({
-    read: () => Response.json(ready),
-    update: () => Response.json({ ...ready, members: [savedChild, ...ready.members] }),
-  });
-  renderWithProviders(<App />, { route: `/staff/walk-in/${ID}` });
-  await screen.findByRole("heading", { name: "3. Membres du foyer" });
-  await userEvent.click(button("Ajouter une personne"));
-  const person = screen.getByRole("region", { name: "Personne 2" });
-  await userEvent.type(within(person).getByLabelText("Prénom"), child.first_name);
-  await userEvent.type(within(person).getByLabelText("Nom de famille"), child.last_name);
-  await userEvent.type(within(person).getByLabelText("Date de naissance"), child.date_of_birth);
-  await userEvent.click(
-    within(person).getByRole("combobox", { name: "Lien avec la personne responsable" }),
-  );
-  await userEvent.click(await screen.findByRole("option", { name: "Enfant" }));
-  await userEvent.click(button("Continuer"));
-
-  await screen.findByRole("heading", { name: "4. Vérification" });
-  expect(sentBody(fetchMock, "PATCH").members).toEqual([child]);
-  expect(screen.getByText("Montréal (QC) H2X 1Y4")).toBeVisible();
-  expect(screen.getByText("Personnes dans le foyer : 2")).toBeVisible();
-
-  await userEvent.click(button("Retour"));
-  const firstName = within(screen.getByRole("region", { name: "Personne 2" })).getByLabelText(
-    "Prénom",
-  );
-  await userEvent.clear(firstName);
-  await userEvent.type(firstName, "Léon");
-  await userEvent.click(button("Continuer"));
-
-  await screen.findByRole("heading", { name: "4. Vérification" });
-  expect(sentBody(fetchMock, "PATCH").members).toEqual([{ ...savedChild, first_name: "Léon" }]);
-});
-
 it("Walk-in registration (US-17) shows the server's message on the field it refused, on that field's step", async () => {
   mockApi({
     update: () =>
@@ -431,32 +237,6 @@ it("Walk-in registration (US-17) shows the server's message on the field it refu
 
   expect(await screen.findByText("Code postal refusé par le serveur.")).toBeVisible();
   expect(screen.getByRole("heading", { name: "2. Adresse" })).toBeVisible();
-});
-
-it("returns from review to Members when the server refuses a member edit", async () => {
-  const ready = draft({
-    street_number: "1234A",
-    street_name: "rue Saint-Denis",
-    postal_code: "H2X 1Y4",
-  });
-  const message = "Une personne ayant un avis doit avoir au moins 18 ans.";
-  const update = vi.fn(() => Response.json(ready));
-  mockApi({ read: () => Response.json(ready), update });
-  renderWithProviders(<App />, { route: `/staff/walk-in/${ID}` });
-  await screen.findByRole("heading", { name: "3. Membres du foyer" });
-  await userEvent.click(button("Continuer"));
-  await screen.findByRole("heading", { name: "4. Vérification" });
-
-  update.mockReturnValueOnce(
-    Response.json(
-      { code: "validation_error", message, fields: { members: [message] } },
-      { status: 400 },
-    ),
-  );
-  await userEvent.click(button("Enregistrer le brouillon"));
-
-  const members = await screen.findByRole("region", { name: "3. Membres du foyer" });
-  expect(within(members).getByText(message)).toBeVisible();
 });
 
 it("Walk-in registration (US-17) explains when the server cannot be reached", async () => {
