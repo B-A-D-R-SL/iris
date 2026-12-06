@@ -134,8 +134,8 @@ raise an early URL-type error. Valid supported flows retain their URL/token
 ownership and captured language.
 US-03 configures the password-reset frontend action URLs and US-02 the
 confirmation URL (`/verify-email/{key}`). The `account_already_exists` mail
-allauth sends when someone signs up with a registered email stays unsupported,
-so it is skipped like any other unsupported type.
+allauth sends when someone signs up with a registered email is queued as
+`account_exists`, with the password-reset link (US-02, below).
 
 US-13 partner approval and operator reissue now build and queue manager
 invitations through the shared service. Staff/store-team issuing screens and
@@ -219,7 +219,7 @@ US-03's reset lifetime). An email that already has an account (active, deactivat
 or unconfirmed) gets the same answer and no account is created
 (`ACCOUNT_PREVENT_ENUMERATION`). `SignupForm.clean` still hashes the password, so the
 answer takes as long as a real sign-up and its timing reveals nothing. The address's owner gets the `account_exists` email
-instead, with a link to reset the password (at most one every 3 minutes). Signing in before confirming answers the same
+instead, in the account's saved language, with a link to reset the password (at most one every 3 minutes). Signing in before confirming answers the same
 pending flow and sends a new link, at most one every 3 minutes per address.
 
 Trust is opt-in. `UserManager.create_user` (invitations, `createsuperuser`, test
@@ -227,7 +227,16 @@ factories), `seed` and `create_dev_admin` call `UserManager.trust_email`, which 
 the account a verified `EmailAddress`. Any other new account, including every online
 sign-up (allauth never calls `create_user`), starts unconfirmed and must confirm its
 email. Migration `0007_confirm_existing_emails` confirmed the sign-in address of
-every account that existed before; its reverse keeps the rows.
+every account that existed before; its reverse keeps the rows. Only one account may
+hold an email verified, so another account that had verified that address as an
+extra one keeps its row unverified and still signs in with its own email.
+`create_user` saves the account and its address together: if trusting fails, no
+account is left behind.
+
+An account counts as confirmed only when its sign-in address is verified, the same
+when an invitation is issued or sent and a household is linked (`account_for_email`)
+as when an invitation replaces the account (`email_confirmed_for_update`): a verified
+extra address does not count.
 
 Tests in `tests/signup/` and `tests/test_trusted_emails.py` trace #426 and #760.
 
