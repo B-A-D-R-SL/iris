@@ -1,7 +1,7 @@
 // AI contribution: 50% or more AI-generated
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import App from "../../../app/App";
@@ -98,6 +98,41 @@ it("says the email is confirmed when the session cannot be loaded after signing 
     expect.stringContaining('"event":"email_confirmation_profile_unavailable"'),
   );
   expect(warn.mock.calls.flat().join(" ")).not.toContain(KEY);
+});
+
+function LeaveForPrivacy() {
+  const navigate = useNavigate();
+  return <button onClick={() => void navigate("/privacy")}>Leave</button>;
+}
+
+it("keeps the visitor where they went if they leave before the session loads", async () => {
+  let loadProfile = () => {};
+  const profileLoads = new Promise<void>((resolve) => (loadProfile = resolve));
+  const server = mockServer(Response.json(SIGNED_IN), "signed-in");
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === "/api/me/" && verifyCalls(server).length > 0) await profileLoads;
+    return server(url, init);
+  });
+  const user = userEvent.setup();
+  renderWithProviders(
+    <>
+      <App />
+      <LeaveForPrivacy />
+      <LocationProbe />
+    </>,
+    { route: LINK },
+  );
+  await press(user);
+  await waitFor(() => expect(server).toHaveBeenCalledWith("/api/me/", expect.anything()));
+  await user.click(screen.getByRole("button", { name: "Leave" }));
+  await act(async () => {
+    loadProfile();
+    await profileLoads;
+  });
+  expect(
+    await screen.findByRole("heading", { name: "Politique de confidentialité" }),
+  ).toBeVisible();
+  expect(screen.getByTestId("location")).toHaveTextContent(/^\/privacy$/);
 });
 
 it("confirms without a session in another browser and offers to sign in", async () => {

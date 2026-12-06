@@ -46,6 +46,14 @@ function useConfirmation(key: string) {
   const navigate = useNavigate();
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // Whether the visitor is still on this page when a slow confirmation ends.
+  const onPage = useRef(true);
+  useEffect(() => {
+    onPage.current = true;
+    return () => {
+      onPage.current = false;
+    };
+  }, []);
 
   async function confirm() {
     setPending(true);
@@ -57,6 +65,7 @@ function useConfirmation(key: string) {
           logger.warning("email_confirmation_profile_unavailable");
           return null;
         });
+        if (!onPage.current) return;
         if (user) return navigate(homePathFor(user.role), { replace: true });
       }
       setOutcome({ code: "confirmed" });
