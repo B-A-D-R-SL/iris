@@ -77,6 +77,8 @@ function TermsField({ form, pending }: FieldsProps) {
         label={t("auth.signup.acceptTerms")}
         name="accept_terms"
         aria-required
+        // Mantine links the error text but does not mark the box invalid.
+        aria-invalid={Boolean(form.errors.acceptTerms)}
         disabled={pending}
       />
       <Anchor href="/privacy" target="_blank" rel="noopener noreferrer" size="sm">

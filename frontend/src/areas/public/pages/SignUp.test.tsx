@@ -89,6 +89,7 @@ it("shows the French sign-up form with its labelled fields", async () => {
   const accept = screen.getByRole("checkbox", { name: /J'accepte les conditions/ });
   expect(accept).not.toBeChecked();
   expect(accept).toHaveAttribute("aria-required", "true");
+  expect(accept).toHaveAttribute("aria-invalid", "false");
   const terms = screen.getByRole("link", { name: /Lire les conditions/ });
   expect(terms).toHaveAttribute("href", "/privacy");
   expect(terms).toHaveAttribute("target", "_blank");
@@ -104,6 +105,7 @@ it("shows the required errors for an empty form and sends nothing", async () => 
   expect(await screen.findByText("Vérifiez les champs et réessayez.")).toBeVisible();
   expect(screen.getAllByText("Remplissez ce champ.")).toHaveLength(3);
   expect(screen.getByText("Acceptez les conditions pour continuer.")).toBeVisible();
+  expect(screen.getByRole("checkbox")).toHaveAttribute("aria-invalid", "true");
   expect(signupCalls(fetchMock)).toEqual([]);
 });
 
