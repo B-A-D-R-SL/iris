@@ -74,6 +74,10 @@ class AccountAdapter(DefaultAccountAdapter):
             return
         template_key, source_url, destination_url = specification
         user = context.get("user")
+        if user is None:
+            # account_already_exists names no account: its owner's saved language
+            # still applies, not the language of whoever filled in the form.
+            user = User.objects.filter(email__iexact=email).first()
         recipient = (
             user
             if isinstance(user, User) and user.email.casefold() == email.casefold()

@@ -69,6 +69,25 @@ def test_existing_email_gets_the_same_answer_and_tells_only_its_owner(
     }
 
 
+# rule: BR-LANG-003
+@pytest.mark.parametrize(("saved", "browser"), [("en", "fr"), ("fr", "en")])
+def test_existing_email_owner_is_told_in_their_saved_language(
+    queued_mail: list[dict[str, Any]],
+    django_capture_on_commit_callbacks: Any,
+    saved: str,
+    browser: str,
+) -> None:
+    """Whoever fills in the form, in whatever language, does not choose it."""
+    UserFactory(email=EMAIL, preferred_language=saved)
+    visitor = Client(headers={"accept-language": browser})
+    with django_capture_on_commit_callbacks(execute=True):
+        response = sign_up(visitor, email=EMAIL.upper(), preferred_language=browser)
+    assert pending_verification(response)
+    [job] = queued_mail
+    log = EmailLog.objects.get(pk=job["email_log_id"])
+    assert (log.template_key, log.language) == ("account_exists", saved)
+
+
 def count_hashes(monkeypatch: Any) -> list[str]:
     """Every password the configured hasher encodes from now on."""
     hasher = type(get_hasher())
