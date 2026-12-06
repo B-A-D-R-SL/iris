@@ -49,6 +49,7 @@ function draft(overrides: Partial<WalkInDraft> = {}): WalkInDraft {
     updated_at: "2026-11-02T14:05:00Z",
     verified_by_email: "sophie@example.org",
     verified_at: "2026-11-02T14:05:00Z",
+    max_people: 15,
     ...overrides,
   } as WalkInDraft;
 }
@@ -305,24 +306,32 @@ it("Walk-in registration saves the address before moving to members", async () =
   expect(screen.getByText("Nadia Démo est la personne 1 (personne responsable).")).toBeVisible();
 });
 
-it("Walk-in registration stops adding people at 15, the holder included, and allows it again after a removal", async () => {
-  const others = Array.from({ length: 14 }, (_, index) => ({
+/** A draft on the members step with `count` people, the holder included. */
+function draftWithPeople(count: number, overrides: Partial<WalkInDraft> = {}) {
+  const others = Array.from({ length: count - 1 }, (_, index) => ({
     id: `m${index + 2}`,
     first_name: `Enfant${index + 2}`,
     last_name: "Démo",
     date_of_birth: "2017-01-03",
     relation: "child" as const,
   }));
-  const holder = draft().members;
-  const full = draft({
+  return draft({
     street_number: "1234A",
     street_name: "rue Saint-Denis",
     postal_code: "H2X 1Y4",
-    members: [...holder, ...others],
+    members: [...draft().members, ...others],
+    ...overrides,
   });
-  mockApi({ read: () => Response.json(full) });
+}
+
+async function openMembersStep(saved: WalkInDraft) {
+  mockApi({ read: () => Response.json(saved) });
   renderWithProviders(<App />, { route: `/staff/walk-in/${ID}` });
   await screen.findByRole("heading", { name: "3. Membres du foyer" });
+}
+
+it("Walk-in registration stops adding people at 15, the holder included, and allows it again after a removal", async () => {
+  await openMembersStep(draftWithPeople(15));
 
   expect(screen.getByRole("region", { name: "Personne 15" })).toBeVisible();
   expect(button("Ajouter une personne")).toBeDisabled();
@@ -333,6 +342,23 @@ it("Walk-in registration stops adding people at 15, the holder included, and all
 
   expect(button("Ajouter une personne")).toBeEnabled();
   expect(screen.queryByText(limit)).not.toBeInTheDocument();
+});
+
+// rule: BR-HH-001
+it("Walk-in registration takes the household limit from the server", async () => {
+  await openMembersStep(draftWithPeople(3, { max_people: 3 }));
+
+  expect(button("Ajouter une personne")).toBeDisabled();
+  expect(
+    screen.getByText("Maximum de 3 personnes atteint, personne responsable incluse."),
+  ).toBeVisible();
+});
+
+it("Walk-in registration keeps adding people when the server has no limit, and leaves the refusal to it", async () => {
+  await openMembersStep(draftWithPeople(15, { max_people: null }));
+
+  expect(button("Ajouter une personne")).toBeEnabled();
+  expect(screen.queryByText(/Maximum de/)).not.toBeInTheDocument();
 });
 
 it("Walk-in registration saves a new member and sends their ID on the next edit", async () => {

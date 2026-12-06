@@ -12,6 +12,7 @@ from rest_framework import serializers
 from modules.common.api.fields import CanadianPhoneField, PostalCodeField
 from modules.households.account_link_queries import REASONS, STATUSES, account_link
 from modules.households.domain.person import valid_name, validate_birth_date
+from modules.households.exceptions import HouseholdUnavailable
 from modules.households.limits import max_household_people
 from modules.households.messages import domain_error_message
 from modules.households.models import Household, Member
@@ -235,6 +236,7 @@ class WalkInDraftReadSerializer(serializers.ModelSerializer):
     )
     allowed_actions = serializers.SerializerMethodField()
     reason_max_length = serializers.SerializerMethodField()
+    max_people = serializers.SerializerMethodField()
     account = serializers.SerializerMethodField()
 
     @extend_schema_field(AccountLinkSerializer)
@@ -250,6 +252,13 @@ class WalkInDraftReadSerializer(serializers.ModelSerializer):
     def get_reason_max_length(self, household: Household) -> int:
         """Expose the active server limit used by status-action forms."""
         return rule_queries.household_suspension_reason_max_length()
+
+    def get_max_people(self, household: Household) -> int | None:
+        """The active household size, holder included; null while it is unavailable."""
+        try:
+            return max_household_people()
+        except HouseholdUnavailable:
+            return None
 
     class Meta:
         model = Household
@@ -279,6 +288,7 @@ class WalkInDraftReadSerializer(serializers.ModelSerializer):
             "verified_at",
             "allowed_actions",
             "reason_max_length",
+            "max_people",
             "account",
         )
         read_only_fields = fields

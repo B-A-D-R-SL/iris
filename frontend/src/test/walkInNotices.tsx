@@ -27,6 +27,7 @@ export function draft(status = "draft", statusReason = ""): WalkInDraft {
     expires_at: null,
     allowed_actions: [],
     reason_max_length: 500,
+    max_people: 15,
     account: {
       status: "not_applicable",
       reason: "",

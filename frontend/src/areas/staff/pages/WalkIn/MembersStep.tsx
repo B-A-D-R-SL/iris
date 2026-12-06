@@ -7,19 +7,15 @@ import { useTranslation } from "react-i18next";
 import { DateField, FieldError, TextField } from "../../../../shared/forms";
 import { SelectField } from "./SelectField";
 import classes from "./WalkIn.module.css";
-import {
-  MAX_OTHER_MEMBERS,
-  RELATIONS,
-  emptyMember,
-  relationKey,
-  type WalkInFormValues,
-} from "./walkInForm";
+import { RELATIONS, emptyMember, relationKey, type WalkInFormValues } from "./walkInForm";
 
 type MembersStepProps = {
   form: UseFormReturnType<WalkInFormValues>;
+  /** The server's household limit, holder included (BR-HH-001); null when it is unavailable. */
+  maxPeople: number | null;
 };
 
-type MemberCardProps = MembersStepProps & {
+type MemberCardProps = Omit<MembersStepProps, "maxPeople"> & {
   index: number;
 };
 
@@ -28,7 +24,7 @@ const membersKey = "household.registrationMembers";
 const nameFields = ["firstName", "lastName"] as const;
 
 /** Edit household members using the shared form state and field-error presentation. */
-export function MembersStep({ form }: MembersStepProps) {
+export function MembersStep({ form, maxPeople }: MembersStepProps) {
   const { t } = useTranslation();
 
   const { members, firstName, lastName } = form.values;
@@ -46,7 +42,7 @@ export function MembersStep({ form }: MembersStepProps) {
 
       {typeof form.errors.members === "string" && <FieldError>{form.errors.members}</FieldError>}
 
-      <AddPersonButton form={form} />
+      <AddPersonButton form={form} maxPeople={maxPeople} />
     </Stack>
   );
 }
@@ -115,11 +111,14 @@ function MemberFields({ form, index }: MemberCardProps) {
   );
 }
 
-/** Adds an empty person; turned off, with a note, once the household is full. */
-function AddPersonButton({ form }: MembersStepProps) {
+/**
+ * Adds an empty person; turned off, with a note, once the household reaches the
+ * server's limit. Without a limit it stays on, and the server refuses the save.
+ */
+function AddPersonButton({ form, maxPeople }: MembersStepProps) {
   const { t } = useTranslation();
 
-  const isFull = form.values.members.length >= MAX_OTHER_MEMBERS;
+  const isFull = maxPeople !== null && form.values.members.length + 1 >= maxPeople;
 
   return (
     <div>
@@ -134,7 +133,7 @@ function AddPersonButton({ form }: MembersStepProps) {
 
       {isFull && (
         <Text size="sm" c="dimmed" mt={4}>
-          {t("staff.walkIn.maxPeople")}
+          {t("staff.walkIn.maxPeople", { max: maxPeople })}
         </Text>
       )}
     </div>
