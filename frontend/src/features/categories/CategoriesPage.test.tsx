@@ -238,6 +238,35 @@ describe("CategoriesPage", () => {
     expect(within(dialog).getByLabelText("Code")).toHaveValue("pet_food");
   });
 
+  it.each([
+    {
+      reply: () =>
+        Response.json(
+          { code: "conflict", message: "Ce code existe déjà.", fields: {} },
+          { status: 409 },
+        ),
+      shown: "Ce code existe déjà.",
+    },
+    {
+      reply: () => new Response("", { status: 500 }),
+      shown: "Le serveur a refusé la modification. Réessayez.",
+    },
+  ])(
+    "shows a non-400 refusal in the dialog: the server's message, or $shown",
+    async ({ reply, shown }) => {
+      mockApi({ create: reply });
+      renderWithProviders(<CategoriesPage />);
+      await screen.findByText("Boulangerie");
+
+      const dialog = await openFilledAddDialog();
+      await userEvent.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+
+      expect(await within(dialog).findByText(shown)).toBeVisible();
+      expect(within(dialog).getByText("La modification n'a pas été enregistrée")).toBeVisible();
+      expect(within(dialog).getByLabelText("Code")).toHaveValue("pet_food");
+    },
+  );
+
   it("explains in the dialog when a save cannot reach the server", async () => {
     const fetchMock = mockApi();
     renderWithProviders(<CategoriesPage />);
