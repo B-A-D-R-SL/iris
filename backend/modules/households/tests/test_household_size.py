@@ -15,6 +15,7 @@ from modules.households.exceptions import HouseholdUnavailable
 from modules.households.models import Household
 from modules.households.services import submit_walk_in, update_draft
 from modules.households.tests.factories import MemberFactory
+from modules.rules import queries as rule_queries
 from modules.rules.services import publish
 
 pytestmark = pytest.mark.django_db
@@ -68,6 +69,43 @@ def test_draft_limit_includes_the_holder(
                 f"A household can have at most {limit} people including the holder."
             ]
     assert household.members.count() == (1 if excess else limit)
+
+
+# rule: BR-HH-001
+@pytest.mark.parametrize("limit", [15, 3])
+def test_draft_shows_the_active_limit_br_hh_001(
+    limit, ready_household_factory, submission_worker
+):
+    """Staff screens read the published limit instead of keeping their own copy."""
+    publish("household_size", {"max_people": limit}, submission_worker)
+    household = ready_household_factory()
+    client = APIClient()
+    client.force_authenticate(user=submission_worker)
+    response = client.get(
+        reverse("staff-households-detail", kwargs={"id": household.pk})
+    )
+    assert response.status_code == 200
+    assert response.data["max_people"] == limit
+
+
+# rule: BR-HH-001
+def test_draft_still_opens_without_size_rules_br_hh_001(
+    ready_household_factory, submission_worker, monkeypatch
+):
+    """A missing limit blocks saving, not reading the file."""
+    household = ready_household_factory()
+    active = rule_queries.active
+    monkeypatch.setattr(
+        "modules.households.limits.rule_queries.active",
+        lambda kind: None if kind == "household_size" else active(kind),
+    )
+    client = APIClient()
+    client.force_authenticate(user=submission_worker)
+    response = client.get(
+        reverse("staff-households-detail", kwargs={"id": household.pk})
+    )
+    assert response.status_code == 200
+    assert response.data["max_people"] is None
 
 
 # rule: BR-HH-001

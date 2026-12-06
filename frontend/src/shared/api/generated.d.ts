@@ -1259,6 +1259,8 @@ export interface components {
       /** Format: uuid */
       id: string;
       identity_checked_in_person: boolean;
+      /** @description The active household size, holder included; null while it is unavailable. */
+      max_people: number | null;
       member_number: string | null;
       members: readonly components["schemas"]["MemberRead"][];
       phone: string;

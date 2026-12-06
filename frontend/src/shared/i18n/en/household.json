@@ -39,6 +39,8 @@
       "unit": "Apartment / unit",
       "city": "City",
       "province": "Province",
+      "provinceCode": "QC",
+      "cityLine": "{{city}} ({{province}}) {{postalCode}}",
       "postalCode": "Postal code"
     },
     "registrationMembers": {
