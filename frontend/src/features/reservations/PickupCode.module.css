@@ -33,3 +33,22 @@
   padding-left: 6px;
   color: var(--h1-text, inherit);
 }
+
+/* Figma H2.3 "QR shown": the QR on a white square, 12 px under the code. It
+   is drawn one unit per module, so these 168 px set its size on screen. */
+.qr {
+  display: block;
+  width: 168px;
+  height: 168px;
+  margin-top: 12px;
+}
+
+.qrBackground {
+  fill: var(--mantine-color-white);
+}
+
+/* Dark modules in the text colour: dark navy on white keeps the contrast a
+   scanner needs. */
+.qrModules {
+  fill: var(--h1-text, var(--mantine-color-black));
+}

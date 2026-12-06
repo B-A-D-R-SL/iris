@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../../../app/App";
 import i18n from "../../../shared/i18n";
+import { decodeQrSvg } from "../../../test/qr";
 import { expectNoAxeViolations, renderWithProviders } from "../../../test/render";
 import { entry, historyPage, historyRequests, mockHistoryApi, pickedUp } from "./testReservations";
 
@@ -241,5 +242,49 @@ describe("Pickup history (US-48)", () => {
     expect(screen.getByRole("heading", { name: "Pickup history" })).toBeVisible();
     expect(screen.getByText("Picked up yesterday at 5:20 p.m.")).toBeVisible();
     expect(screen.getByText("Today · 4 p.m. – 6 p.m.")).toBeVisible();
+  });
+});
+
+describe("QR code of an upcoming reservation (US-42, H2.3)", () => {
+  // Acceptance criterion 1, on the card the household shows at the store.
+  it("shows a QR holding IRIS, the reservation's id and its code", async () => {
+    mockHistoryApi(() => historyPage([entry(), pickedUp()]));
+    const { container } = await renderReservations();
+    const bread = await screen.findByRole("article", { name: "Pains de la veille × 1" });
+
+    await userEvent.click(within(bread).getByRole("button", { name: "Afficher le code QR" }));
+
+    const qr = within(bread).getByRole("img", {
+      name: "Code QR de votre réservation, à présenter au commerce",
+    });
+    expect(decodeQrSvg(qr)).toBe("IRIS:00000000-0000-4000-8000-000000000301:K7M2QX");
+    expect(within(bread).getByRole("button", { name: "Masquer le code QR" })).toBeVisible();
+    await expectNoAxeViolations(container);
+  });
+
+  it("offers no QR once a reservation has no code to show", async () => {
+    mockHistoryApi(() => historyPage([entry(), pickedUp()]));
+    await renderReservations();
+
+    const vegetables = await screen.findByRole("article", { name: "Légumes racines × 2" });
+    expect(within(vegetables).queryByRole("button", { name: /code QR/ })).toBeNull();
+  });
+
+  it("shows each reservation's own QR", async () => {
+    const second = entry({
+      id: "00000000-0000-4000-8000-000000000303",
+      title: "Yogourt nature",
+      pickup_code: "ABC234",
+    });
+    mockHistoryApi(() => historyPage([entry(), second]));
+    await renderReservations();
+    const yogurt = await screen.findByRole("article", { name: "Yogourt nature × 1" });
+
+    await userEvent.click(within(yogurt).getByRole("button", { name: "Afficher le code QR" }));
+
+    expect(decodeQrSvg(within(yogurt).getByRole("img"))).toBe(
+      "IRIS:00000000-0000-4000-8000-000000000303:ABC234",
+    );
+    expect(screen.getAllByRole("img", { name: /Code QR/ })).toHaveLength(1);
   });
 });

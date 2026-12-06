@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../../../app/App";
+import { decodeQrSvg } from "../../../test/qr";
 import { expectNoAxeViolations, renderWithProviders } from "../../../test/render";
 import { card, listingRequests, mockBrowseApi, page } from "./testListings";
 
@@ -194,5 +195,32 @@ describe("Reserving from the listing page (US-41)", () => {
 
     await userEvent.click(reserveButton());
     expect(await screen.findByRole("heading", { name: "C'est réservé!" })).toBeVisible();
+  });
+});
+
+describe("QR code and confirmation email after reserving (US-42, H1.5)", () => {
+  it("says a confirmation was also emailed", async () => {
+    await openListing(() => reserved(), { max_per_household: 1 });
+
+    await userEvent.click(reserveButton());
+
+    expect(await screen.findByRole("heading", { name: "C'est réservé!" })).toBeVisible();
+    expect(screen.getByText("Une confirmation a aussi été envoyée par courriel.")).toBeVisible();
+  });
+
+  // Acceptance criterion 1, on the screen the household shows at the store.
+  it("shows a QR holding IRIS, this reservation's id and its code", async () => {
+    const { container } = await openListing(() => reserved(), { max_per_household: 1 });
+    await userEvent.click(reserveButton());
+    await screen.findByRole("heading", { name: "C'est réservé!" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Afficher le code QR" }));
+
+    const qr = screen.getByRole("img", {
+      name: "Code QR de votre réservation, à présenter au commerce",
+    });
+    expect(decodeQrSvg(qr)).toBe("IRIS:00000000-0000-4000-8000-0000000000c1:K7M2QX");
+    expect(screen.getByRole("button", { name: "Masquer le code QR" })).toBeVisible();
+    await expectNoAxeViolations(container);
   });
 });

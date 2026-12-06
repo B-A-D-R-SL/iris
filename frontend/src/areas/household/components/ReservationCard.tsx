@@ -5,7 +5,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { HistoryEntry } from "../../../features/reservations/history";
-import { PickupCode } from "../../../features/reservations/PickupCode";
+import { ReservationCode } from "../../../features/reservations/ReservationCode";
 import { Notice, StatusBadge } from "../../../shared/ui";
 import classes from "../pages/Reservations.module.css";
 import { useReservationText } from "../useReservationText";
@@ -17,7 +17,8 @@ export interface ReservationCardProps {
 
 /**
  * One reservation (H2.2): item × quantity and status, then store, address and
- * date. The code appears only when the API sends one (upcoming reservations).
+ * date. The code, and its QR on demand (US-42), appear only when the API sends
+ * a code (upcoming reservations).
  */
 export function ReservationCard({ entry, now }: ReservationCardProps) {
   const { t } = useTranslation();
@@ -50,7 +51,7 @@ export function ReservationCard({ entry, now }: ReservationCardProps) {
           {text.when(entry, now)}
         </li>
       </ul>
-      {entry.pickup_code && <PickupCode code={entry.pickup_code} />}
+      {entry.pickup_code && <ReservationCode reservationId={entry.id} code={entry.pickup_code} />}
       {entry.status === "cancelled_by_store" && (
         <Notice>{t("reservation.history.cancelledByStore")}</Notice>
       )}

@@ -3,8 +3,8 @@
  * Mes réservations (US-48), following Figma Household > Pick up with the code,
  * H2.2 and H2.2a: upcoming reservations with their pickup code first, then the
  * pickup history (date, store, item, quantity, status), 20 at a time. The
- * server decides which reservations are upcoming. "Afficher le code QR" is
- * US-42 and "Annuler la réservation" is US-43.
+ * server decides which reservations are upcoming. « Afficher le code QR »
+ * shows a code's QR (US-42, H2.3); "Annuler la réservation" is US-43.
  */
 import { Button, Title } from "@mantine/core";
 import { IconShoppingBag, IconTicket } from "@tabler/icons-react";

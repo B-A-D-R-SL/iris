@@ -211,6 +211,11 @@
       "title": "Reservation",
       "pickupWindow": "Pickup window"
     },
+    "qr": {
+      "show": "Show the QR code",
+      "hide": "Hide the QR code",
+      "label": "QR code of your reservation, to show at the store"
+    },
     "reserve": {
       "button": "Reserve",
       "quantity": "Quantity",
@@ -220,6 +225,7 @@
       "codeSpelled": "Pickup code: {{code}}",
       "summary": "{{title}} × {{quantity}}",
       "myReservations": "See my reservations",
+      "emailSent": "A confirmation was also sent by email.",
       "otherListings": "See other listings",
       "soldOutButton": "Sold out",
       "soldOutTitle": "This listing was just fully reserved",
