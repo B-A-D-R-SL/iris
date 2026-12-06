@@ -12,18 +12,33 @@ type ReviewStepProps = {
   onEdit: (step: Step) => void;
 };
 
+type SectionProps = {
+  values: WalkInFormValues;
+  onEdit: () => void;
+};
+
 type SummaryProps = {
   title: string;
   onEdit: () => void;
   children: ReactNode;
 };
 
+const walkInKey = "staff.walkIn";
+
 /** Summarize each registration section and provide its existing edit action. */
 export function ReviewStep({ values, onEdit }: ReviewStepProps) {
-  const { t } = useTranslation();
+  return (
+    <Stack gap="md">
+      <HolderSummary values={values} onEdit={() => onEdit("holder")} />
+      <AddressSummary values={values} onEdit={() => onEdit("address")} />
+      <MembersSummary values={values} onEdit={() => onEdit("members")} />
+    </Stack>
+  );
+}
 
-  const walkInKey = "staff.walkIn";
-  const relationsKey = "household.registrationMembers.relations";
+/** The holder's name, then date of birth, email, phone and language, identity check, consent. */
+function HolderSummary({ values, onEdit }: SectionProps) {
+  const { t } = useTranslation();
 
   const fullName = `${values.firstName} ${values.lastName}`;
   const language = t(
@@ -32,9 +47,6 @@ export function ReviewStep({ values, onEdit }: ReviewStepProps) {
   const email = values.email.trim() || t(`${walkInKey}.noEmail`);
   const identity = t(`${walkInKey}.${values.identityChecked ? "identityYes" : "identityNo"}`);
   const consent = t(`${walkInKey}.${values.consentGiven ? "consentYes" : "consentNo"}`);
-
-  const unit = values.unit.trim();
-  const unitText = unit ? `, ${t("household.registrationAddress.unit")} ${unit}` : "";
 
   const holderLines = [
     values.dateOfBirth,
@@ -45,35 +57,52 @@ export function ReviewStep({ values, onEdit }: ReviewStepProps) {
   ];
 
   return (
-    <Stack gap="md">
-      <Summary title={t(`${walkInKey}.stepHolder`)} onEdit={() => onEdit("holder")}>
-        <Text fw={600}>{fullName}</Text>
-        {holderLines.map((line, index) => (
-          <Text key={index}>{line}</Text>
-        ))}
-      </Summary>
+    <Summary title={t(`${walkInKey}.stepHolder`)} onEdit={onEdit}>
+      <Text fw={600}>{fullName}</Text>
+      {holderLines.map((line, index) => (
+        <Text key={index}>{line}</Text>
+      ))}
+    </Summary>
+  );
+}
 
-      <Summary title={t(`${walkInKey}.stepAddress`)} onEdit={() => onEdit("address")}>
-        {hasAddress(values) ? (
-          <>
-            <Text>{`${values.streetNumber} ${values.streetName}${unitText}`}</Text>
-            <Text>{`${values.city} (QC) ${values.postalCode}`}</Text>
-          </>
-        ) : (
-          <Text c="dimmed">{t(`${walkInKey}.todoAddress`)}</Text>
-        )}
-      </Summary>
+/** The address on two lines, or a reminder that it is still to do. */
+function AddressSummary({ values, onEdit }: SectionProps) {
+  const { t } = useTranslation();
 
-      <Summary title={t(`${walkInKey}.stepMembers`)} onEdit={() => onEdit("members")}>
-        <Text>{t(`${walkInKey}.peopleCount`, { count: values.members.length + 1 })}</Text>
-        {values.members.map((member) => (
-          <Text key={member.key}>
-            {`${member.firstName} ${member.lastName} · ${member.dateOfBirth ?? ""} · `}
-            {member.relation && t(`${relationsKey}.${relationKey(member.relation)}`)}
-          </Text>
-        ))}
-      </Summary>
-    </Stack>
+  const unit = values.unit.trim();
+  const unitText = unit ? `, ${t("household.registrationAddress.unit")} ${unit}` : "";
+
+  return (
+    <Summary title={t(`${walkInKey}.stepAddress`)} onEdit={onEdit}>
+      {hasAddress(values) ? (
+        <>
+          <Text>{`${values.streetNumber} ${values.streetName}${unitText}`}</Text>
+          <Text>{`${values.city} (QC) ${values.postalCode}`}</Text>
+        </>
+      ) : (
+        <Text c="dimmed">{t(`${walkInKey}.todoAddress`)}</Text>
+      )}
+    </Summary>
+  );
+}
+
+/** How many people, the holder included, then one line per other person. */
+function MembersSummary({ values, onEdit }: SectionProps) {
+  const { t } = useTranslation();
+
+  const relationsKey = "household.registrationMembers.relations";
+
+  return (
+    <Summary title={t(`${walkInKey}.stepMembers`)} onEdit={onEdit}>
+      <Text>{t(`${walkInKey}.peopleCount`, { count: values.members.length + 1 })}</Text>
+      {values.members.map((member) => (
+        <Text key={member.key}>
+          {`${member.firstName} ${member.lastName} · ${member.dateOfBirth ?? ""} · `}
+          {member.relation && t(`${relationsKey}.${relationKey(member.relation)}`)}
+        </Text>
+      ))}
+    </Summary>
   );
 }
 

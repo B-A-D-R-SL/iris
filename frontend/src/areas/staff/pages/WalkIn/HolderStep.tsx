@@ -11,64 +11,74 @@ type HolderStepProps = {
   form: UseFormReturnType<WalkInFormValues>;
 };
 
+const holderKey = "household.registrationHolder";
+
 const nameFields = [
   { name: "firstName", translation: "firstName" },
   { name: "lastName", translation: "lastName" },
 ] as const;
 
+/** Step 1: the file holder's details, then the in-person identity check and consent. */
 export function HolderStep({ form }: HolderStepProps) {
-  const { t } = useTranslation();
+  return (
+    <>
+      <HolderFields form={form} />
+      <HolderChecks form={form} />
+    </>
+  );
+}
 
-  const holderKey = "household.registrationHolder";
+/** Name, date of birth, phone, optional email and preferred language. */
+function HolderFields({ form }: HolderStepProps) {
+  const { t } = useTranslation();
 
   const languageOptions = [
     { value: "fr", label: t("staff.walkIn.languageFr") },
     { value: "en", label: t("staff.walkIn.languageEn") },
   ];
 
-  const identityProps = form.getInputProps("identityChecked", {
-    type: "checkbox",
-  });
+  return (
+    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+      {nameFields.map(({ name, translation }) => (
+        <TextField
+          key={name}
+          label={t(`${holderKey}.${translation}`)}
+          autoComplete="off"
+          {...form.getInputProps(name)}
+        />
+      ))}
 
-  const consentProps = form.getInputProps("consentGiven", {
-    type: "checkbox",
-  });
+      <DateField {...form.getInputProps("dateOfBirth")} label={t(`${holderKey}.dateOfBirth`)} />
+
+      <PhoneField {...form.getInputProps("phone")} label={t(`${holderKey}.phone`)} />
+
+      <TextField
+        {...form.getInputProps("email")}
+        label={t(`${holderKey}.email`)}
+        type="email"
+        optional
+        autoComplete="off"
+        description={t("staff.walkIn.emailHelp")}
+      />
+
+      <SelectField
+        {...form.getInputProps("preferredLanguage")}
+        label={t(`${holderKey}.preferredLanguage`)}
+        description={t("staff.walkIn.languageHelp")}
+        data={languageOptions}
+      />
+    </SimpleGrid>
+  );
+}
+
+/** The two required boxes: identity checked in person, and consent to data processing. */
+function HolderChecks({ form }: HolderStepProps) {
+  const { t } = useTranslation();
 
   return (
     <>
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-        {nameFields.map(({ name, translation }) => (
-          <TextField
-            key={name}
-            label={t(`${holderKey}.${translation}`)}
-            autoComplete="off"
-            {...form.getInputProps(name)}
-          />
-        ))}
-
-        <DateField {...form.getInputProps("dateOfBirth")} label={t(`${holderKey}.dateOfBirth`)} />
-
-        <PhoneField {...form.getInputProps("phone")} label={t(`${holderKey}.phone`)} />
-
-        <TextField
-          {...form.getInputProps("email")}
-          label={t(`${holderKey}.email`)}
-          type="email"
-          optional
-          autoComplete="off"
-          description={t("staff.walkIn.emailHelp")}
-        />
-
-        <SelectField
-          {...form.getInputProps("preferredLanguage")}
-          label={t(`${holderKey}.preferredLanguage`)}
-          description={t("staff.walkIn.languageHelp")}
-          data={languageOptions}
-        />
-      </SimpleGrid>
-
       <Checkbox
-        {...identityProps}
+        {...form.getInputProps("identityChecked", { type: "checkbox" })}
         mt="lg"
         size="md"
         aria-required
@@ -77,7 +87,7 @@ export function HolderStep({ form }: HolderStepProps) {
       />
 
       <Checkbox
-        {...consentProps}
+        {...form.getInputProps("consentGiven", { type: "checkbox" })}
         mt="md"
         size="md"
         aria-required
