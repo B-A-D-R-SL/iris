@@ -54,6 +54,22 @@ def test_invited_account_has_a_verified_email(issue_invitation: Any) -> None:
 
 
 # rule: BR-SIGNUP-004
+def test_invited_email_another_account_verified_goes_to_the_invited_account(
+    issue_invitation: Any,
+) -> None:
+    """The link proves the email: the other account keeps its own sign-in address."""
+    other: Any = UserFactory(email="other@example.test")
+    EmailAddress.objects.create(user=other, email="invited@example.test", verified=True)
+    token, _ = issue_invitation(email="invited@example.test")
+    services.accept_invitation(token, PASSWORD)
+    invited = User.objects.get(email="invited@example.test")
+    assert EmailAddress.objects.get(user=invited).verified
+    assert set(
+        EmailAddress.objects.filter(user=other).values_list("email", "verified")
+    ) == {("other@example.test", True), ("invited@example.test", False)}
+
+
+# rule: BR-SIGNUP-004
 def test_account_saved_without_a_trusted_path_has_no_verified_address() -> None:
     user = User.objects.create(email="saved-directly@example.test")
     assert not EmailAddress.objects.filter(user=user, verified=True).exists()

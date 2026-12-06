@@ -34,9 +34,15 @@ class UserManager(BaseUserManager["User"]):
         """Confirm the email of an account whose creator vouches for it (US-02).
 
         Online signup never calls this, so its accounts must confirm their email.
+        Only one row per email may be verified: as in migration 0007, the sign-in
+        email is this account's, so another account's verified copy of it (an
+        extra address) stays, unverified; that account keeps its own email.
         """
         from allauth.account.models import EmailAddress
 
+        EmailAddress.objects.filter(email__iexact=user.email, verified=True).exclude(
+            user=user
+        ).update(verified=False)
         addresses = EmailAddress.objects.filter(user=user)
         if addresses.filter(email__iexact=user.email).update(verified=True):
             return
