@@ -146,7 +146,13 @@ it("sends the trimmed email and the exact password, then asks to confirm the ema
   await fill(user);
   await submit(user);
   expect(await screen.findByRole("heading", { name: "Confirmez votre courriel" })).toHaveFocus();
-  expect(screen.getByText(/Nous avons envoyé un lien à new.applicant@example.test/)).toBeVisible();
+  expect(
+    screen.getByText(
+      "Nous avons envoyé un courriel à new.applicant@example.test. Suivez le lien qu'il contient pour continuer.",
+    ),
+  ).toBeVisible();
+  // An existing account gets a password-reset link instead: no lifetime fits both.
+  expect(screen.queryByText(/24 heures/)).toBeNull();
   expect(screen.getByText(/Vérifiez vos courriels indésirables/)).toBeVisible();
   expect(screen.getByRole("link", { name: "Connexion" })).toHaveAttribute("href", "/sign-in");
   // The same answer covers an email that already has an account: show the way back in.
@@ -215,7 +221,7 @@ it("starts on English after the visitor switched the page to English", async () 
   await enter(user, "Confirm password", PASSWORD);
   await user.click(screen.getByRole("checkbox"));
   await user.click(screen.getByRole("button", { name: "Create my account" }));
-  expect(await screen.findByText(/valid for 24 hours/)).toBeVisible();
+  expect(await screen.findByText(/Follow the link in it to continue/)).toBeVisible();
   const [[, init]] = signupCalls(fetchMock);
   expect(JSON.parse(String(init?.body)).preferred_language).toBe("en");
 });

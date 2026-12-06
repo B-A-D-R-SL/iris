@@ -77,7 +77,7 @@
       "rateLimited": "Trop de tentatives. Réessayez plus tard.",
       "unavailable": "La création de compte est indisponible. Réessayez.",
       "checkTitle": "Confirmez votre courriel",
-      "checkText": "Nous avons envoyé un lien à {{email}}. Il est valide pendant 24 heures.",
+      "checkText": "Nous avons envoyé un courriel à {{email}}. Suivez le lien qu'il contient pour continuer.",
       "notReceivedTitle": "Vous ne l'avez pas reçu?",
       "notReceivedText": "Vérifiez vos courriels indésirables. Pour recevoir un nouveau lien, connectez-vous avec votre courriel et votre mot de passe. Si vous aviez déjà un compte, connectez-vous ou réinitialisez votre mot de passe.",
       "changeEmail": "Corriger mon courriel"
