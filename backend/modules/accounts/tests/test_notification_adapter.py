@@ -165,7 +165,6 @@ def test_secondary_address_keeps_the_accounts_saved_language(
     "prefix",
     [
         "account/email/unknown_account",
-        "account/email/account_already_exists",
         "unreviewed-secret-prefix",
     ],
 )
@@ -264,7 +263,3 @@ def test_authentication_email_uses_committed_log_and_background_worker(
     assert "reset" in message["subject"].lower()
     log.refresh_from_db()
     assert log.status == "sent"
-
-
-def test_email_delivery_bridge_does_not_open_public_signup() -> None:
-    assert AccountAdapter().is_open_for_signup(RequestFactory().get("/")) is False

@@ -23,6 +23,7 @@ def test_account_for_email_is_case_insensitive() -> None:
         role="beneficiary",
         is_active=True,
         preferred_language="fr",
+        email_confirmed=True,
     )
 
 

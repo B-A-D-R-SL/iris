@@ -30,7 +30,9 @@ export function WelcomePage() {
           <IconHome size={24} stroke={2} aria-hidden />
           <Title order={2}>{t("public.welcome.householdTitle")}</Title>
           <Text size="sm">{t("public.welcome.householdText")}</Text>
-          {/* Online sign-up adds its "Inscrire mon foyer" button with its screen. */}
+          <Button component={Link} to="/sign-up" variant="outline" fullWidth>
+            {t("public.welcome.apply")}
+          </Button>
         </Stack>
       </Card>
 

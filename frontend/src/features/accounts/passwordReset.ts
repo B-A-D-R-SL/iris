@@ -15,7 +15,8 @@ export class PasswordResetError extends Error {
   }
 }
 
-const PASSWORD_POLICY_CODES = new Set([
+/** Django's password validators, as allauth reports them (US-02 signup shares them). */
+export const PASSWORD_POLICY_CODES = new Set([
   "password_too_short",
   "password_too_common",
   "password_entirely_numeric",

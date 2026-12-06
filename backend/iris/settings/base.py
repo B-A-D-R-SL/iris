@@ -99,7 +99,13 @@ AUTH_USER_MODEL = "accounts.User"
 ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
-ACCOUNT_EMAIL_VERIFICATION = "none"
+# US-02: language and terms; the account signs in only once its email is confirmed.
+ACCOUNT_SIGNUP_FORM_CLASS = "modules.accounts.forms.SignupForm"
+ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+# US-02 fixes the confirmation link lifetime at 24 hours (a security setting).
+ACCOUNT_EMAIL_CONFIRMATION_EXPIRE_DAYS = 1
+# Signs in only the browser that signed up and still holds the pending signup.
+ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
 # Public recovery must not disclose whether an account exists or send signup mail.
 ACCOUNT_PREVENT_ENUMERATION = True
 ACCOUNT_EMAIL_UNKNOWN_ACCOUNTS = False
@@ -351,6 +357,9 @@ PUBLIC_APP_ORIGIN = PUBLIC_APP_ORIGIN.rstrip("/")
 HEADLESS_FRONTEND_URLS = {
     "account_reset_password": f"{PUBLIC_APP_ORIGIN}/forgot-password",
     "account_reset_password_from_key": f"{PUBLIC_APP_ORIGIN}/reset-password/{{key}}",
+    "account_confirm_email": f"{PUBLIC_APP_ORIGIN}/verify-email/{{key}}",
+    # allauth builds it for the "account already exists" mail, which links to reset.
+    "account_signup": f"{PUBLIC_APP_ORIGIN}/sign-up",
 }
 
 MAILER_BACKEND = env(

@@ -4,6 +4,7 @@
 from io import StringIO
 
 import pytest
+from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.management import call_command
@@ -27,6 +28,13 @@ def test_dev_admin_is_created_and_idempotent(monkeypatch: pytest.MonkeyPatch) ->
     assert user.email == "admin@iris.local"
     assert user.is_staff and user.is_superuser
     assert user.check_password("local-test-password")
+    # US-02: the dev admin signs in without confirming its email.
+    assert (
+        EmailAddress.objects.filter(
+            user=user, email__iexact=user.email, verified=True
+        ).count()
+        == 1
+    )
 
 
 def test_dev_admin_refuses_non_debug(monkeypatch: pytest.MonkeyPatch) -> None:

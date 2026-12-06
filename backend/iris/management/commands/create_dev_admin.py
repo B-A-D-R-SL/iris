@@ -8,6 +8,8 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 
+from modules.accounts import services as account_services
+
 
 class Command(BaseCommand):
     help = "Create or update the development administrator (local settings only)."
@@ -35,6 +37,8 @@ class Command(BaseCommand):
         user.role = "admin"
         user.set_password(password)
         user.save()
+        # US-02: the local administrator signs in without confirming its email.
+        account_services.trust_email(user)
 
         action = "created" if created else "updated"
         message = f"Development administrator {action}: {email}"
