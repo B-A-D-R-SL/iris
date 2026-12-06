@@ -37,7 +37,7 @@ describe("allauth password sign-in", () => {
   });
 });
 
-describe("allauth sign-in errors and challenges", () => {
+describe("allauth sign-in errors", () => {
   it("uses one generic error for invalid or unknown credentials", async () => {
     document.cookie = "csrftoken=ready; path=/";
     vi.stubGlobal(
@@ -71,7 +71,9 @@ describe("allauth sign-in errors and challenges", () => {
       code: "locked",
     });
   });
+});
 
+describe("allauth sign-in challenges", () => {
   it.each([
     [true, "email_unconfirmed"],
     [undefined, "invalid_credentials"],

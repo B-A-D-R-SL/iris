@@ -25,7 +25,7 @@ const linkNames = (nav: HTMLElement) =>
     .getAllByRole("link")
     .map((link) => link.textContent);
 
-describe("public area", () => {
+describe("public area welcome page", () => {
   it("welcomes visitors with sign in, household sign-up, become a partner and the privacy policy", async () => {
     const { container } = renderApp("/", "signed-out");
 
@@ -66,7 +66,9 @@ describe("public area", () => {
       expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
     },
   );
+});
 
+describe("public area other pages", () => {
   it("explains an unknown address", async () => {
     renderApp("/nowhere", "signed-out");
     expect(await screen.findByRole("heading", { name: "Page introuvable" })).toBeInTheDocument();
