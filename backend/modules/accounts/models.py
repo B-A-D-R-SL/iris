@@ -4,7 +4,7 @@ from typing import Any, ClassVar
 
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
-from django.db import models
+from django.db import models, transaction
 from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
@@ -23,9 +23,11 @@ class UserManager(BaseUserManager["User"]):
             raise ValueError("Email is required")
         user = self.model(email=self.normalize_email(email).lower(), **extra_fields)
         user.set_password(password)
-        user.save(using=self._db)
-        # US-02: invitations, superusers and factories vouch for the email.
-        self.trust_email(user)
+        # Both or neither: a retry must not meet an account without its address.
+        with transaction.atomic(using=self._db):
+            user.save(using=self._db)
+            # US-02: invitations, superusers and factories vouch for the email.
+            self.trust_email(user)
         return user
 
     def trust_email(self, user: "User") -> None:

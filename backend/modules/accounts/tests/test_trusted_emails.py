@@ -71,6 +71,19 @@ def test_trusting_an_email_again_keeps_one_verified_address() -> None:
     )
 
 
+# rule: BR-SIGNUP-004
+def test_failed_trust_saves_no_account(monkeypatch: Any) -> None:
+    """A retry must not meet a half-made account that holds the email."""
+
+    def unavailable(manager: Any, user: Any) -> None:
+        raise RuntimeError("address table unavailable")
+
+    monkeypatch.setattr(type(User.objects), "trust_email", unavailable)
+    with pytest.raises(RuntimeError):
+        User.objects.create_superuser("first-admin@example.test", PASSWORD)
+    assert not User.objects.filter(email="first-admin@example.test").exists()
+
+
 def confirm_existing_emails() -> None:
     migration = importlib.import_module(
         "modules.accounts.migrations.0007_confirm_existing_emails"
