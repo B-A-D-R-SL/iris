@@ -1,3 +1,4 @@
+<!-- AI contribution: 50% or more AI-generated -->
 # Reservations module
 
 **Owner pair:** Goods
@@ -36,6 +37,10 @@ indexes `(household, status)` and `(status, listing)`.
   `wrong_store` or `already_picked_up` (US-44).
 - `services.confirm_pickup(reservation_id, staff, now=None)`: mark it picked up
   with who and when, once, under a row lock (US-44).
+- `services.queue_pickup_reminders(now=None)` (US-58): issue one bilingual
+  `pickup_window_open` email per reserved reservation whose published listing's
+  pickup window is open. Returns the number recorded for queueing. Uses the
+  household's saved email/language and skips missing contacts. No new endpoint.
 - `services.cancel_open_for_household(household_id)`: cancel reserved claims for
   a household without a late-cancellation strike (must run in a transaction).
 - `services.cancel_for_cancelled_listings(listing_ids, store_name=)` (US-14):
@@ -91,6 +96,35 @@ pages the result. Visibility itself is decided in
 
 Other modules must communicate through public services or queries.
 Do not import another module's models or internal domain code.
+
+## Pickup reminder worker (US-58)
+
+The existing Procrastinate worker autodiscovers `tasks.send_pickup_reminders`.
+It runs every minute on `pickup-reminders`, using execution time rather than the
+periodic job's timestamp. Healthy workers normally queue reminders within one
+minute of pickup opening; queue/provider latency affects actual delivery. A
+restart catches up only on windows still open. Both window boundaries count,
+including sold-out published listings, as their reserved households still need
+the reminder. Current listing windows are read each scan, so edits need no
+rescheduling. Cancelled/picked-up/no-show reservations are skipped.
+
+Each reservation is locked and checked again; the nullable
+`pickup_reminder_queued_at` timestamp and EmailLog commit together. Overlapping
+scans skip locked reservations and later scans skip recorded reminders. This
+does not promise exactly-once provider delivery: the existing BR-NOTIF-002
+commit/enqueue gap applies. Malformed contacts, missing configuration and queue
+failures remain visible in EmailLog; terminal failures require operator
+investigation, rather than automatic reissue every minute. Temporary provider
+failures use the captured notifications RuleSet delays. The migration adds only
+a nullable column and is reversible without deleting reservations.
+
+The shared hourly notification cleanup applies `notifications.job_retention_hours`
+to terminal scan jobs in `pickup-reminders`, so empty minute scans do not grow the
+job/event tables indefinitely. Active jobs and delivery metadata remain intact.
+
+`tests/test_pickup_reminders.py` covers boundaries, statuses, repeat/concurrent
+scans, rollback, contacts, bilingual delivery, API-to-database-to-email
+integration, stale worker timestamps and safe queue/provider/database failures.
 
 ## Future implementation
 
