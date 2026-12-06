@@ -305,6 +305,36 @@ it("Walk-in registration saves the address before moving to members", async () =
   expect(screen.getByText("Nadia Démo est la personne 1 (personne responsable).")).toBeVisible();
 });
 
+it("Walk-in registration stops adding people at 15, the holder included, and allows it again after a removal", async () => {
+  const others = Array.from({ length: 14 }, (_, index) => ({
+    id: `m${index + 2}`,
+    first_name: `Enfant${index + 2}`,
+    last_name: "Démo",
+    date_of_birth: "2017-01-03",
+    relation: "child" as const,
+  }));
+  const holder = draft().members;
+  const full = draft({
+    street_number: "1234A",
+    street_name: "rue Saint-Denis",
+    postal_code: "H2X 1Y4",
+    members: [...holder, ...others],
+  });
+  mockApi({ read: () => Response.json(full) });
+  renderWithProviders(<App />, { route: `/staff/walk-in/${ID}` });
+  await screen.findByRole("heading", { name: "3. Membres du foyer" });
+
+  expect(screen.getByRole("region", { name: "Personne 15" })).toBeVisible();
+  expect(button("Ajouter une personne")).toBeDisabled();
+  const limit = "Maximum de 15 personnes atteint, personne responsable incluse.";
+  expect(screen.getByText(limit)).toBeVisible();
+
+  await userEvent.click(button("Retirer la personne 15"));
+
+  expect(button("Ajouter une personne")).toBeEnabled();
+  expect(screen.queryByText(limit)).not.toBeInTheDocument();
+});
+
 it("Walk-in registration saves a new member and sends their ID on the next edit", async () => {
   const child = {
     first_name: "Léo",
