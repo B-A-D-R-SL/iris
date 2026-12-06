@@ -193,7 +193,7 @@ English messages:
 | 400 | `invitation_invalid` | The token is malformed or unknown. |
 | 400 | `invitation_expired` | The saved invitation expiry has been reached. |
 | 400 | `invitation_used` | The invitation has already been accepted. |
-| 400 | `email_already_registered` | The invited email already belongs to an account whose email is confirmed. |
+| 400 | `email_already_registered` | The invited email already belongs to an account whose sign-in email is confirmed, or to an unconfirmed online account whose records block its replacement (BR-SIGNUP-005). |
 | 400 | `validation_error` | Password or request validation failed. |
 | 503 | `invitation_unavailable` | Service availability error mapping. |
 

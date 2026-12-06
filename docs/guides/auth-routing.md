@@ -45,7 +45,10 @@ pending `verify_email` flow, the same answer for a new or an existing email) sho
 memory, replaces the address with `/verify-email` and confirms only when the person
 presses the button, so mail scanners opening the link confirm nothing. HTTP 200
 means this browser is now signed in: the frontend reloads the profile and opens the
-role's home. HTTP 401 means the email is confirmed and the person signs in next.
+role's home. If that reload fails, the page still says the email is confirmed and
+offers to sign in (the warning `email_confirmation_profile_unavailable` is logged);
+if the visitor has left the page meanwhile, it does not redirect them. HTTP 401 means
+the email is confirmed and the person signs in next.
 Signing in to an unconfirmed account answers the same pending flow; the sign-in page
 shows its own message (`email_unconfirmed`): the emailed link stays valid 24 hours, and
 signing in again after 3 minutes sends a new one (allauth sends at most one every 3 minutes).
