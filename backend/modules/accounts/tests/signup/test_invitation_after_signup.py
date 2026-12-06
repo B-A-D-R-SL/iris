@@ -128,3 +128,18 @@ def test_email_confirmed_during_acceptance_keeps_the_account(
         services.accept_invitation(token, INVITED_PASSWORD)
     assert error.value.code == "email_already_registered"
     assert User.objects.get(email=EMAIL).role == UserRole.BENEFICIARY
+
+
+# rule: BR-INV-003
+# rule: BR-SIGNUP-005
+def test_a_verified_extra_address_does_not_confirm_the_sign_in_email(
+    client: Any, issue_invitation: Any
+) -> None:
+    """Issuing, sending and accepting agree: only the sign-in email counts."""
+    sign_up(client)
+    user = User.objects.get(email=EMAIL)
+    EmailAddress.objects.create(user=user, email="extra@example.test", verified=True)
+    token, _ = issue_invitation(email=EMAIL, role=UserRole.INTAKE_WORKER)
+    assert queries.invitation_is_usable(token, EMAIL)
+    services.accept_invitation(token, INVITED_PASSWORD)
+    assert User.objects.get(email=EMAIL).role == UserRole.INTAKE_WORKER

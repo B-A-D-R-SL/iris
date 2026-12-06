@@ -95,14 +95,20 @@ def account_for_email(email: str, *, lock: bool = False) -> AccountSummary | Non
 
 
 def email_confirmed_for_update(user_id: UUID) -> bool:
-    """Lock the account's addresses, then say whether any is confirmed (US-02).
+    """Lock the account's sign-in address, then say whether it is confirmed (US-02).
 
-    Confirming saves only the address row, which locking the user does not
-    cover. Reading under this lock counts a confirmation that commits first.
+    The same test as `account_for_email`: a verified extra address does not
+    count. Confirming saves only the address row, which locking the user does
+    not cover. Reading under this lock counts a confirmation that commits first.
     """
     from allauth.account.models import EmailAddress
 
-    addresses = EmailAddress.objects.select_for_update().filter(user_id=user_id)
+    from modules.accounts.models import User
+
+    email = User.objects.values_list("email", flat=True).get(pk=user_id)
+    addresses = EmailAddress.objects.select_for_update().filter(
+        user_id=user_id, email__iexact=email
+    )
     return any(addresses.values_list("verified", flat=True))
 
 
