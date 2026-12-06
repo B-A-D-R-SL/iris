@@ -1,8 +1,9 @@
 # AI contribution: 50% or more AI-generated
 """Public write interfaces for reservations.
 
-Reserving a unit (US-41), pickup confirmation (US-44) and cancellation when a
-household is suspended (US-32) or its store is deactivated (US-14).
+Reserving a unit (US-41) with its confirmation email (US-42), pickup
+confirmation (US-44) and cancellation when a household is suspended (US-32) or
+its store is deactivated (US-14).
 """
 
 import logging
@@ -24,6 +25,7 @@ from modules.listings import services as listing_services
 from modules.notifications import services as notification_services
 from modules.reservations.domain import limits, pickup
 from modules.reservations.domain.codes import Chooser, new_pickup_code
+from modules.reservations.domain.confirmation import confirmation_context
 from modules.reservations.domain.pickup import PickupRefused
 from modules.reservations.models import MadeByType, Reservation, ReservationStatus
 from modules.reservations.permissions import pickup_store_id
@@ -305,8 +307,23 @@ def reserve(
         # Someone else changed the listing between the read above and this update.
         raise ReservationRefused(_lost_race_refusal(household_id, listing_id, moment))
     reservation = _insert(user, household_id, listing_id, quantity, choose)
+    _send_confirmation(user, reservation)
     # No names, codes or IDs in the log line.
     transaction.on_commit(
         lambda: logger.info("reservation_created", extra={"event": "created"})
     )
     return reservation
+
+
+def _send_confirmation(user: Any, reservation: Reservation) -> None:
+    """Email the pickup details to the account that reserved (US-42).
+
+    It goes to that account's address, in the language it chose (US-08).
+    ``send`` queues it only if the reservation commits, and a delivery problem
+    is recorded in the email log without undoing the reservation.
+    """
+    details = listing_queries.confirmation_details(reservation.listing_id)
+    context = confirmation_context(
+        details, quantity=reservation.quantity, pickup_code=reservation.pickup_code
+    )
+    notification_services.send(user, "reservation_confirmed", context)

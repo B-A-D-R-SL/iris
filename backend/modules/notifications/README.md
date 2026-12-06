@@ -55,6 +55,14 @@ Every key has French and English subject/plain-text files under
 `templates/notifications/{fr,en}/`. A shared HTML wrapper escapes the body and
 action link. Context validation rejects unknown templates, missing required
 fields, unreviewed context fields and unsafe URLs before queueing.
+
+`reservation_confirmed` (US-42) gives what was reserved, the store's name and
+address, the pickup window and the pickup code, and no personal details of the
+household. Reservations sends it to the account that reserved, inside the
+reservation's transaction. The worker writes the window and the address in the
+recipient's language with `domain/pickup_details.py` (Montréal time, "16 h" or
+"4 p.m.", the store's unit as "local" or "unit"), so the queued snapshot holds
+only the raw fields.
 Final French/English wording remains subject to the sponsor review recorded in
 [PR #697](https://github.com/B-A-D-R-SL/iris/pull/697#pullrequestreview-5886577453).
 
@@ -73,7 +81,7 @@ Final French/English wording remains subject to the sponsor review recorded in
 | `file_invited_in_person` | None | Sign-in |
 | `file_rejected` | None | Sign-in |
 | `expiry_reminder` | None | Sign-in |
-| `reservation_confirmed` | None | Sign-in |
+| `reservation_confirmed` | `listing_title` (80), `quantity`, `store_name` (150), `store_street_number` (10), `store_street_name` (120), `store_city` (80), `store_postal_code` (7), `pickup_start` and `pickup_end` (ISO 8601 with offset, end after start), `pickup_code` (6 characters of the pickup alphabet); optional `store_unit` (10) | Sign-in |
 | `pickup_window_open` | None | Sign-in |
 | `reservation_cancelled_by_store` | `store_name` (150), `listing_title` (80), `quantity` (1 to 4 digits) | Sign-in |
 | `strike` | None | Sign-in |

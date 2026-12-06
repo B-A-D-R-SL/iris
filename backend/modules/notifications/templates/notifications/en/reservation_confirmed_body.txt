@@ -1,2 +1,13 @@
 {# AI contribution: 50% or more AI-generated #}
-{% autoescape off %}Your reservation is confirmed. Sign in to Iris to see your pickup code, location and pickup window.{% endautoescape %}
+{% autoescape off %}Hello,
+
+Your reservation is confirmed: {{ quantity }} × {{ listing_title }}.
+
+Store: {{ store_name }}
+Address: {{ store_address }}
+Pickup: {{ pickup_window }}
+Pickup code: {{ pickup_code }}
+
+Show this code at the store during the pickup window. Sign in to Iris to show the QR code too.
+
+The Iris team{% endautoescape %}

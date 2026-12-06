@@ -498,3 +498,16 @@ The following rule IDs are introduced for review with US-48 (#527).
 BR-RES-011 is checked in `backend/modules/households/queries.py`
 (`held_household_id`) and `backend/modules/reservations/api/history_views.py`,
 BR-RES-012 in `backend/modules/reservations/queries.py` (`household_history`).
+
+## QR code and confirmation email (US-42)
+
+The following rule IDs are introduced for review with US-42 (#518).
+
+| Rule ID | Business rule |
+| --- | --- |
+| BR-RES-013 | A reservation's QR code encodes `IRIS:<reservation id>:<pickup code>`, for example `IRIS:3fa85f64-5717-4562-b3fc-2c963f66afa6:K7M2QX`. The household can show it, as well as the code, on the « C'est réservé! » screen and on each upcoming reservation. The store's scan screen (US-44) reads the 6-character code from it. |
+| BR-RES-014 | After each reservation, the account that reserved gets one confirmation email in the language it chose (BR-NOTIF-003): what was reserved (item × quantity), the store's name and address, the pickup window in Montréal time and the pickup code, with a link to sign in. It names no one and carries no other personal details. It is queued only if the reservation is saved, and a delivery problem never undoes the reservation. |
+
+BR-RES-013 is built in `frontend/src/features/reservations/qr.ts`, BR-RES-014 in
+`backend/modules/reservations/domain/confirmation.py`, the notifications
+`reservation_confirmed` templates and `domain/pickup_details.py`.

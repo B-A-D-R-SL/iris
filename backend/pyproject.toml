@@ -322,6 +322,11 @@ ignore_imports = [
     "modules.reservations.tests.** -> modules.categories.tests.factories",
     # US-93: a walk-in holder linked by accepting a real invitation can browse.
     "modules.reservations.tests.browse.test_linked_holder -> modules.accounts.services",
+    # US-42 tests follow the confirmation email into the email log and the queued
+    # delivery; production reservations code uses only the notifications service.
+    "modules.reservations.tests.test_reserve_confirmation -> modules.notifications.models",
+    "modules.reservations.tests.test_confirmation_email_api -> modules.notifications.models",
+    "modules.reservations.tests.test_confirmation_email_api -> modules.notifications.tasks",
 
     # priority -> households, eligibility, review
     "modules.priority.** -> modules.households.services",
