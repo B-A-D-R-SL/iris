@@ -115,3 +115,23 @@ def test_migration_adds_the_sign_in_address_beside_another_one() -> None:
             "email", "verified", "primary"
         )
     ) == {("other@example.test", False, True), ("main@example.test", True, False)}
+
+
+# rule: BR-SIGNUP-004
+@pytest.mark.parametrize("sign_in_row", ["missing", "unverified"])
+def test_migration_gives_a_sign_in_address_back_to_its_account(
+    sign_in_row: str,
+) -> None:
+    """Another account verified it as an extra address: that copy is unverified."""
+    owner: Any = UserFactory(email="shared@example.test")
+    if sign_in_row == "missing":
+        EmailAddress.objects.filter(user=owner).delete()
+    else:
+        EmailAddress.objects.filter(user=owner).update(verified=False)
+    other: Any = UserFactory(email="other@example.test")
+    EmailAddress.objects.create(user=other, email="shared@example.test", verified=True)
+    confirm_existing_emails()
+    assert EmailAddress.objects.get(user=owner, email="shared@example.test").verified
+    assert set(
+        EmailAddress.objects.filter(user=other).values_list("email", "verified")
+    ) == {("other@example.test", True), ("shared@example.test", False)}

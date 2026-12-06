@@ -19,7 +19,15 @@ def confirm_existing_emails(apps: Any, schema_editor: Any) -> None:
 
 
 def confirm_sign_in_address(email_address: Any, user: Any) -> None:
-    """Verify the row for the sign-in email; other addresses stay as they are."""
+    """Verify the row for the sign-in email; other addresses stay as they are.
+
+    Only one row per email may be verified. The sign-in email is this account's,
+    so another account that verified it as an extra address keeps that row,
+    unverified; that account still signs in with its own email.
+    """
+    email_address.objects.filter(email__iexact=user.email, verified=True).exclude(
+        user_id=user.pk
+    ).update(verified=False)
     addresses = email_address.objects.filter(user_id=user.pk)
     if addresses.filter(email__iexact=user.email).update(verified=True):
         return
