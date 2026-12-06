@@ -57,6 +57,10 @@ class Reservation(models.Model):
         related_name="reservations_made",
     )
     picked_up_at = models.DateTimeField(null=True, blank=True, default=None)
+    # US-58: recorded with EmailLog, not a claim of provider delivery.
+    pickup_reminder_queued_at = models.DateTimeField(
+        null=True, blank=True, default=None
+    )
     confirmed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

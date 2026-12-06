@@ -16,12 +16,15 @@ from modules.notifications.tasks import DeliveryFailure, cleanup_email_jobs, sen
 
 # rule: BR-NOTIF-004
 @pytest.mark.django_db(transaction=True)
-def test_cleanup_removes_only_old_terminal_email_jobs_br_notif_004(notification_rules):
+@pytest.mark.parametrize("queue_name", ["email", "pickup-reminders"])
+def test_cleanup_removes_only_old_terminal_email_jobs_br_notif_004(
+    notification_rules, queue_name
+):
     log = EmailLog.objects.create(
         to_email="retention@example.test", template_key="file_approved", language="fr"
     )
 
-    def enqueue(queue="email"):
+    def enqueue(queue=queue_name):
         return send_email.configure(queue=queue).defer(
             email_log_id=str(log.pk), context={}, retry_delays=[60, 300, 900]
         )

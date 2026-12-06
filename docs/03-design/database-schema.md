@@ -515,6 +515,7 @@ A household claim on goods from a listing.
 | made_by_type | string | — | Whether the reservation was made by the household or staff. |
 | made_by | reference | Foreign key | Person who created the reservation. |
 | picked_up_at | datetime | — | Collection confirmation time. Nullable. |
+| pickup_reminder_queued_at | datetime | — | US-58 reminder issuance time, saved atomically with EmailLog under a reservation lock. Nullable until issued; does not imply delivery. |
 | confirmed_by | reference | Foreign key | Person who confirmed collection. Nullable. |
 | id | uuid | Primary key | Stable UUID identifier. |
 | created_at | datetime | — | Reservation creation time. |
@@ -936,6 +937,7 @@ erDiagram
         string made_by_type "Whether the reservation was made by the household or staff."
         uuid made_by FK "Person who created the reservation."
         datetime picked_up_at "Collection confirmation time. Nullable."
+        datetime pickup_reminder_queued_at "Reminder issuance time. Nullable; not a delivery receipt."
         uuid confirmed_by FK "Person who confirmed collection. Nullable."
         datetime created_at "Reservation creation time."
         datetime updated_at "Reservation last-save time; bulk/status-only writes do not automatically refresh it."

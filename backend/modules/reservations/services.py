@@ -34,6 +34,71 @@ logger = logging.getLogger(__name__)
 
 
 @transaction.atomic
+def _queue_pickup_reminder(reservation_id: UUID, *, now: datetime | None) -> bool:
+    """Serialize issuance with pickup/cancellation and other reminder scans."""
+    reservation = (
+        Reservation.objects.select_for_update(skip_locked=True)
+        .filter(
+            pk=reservation_id,
+            status=ReservationStatus.RESERVED,
+            pickup_reminder_queued_at__isnull=True,
+        )
+        .first()
+    )
+    if reservation is None:
+        return False
+    moment = timezone.now() if now is None else now
+    if (
+        not listing_queries.pickup_reminder_listings(moment)
+        .filter(pk=reservation.listing_id)
+        .exists()
+    ):
+        return False
+    email, language = household_queries.email_contacts([reservation.household_id]).get(
+        reservation.household_id, (None, "fr")
+    )
+    if not email:
+        return False
+    notification_services.send(email, "pickup_window_open", {"language": language})
+    Reservation.objects.filter(pk=reservation.pk).update(
+        pickup_reminder_queued_at=moment, updated_at=moment
+    )
+    transaction.on_commit(
+        lambda: logger.info(
+            "pickup_reminder_recorded", extra={"event": "pickup_reminder_recorded"}
+        )
+    )
+    return True
+
+
+def queue_pickup_reminders(*, now: datetime | None = None) -> int:
+    """BR-NOTIF-005: record one reminder per reserved, currently open pickup.
+
+    Each reservation commits separately. A later database failure can be retried
+    by the next scan without reissuing earlier messages. Missing contacts remain
+    eligible; notification failures follow BR-NOTIF-002 and remain in EmailLog.
+    """
+    moment = timezone.now() if now is None else now
+    if timezone.is_naive(moment):
+        raise ValueError("The supplied clock must be timezone-aware.")
+    reservation_ids = (
+        Reservation.objects.filter(
+            status=ReservationStatus.RESERVED,
+            pickup_reminder_queued_at__isnull=True,
+            listing_id__in=listing_queries.pickup_reminder_listings(moment).values(
+                "pk"
+            ),
+        )
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    return sum(
+        _queue_pickup_reminder(reservation_id, now=now)
+        for reservation_id in reservation_ids.iterator()
+    )
+
+
+@transaction.atomic
 def confirm_pickup(
     reservation_id: UUID, staff: Any, *, now: datetime | None = None
 ) -> Pickup:
