@@ -54,8 +54,13 @@ Invitation services:
 - `accept_invitation(token, password)` validates the saved expiry, one-use token
   and configured sign-up password rules. It atomically creates a new active user
   from the invitation and records `accepted_at`. Existing active or inactive
-  accounts with the same email are refused case-insensitively, without changes
-  to them. Acceptance does not sign in or switch the browser session.
+  accounts whose confirmed sign-in email is the same are refused
+  case-insensitively, without changes to them. An online account whose sign-in
+  email nobody confirmed is replaced, unless records it holds block its deletion:
+  then acceptance is refused (`email_already_registered`) and rolls back, so the
+  invitation stays unused (US-02, BR-SIGNUP-005). If another account had verified
+  the invited email as an extra address, that copy is set unverified, as in
+  migration 0007. Acceptance does not sign in or switch the browser session.
 - `create_invitation(..., household_id=...)` (US-93) names the walk-in file the
   account will hold (`Invitation.household`, no reverse accessor). Accepting such
   an invitation sends `invitation_accepted(user=..., household_id=...)` inside the

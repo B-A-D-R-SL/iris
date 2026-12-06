@@ -176,9 +176,10 @@ The invitation token authorizes the operation; callers cannot choose the email,
 name, role or store in the request. Signed-in sessions must send `X-CSRFToken`.
 Acceptance creates a new active user from the invitation and sets a password using
 the configured sign-up validators. An email already registered to an active or
-inactive user whose email is confirmed is refused case-insensitively and never
+inactive user whose sign-in email is confirmed is refused case-insensitively and never
 overwritten. An online sign-up nobody confirmed (US-02, BR-SIGNUP-005) is replaced:
-the invitation link proves the email.
+the invitation link proves the email. If records it holds block its deletion,
+acceptance is refused with `email_already_registered` and the invitation stays unused.
 
 Request (JSON): `{"token": "<invitation token>", "password": "<new password>"}`.
 Success is HTTP 200 with `{"accepted": true}`. Acceptance does not sign in the
