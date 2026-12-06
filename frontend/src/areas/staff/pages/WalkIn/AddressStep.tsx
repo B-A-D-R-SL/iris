@@ -38,7 +38,7 @@ export function AddressStep({ form }: AddressStepProps) {
 
       <TextField
         label={t(`${addressTranslation}.province`)}
-        value="QC"
+        value={t(`${addressTranslation}.provinceCode`)}
         readOnly
         onChange={() => {}}
       />

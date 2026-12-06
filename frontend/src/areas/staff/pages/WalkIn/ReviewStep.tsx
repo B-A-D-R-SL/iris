@@ -78,7 +78,13 @@ function AddressSummary({ values, onEdit }: SectionProps) {
       {hasAddress(values) ? (
         <>
           <Text>{`${values.streetNumber} ${values.streetName}${unitText}`}</Text>
-          <Text>{`${values.city} (QC) ${values.postalCode}`}</Text>
+          <Text>
+            {t("household.registrationAddress.cityLine", {
+              city: values.city,
+              province: t("household.registrationAddress.provinceCode"),
+              postalCode: values.postalCode,
+            })}
+          </Text>
         </>
       ) : (
         <Text c="dimmed">{t(`${walkInKey}.todoAddress`)}</Text>

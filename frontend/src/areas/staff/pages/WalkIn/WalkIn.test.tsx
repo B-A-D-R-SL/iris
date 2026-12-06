@@ -393,6 +393,7 @@ it("Walk-in registration saves a new member and sends their ID on the next edit"
 
   await screen.findByRole("heading", { name: "4. Vérification" });
   expect(sentBody(fetchMock, "PATCH").members).toEqual([child]);
+  expect(screen.getByText("Montréal (QC) H2X 1Y4")).toBeVisible();
   expect(screen.getByText("Personnes dans le foyer : 2")).toBeVisible();
 
   await userEvent.click(button("Retour"));
