@@ -42,3 +42,47 @@ it("shows the status, Montréal expiry date and days left with a Renew button on
   expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
   await expectNoAxeViolations(container);
 });
+
+it("shows the French file status and countdown without an early banner", async () => {
+  renderHome(() => Response.json({ ...summary, days_left: 31, show_renewal: false }), "fr");
+
+  expect(await screen.findByText("Approuvé")).toBeVisible();
+  expect(screen.getByText("Date d’expiration : 29 novembre 2026")).toBeVisible();
+  expect(screen.getByText("31 jours restants")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Renouveler" })).not.toBeInTheDocument();
+});
+
+it("translates the renewal banner and singular countdown into French", async () => {
+  renderHome(() => Response.json({ ...summary, days_left: 1 }), "fr");
+
+  expect(await screen.findByText("1 jour restant")).toBeVisible();
+  expect(screen.getByText("Votre dossier expire bientôt")).toBeVisible();
+  expect(screen.getByText("Le renouvellement en ligne sera offert plus tard.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Renouveler" })).toBeDisabled();
+});
+
+it.each([
+  ["submitted", "Submitted", "No expiry date has been set."],
+  [
+    "approved",
+    "Approved",
+    "No expiry date is on file. Contact B.A.D.R. to check whether your file is current.",
+  ],
+])(
+  "shows the %s file status and an explanation when expiry is missing",
+  async (status, label, message) => {
+    renderHome(() =>
+      Response.json({
+        status,
+        expires_at: null,
+        days_left: null,
+        show_renewal: false,
+        refresh_after_ms: null,
+      }),
+    );
+
+    expect(await screen.findByText(label)).toBeVisible();
+    expect(screen.getByText(message)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Renew" })).not.toBeInTheDocument();
+  },
+);
