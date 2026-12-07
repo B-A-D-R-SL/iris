@@ -9,7 +9,11 @@ const paths = (items: { path: string }[]) => items.map((item) => item.path);
 
 describe("navFor follows the permission matrix (business-rules.md)", () => {
   it("gives households the listings and reservations tabs", () => {
-    expect(paths(navFor("household", "beneficiary"))).toEqual(["/listings", "/reservations"]);
+    expect(paths(navFor("household", "beneficiary"))).toEqual([
+      "/home",
+      "/listings",
+      "/reservations",
+    ]);
   });
 
   it("gives store staff the confirm and posting tabs", () => {
@@ -56,7 +60,7 @@ describe("navigation for staff and unsupported screens", () => {
 
   it("has no tab for a screen that is not built (FIX-13)", () => {
     const all = paths(Object.values(NAVIGATION).flat());
-    for (const placeholder of ["/home", "/profile", "/store"]) {
+    for (const placeholder of ["/profile", "/store"]) {
       expect(all).not.toContain(placeholder);
     }
     expect(all).not.toContain("/staff/review");

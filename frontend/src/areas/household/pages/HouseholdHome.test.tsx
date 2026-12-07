@@ -1,5 +1,5 @@
 // AI contribution: 50% or more AI-generated
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import App from "../../../app/App";
@@ -38,5 +38,7 @@ it("shows the status, Montréal expiry date and days left with a Renew button on
   expect(screen.getByText("30 days left")).toBeVisible();
   expect(screen.getByText("Your file expires soon")).toBeVisible();
   expect(screen.getByRole("button", { name: "Renew" })).toBeDisabled();
+  const nav = screen.getByRole("navigation", { name: "Main navigation" });
+  expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
   await expectNoAxeViolations(container);
 });

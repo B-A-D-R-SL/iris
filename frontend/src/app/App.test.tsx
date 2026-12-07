@@ -137,7 +137,7 @@ describe("household area", () => {
     const { container } = renderApp("/listings/42", "beneficiary");
 
     expect(await screen.findByRole("heading", { name: "Offre" })).toBeInTheDocument();
-    expect(linkNames(mainNav())).toEqual(["Offres", "Réservations"]);
+    expect(linkNames(mainNav())).toEqual(["Accueil", "Offres", "Réservations"]);
     expect(within(mainNav()).getByRole("link", { name: "Offres" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -151,7 +151,7 @@ describe("household area", () => {
     await screen.findByRole("heading", { name: "Offres" });
     await act(() => i18n.changeLanguage("en"));
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
-    expect(linkNames(nav)).toEqual(["Listings", "Reservations"]);
+    expect(linkNames(nav)).toEqual(["Home", "Listings", "Reservations"]);
   });
 });
 
