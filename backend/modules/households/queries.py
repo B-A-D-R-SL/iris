@@ -294,6 +294,10 @@ def approved_household_id(user_id: UUID, *, at: datetime) -> UUID | None:
     )
 
 
+def _held_household(user_id: UUID) -> QuerySet[Household]:
+    return Household.objects.filter(holder_id=user_id, anonymized_at__isnull=True)
+
+
 def held_household_id(user_id: UUID) -> UUID | None:
     """The ID of the household this user holds, whatever its status (US-48).
 
@@ -302,11 +306,7 @@ def held_household_id(user_id: UUID) -> UUID | None:
     gives None. Only the ID leaves this module.
     """
     # rule: BR-RES-011 any status; anonymized files are no longer shown.
-    return (
-        Household.objects.filter(holder_id=user_id, anonymized_at__isnull=True)
-        .values_list("id", flat=True)
-        .first()
-    )
+    return _held_household(user_id).values_list("id", flat=True).first()
 
 
 def search_for_staff(q: str, actor: StaffActor) -> QuerySet[Household]:
