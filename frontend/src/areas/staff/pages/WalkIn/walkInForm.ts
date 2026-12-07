@@ -27,9 +27,6 @@ import {
 export const STEPS = ["holder", "address", "members", "review"] as const;
 export type Step = (typeof STEPS)[number];
 
-/** 15 people at most, the holder included (user story #461, step 3). */
-export const MAX_OTHER_MEMBERS = 14;
-
 export const RELATIONS: readonly MemberRelation[] = [
   "spouse_partner",
   "child",
@@ -283,9 +280,6 @@ function memberErrors(values: WalkInFormValues, today: Dayjs): Errors {
     collect(errors, `${at}.dateOfBirth`, birthDate(today, false)(member.dateOfBirth));
     collect(errors, `${at}.relation`, required(member.relation));
   });
-  if (values.members.length > MAX_OTHER_MEMBERS) {
-    errors.members = validationMessage("staff.walkIn.tooManyPeople");
-  }
   return errors;
 }
 

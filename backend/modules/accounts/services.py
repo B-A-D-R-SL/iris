@@ -12,7 +12,7 @@ from uuid import UUID
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import ProtectedError, Q
 from django.dispatch import Signal
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -54,13 +54,46 @@ def _identity_text(value: str, field: str) -> str:
     return value.strip()
 
 
+def trust_email(user: User) -> None:
+    """Confirm the email of an account a trusted command made (US-02)."""
+    User.objects.trust_email(user)
+
+
+def _email_registered() -> ValidationError:
+    return ValidationError(
+        _("An account already uses this email address."),
+        code="email_already_registered",
+    )
+
+
 def _require_new_email(email: str) -> None:
-    """An invitation can never reset or reactivate an existing account."""
-    if User.objects.filter(email__iexact=email).exists():
-        raise ValidationError(
-            _("An account already uses this email address."),
-            code="email_already_registered",
+    """An invitation can never reset or reactivate an account someone confirmed.
+
+    An online sign-up nobody confirmed does not hold its email yet (US-02).
+    """
+    account = queries.account_for_email(email)
+    if account is not None and account.email_confirmed:
+        raise _email_registered()
+
+
+def _replace_unconfirmed_account(email: str) -> None:
+    """The invitation link proves the email, so an unconfirmed sign-up gives way."""
+    account = queries.account_for_email(email, lock=True)
+    if account is None:
+        return
+    if queries.email_confirmed_for_update(account.id):
+        raise _email_registered()
+    try:
+        with transaction.atomic():
+            User.objects.filter(pk=account.id).delete()
+    except ProtectedError as exc:
+        raise _email_registered() from exc
+    transaction.on_commit(
+        lambda: logger.info(
+            "unconfirmed_account_replaced",
+            extra={"event": "unconfirmed_account_replaced"},
         )
+    )
 
 
 def _invitation_expiry(now: datetime) -> datetime:
@@ -247,10 +280,7 @@ def _create_invited_user(invitation: Invitation, password: str) -> User:
             not in _EMAIL_UNIQUE_CONSTRAINTS
         ):
             raise
-        raise ValidationError(
-            _("An account already uses this email address."),
-            code="email_already_registered",
-        ) from exc
+        raise _email_registered() from exc
 
 
 @transaction.atomic
@@ -266,7 +296,7 @@ def accept_invitation(token: str, password: str) -> User:
         raise ValidationError(
             _("This invitation link has expired."), code="invitation_expired"
         )
-    _require_new_email(invitation.email)
+    _replace_unconfirmed_account(invitation.email)
     user = _create_invited_user(invitation, password)
     invitation.accepted_at = now
     invitation.save(update_fields=["accepted_at"])

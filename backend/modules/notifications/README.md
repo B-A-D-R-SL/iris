@@ -60,7 +60,8 @@ Final French/English wording remains subject to the sponsor review recorded in
 
 | Template key | Required context | Default action |
 | --- | --- | --- |
-| `account_confirmation` | `confirmation_url` | Supplied confirmation link |
+| `account_confirmation` | `confirmation_url` | Supplied confirmation link to `/verify-email/{key}`, valid 24 hours (US-02) |
+| `account_exists` | `reset_url` | Supplied link to `/forgot-password`, sent to the owner of an email someone signed up with again (US-02) |
 | `password_reset` | `reset_url` | Supplied reset link |
 | `invitation` | `invitation_url` | Supplied invitation link |
 | `walk_in_set_password` | `invitation_url` | Supplied invitation link |
@@ -252,8 +253,9 @@ provider calls.
 
 Implemented producers are partner receipt, approval, rejection and invitation
 reissue, plus household suspension/reactivation.
-The allauth bridge maps confirmation/reset mail to this service without opening
-signup or implementing those account workflows. Unsupported allauth prefixes
+The allauth bridge maps confirmation/reset mail to this service. Online sign-up
+(US-02) produces `account_confirmation` and password recovery (US-03)
+`password_reset`; accounts owns those workflows, keys and links. Unsupported allauth prefixes
 return normally with `authentication_email_skipped`; they do not queue or fall
 back to direct SMTP. Supported prefixes with missing/non-string/invalid action
 URLs use the shared `email_configuration_invalid` failed-log path, without an

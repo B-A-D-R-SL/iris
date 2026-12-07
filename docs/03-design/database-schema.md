@@ -38,7 +38,11 @@ Iris follows an Agile methodology. Small design changes can be made in later spr
 
 Users sign in with email and password through Django/allauth. The User password field stores an encoded password hash and its hashing metadata. Django handles password hashing and verification. Password hashes are excluded from API responses.
 
-Public household sign-up remains closed; email verification belongs to US-02.
+Applicants create their own beneficiary account online (US-02). allauth keeps each
+account's email in an `EmailAddress` row (allauth's `account` app, outside this ERD);
+an account signs in only once that email is verified. Online sign-ups verify it through
+a link valid 24 hours; every other account, and every account that existed before
+US-02, has it verified when created.
 An invited person accepts a one-use invitation to create a new active User carrying
 the invited role and optional store assignment. Existing active or inactive accounts
 with the invited email are refused case-insensitively and are not overwritten
@@ -72,6 +76,7 @@ A person who can sign in to Iris.
 | is_superuser | boolean | — | Django permission bypass flag; distinct from the Iris admin role. |
 | is_staff | boolean | — | Django admin-site access flag; distinct from the Iris role. |
 | created_at | datetime | — | Creation time. |
+| terms_accepted_at | datetime | — | When the applicant accepted the terms of use and privacy policy at online sign-up (US-02). Null for accounts created any other way. |
 | updated_at | datetime | — | Last-save time. |
 
 **Documented constraints and business rules**
@@ -117,7 +122,7 @@ An invitation to create a new active account with an assigned role. Acceptance d
 | --- | --- |
 | Invitations are refused at or after the saved expiry and can be accepted once. The default lifetime is seven days. | Issuance reads the active `invitations.expires_after_days` RuleSet value; later rule versions affect only new invitations. Acceptance checks the saved expiry and marks acceptance atomically with user creation. |
 | Generate a token from 32 random bytes and store only its unique SHA-256 hash. | Invitation generation service and database uniqueness. The raw token is returned to the caller for its invitation email. |
-| Acceptance creates a new user; an existing active or inactive user with the invited email is refused case-insensitively. | Invitation acceptance service and the User email constraint. |
+| Acceptance creates a new user; an existing active or inactive user whose confirmed sign-in email is the invited email is refused case-insensitively. An online user whose sign-in email nobody confirmed is replaced, unless records it holds block its deletion (BR-SIGNUP-005). | Invitation acceptance service and the User email constraint. |
 | Accepting an invitation that names a household makes the new user its holder in the same transaction; a file that already has a holder or was anonymized refuses the acceptance and no user is created (US-93). | `invitation_accepted` signal received by `households.account_link_services`. |
 | A household file linked to an account keeps its holder's `preferred_language` (US-08, BR-LANG-003). | `language_changed` signal received by `households.account_link_services.follow_holder_language`; set again when the account is linked. |
 | Resending a household's invitation expires its earlier unaccepted links (and older beneficiary links for the same email that name no household) before issuing a new one. | `accounts.services.reissue_household_invitation`, called by `households.account_link_services.resend_invitation` (US-93). |

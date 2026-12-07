@@ -25,8 +25,8 @@ const linkNames = (nav: HTMLElement) =>
     .getAllByRole("link")
     .map((link) => link.textContent);
 
-describe("public area", () => {
-  it("welcomes visitors with sign in, become a partner and the privacy policy", async () => {
+describe("public area welcome page", () => {
+  it("welcomes visitors with sign in, household sign-up, become a partner and the privacy policy", async () => {
     const { container } = renderApp("/", "signed-out");
 
     expect(await screen.findByRole("heading", { name: "Bienvenue sur Iris" })).toBeInTheDocument();
@@ -39,8 +39,10 @@ describe("public area", () => {
       "href",
       "/privacy",
     );
-    // Online sign-up adds its button with its screen (FIX-13).
-    expect(screen.queryByRole("link", { name: "Inscrire mon foyer" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Inscrire mon foyer" })).toHaveAttribute(
+      "href",
+      "/sign-up",
+    );
     await expectNoAxeViolations(container);
   });
 
@@ -64,7 +66,9 @@ describe("public area", () => {
       expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
     },
   );
+});
 
+describe("public area other pages", () => {
   it("explains an unknown address", async () => {
     renderApp("/nowhere", "signed-out");
     expect(await screen.findByRole("heading", { name: "Page introuvable" })).toBeInTheDocument();
@@ -81,7 +85,6 @@ describe("public area", () => {
 
 describe("screens not built yet have no route (FIX-13)", () => {
   it.each([
-    ["/sign-up", "signed-out"],
     ["/home", "beneficiary"],
     ["/profile", "beneficiary"],
     ["/store", "store_staff"],

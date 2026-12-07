@@ -6,9 +6,10 @@ from io import StringIO
 from types import SimpleNamespace
 
 import pytest
+from allauth.account.models import EmailAddress
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db.models import Sum
+from django.db.models import Exists, OuterRef, Sum
 from django.utils import timezone
 
 from iris.management.commands import seed as seed_command
@@ -57,6 +58,17 @@ def test_seed_creates_the_agreed_counts_on_an_empty_database(seeded: None) -> No
     assert Listing.objects.count() == 30
     assert Reservation.objects.count() == 40
     assert RuleSetVersion.objects.filter(version=1).count() == len(RULE_TYPES)
+
+
+@pytest.mark.django_db
+def test_seeded_accounts_sign_in_without_confirming_their_email(seeded: None) -> None:
+    """US-02: the seed vouches for its demo emails; the system account never signs in."""
+    people = User.objects.exclude(email=SEED_USERNAME)
+    sign_in_verified = EmailAddress.objects.filter(
+        user_id=OuterRef("pk"), email__iexact=OuterRef("email"), verified=True
+    )
+    assert people.exists()
+    assert not people.filter(~Exists(sign_in_verified)).exists()
 
 
 @pytest.mark.django_db

@@ -13,6 +13,7 @@ ORIGIN = "https://iris.example.test"
 INVITATION_URL = f"{ORIGIN}/invitation/{'A' * 43}"
 EXPECTED_KEYS = {
     "account_confirmation",
+    "account_exists",
     "password_reset",
     "invitation",
     "walk_in_set_password",
@@ -36,6 +37,7 @@ EXPECTED_KEYS = {
 LINK_CONTEXTS = [
     ("account_confirmation", "confirmation_url", f"{ORIGIN}/confirm/token"),
     ("password_reset", "reset_url", f"{ORIGIN}/reset/token"),
+    ("account_exists", "reset_url", f"{ORIGIN}/forgot-password"),
     ("invitation", "invitation_url", INVITATION_URL),
     ("walk_in_set_password", "invitation_url", INVITATION_URL),
     ("partner_application_approved", "invitation_url", INVITATION_URL),

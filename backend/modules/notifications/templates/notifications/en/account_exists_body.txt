@@ -1,0 +1,2 @@
+{# AI contribution: 50% or more AI-generated #}
+{% autoescape off %}Someone tried to create an Iris account with this email address, but an account already uses it. If it was you, sign in with your password, or use the link below to choose a new one. If it was not you, you can ignore this email.{% endautoescape %}

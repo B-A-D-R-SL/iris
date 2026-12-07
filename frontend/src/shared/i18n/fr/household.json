@@ -39,6 +39,8 @@
       "unit": "Appartement",
       "city": "Ville",
       "province": "Province",
+      "provinceCode": "QC",
+      "cityLine": "{{city}} ({{province}}) {{postalCode}}",
       "postalCode": "Code postal"
     },
     "registrationMembers": {
@@ -141,6 +143,7 @@
       "noEmail": "Aucun courriel au dossier : le foyer est servi au comptoir. Un compte en ligne est facultatif.",
       "cannotLinkNotBeneficiary": "{{email}} appartient à un compte du personnel ou d'un commerce, qui ne peut pas être lié à un foyer. Servez le foyer au comptoir ou demandez un autre courriel.",
       "cannotLinkInactive": "Le compte qui utilise {{email}} est désactivé : il ne peut pas être lié.",
+      "cannotLinkEmailUnconfirmed": "Le compte qui utilise {{email}} n'a pas confirmé son adresse courriel. Demandez à la personne de la confirmer, puis liez-le. Si elle n'a pas créé ce compte, elle doit aussi réinitialiser le mot de passe.",
       "cannotLinkHasHousehold": "Le compte qui utilise {{email}} est déjà lié à un autre foyer.",
       "link": "Lier ce compte",
       "linkTitle": "Lier le compte Iris à ce dossier",

@@ -1,0 +1,2 @@
+{# AI contribution: 50% or more AI-generated #}
+{% autoescape off %}Quelqu'un a essayé de créer un compte Iris avec cette adresse courriel, mais un compte l'utilise déjà. Si c'était vous, connectez-vous avec votre mot de passe, ou utilisez le lien ci-dessous pour en choisir un nouveau. Sinon, vous pouvez ignorer ce courriel.{% endautoescape %}

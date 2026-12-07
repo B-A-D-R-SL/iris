@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import type { WalkInDraft } from "../../../../features/households/walkInApi";
 import {
   DEFAULT_VALUES,
-  MAX_OTHER_MEMBERS,
   emptyMember,
   fromDraft,
   relationKey,
@@ -264,18 +263,9 @@ describe("stepErrors: members", () => {
     expect(messageKey(born("2026-11-03")["members.0.dateOfBirth"])).toBe("staff.walkIn.birthRange");
   });
 
-  it("allows 14 other people and refuses a 15th", () => {
-    const people = (count: number) =>
-      Array.from({ length: count }, () => ({ ...child, key: emptyMember().key }));
-    expect(
-      stepErrors("members", { ...holder, members: people(MAX_OTHER_MEMBERS) }, { today: TODAY }),
-    ).toEqual({});
-    const errors = stepErrors(
-      "members",
-      { ...holder, members: people(MAX_OTHER_MEMBERS + 1) },
-      { today: TODAY },
-    );
-    expect(messageKey(errors.members)).toBe("staff.walkIn.tooManyPeople");
+  it("leaves the household size to the server (BR-HH-001)", () => {
+    const members = Array.from({ length: 20 }, () => ({ ...child, key: emptyMember().key }));
+    expect(stepErrors("members", { ...holder, members }, { today: TODAY })).toEqual({});
   });
 });
 

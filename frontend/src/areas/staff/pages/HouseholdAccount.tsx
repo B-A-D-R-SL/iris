@@ -37,6 +37,7 @@ const STATE_KEYS: Partial<Record<HouseholdAccount["status"], string>> = {
 const REASON_KEYS: Record<string, string> = {
   not_beneficiary: "household.account.cannotLinkNotBeneficiary",
   inactive: "household.account.cannotLinkInactive",
+  email_unconfirmed: "household.account.cannotLinkEmailUnconfirmed",
   has_household: "household.account.cannotLinkHasHousehold",
 };
 

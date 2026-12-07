@@ -116,7 +116,9 @@ queue progress or provider email delivery; those require live verification.
 
 | Method          | Path                                | Who                 | Purpose                                                                                             | Status  |
 | --------------- | ----------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------- | ------- |
-| *               | `/api/auth/...`                     | Anyone              | django-allauth headless: browser sign-in and sign-out work; public sign-up is closed until US-02; other flows remain planned | Partial: R1 sign-in/out; other flows future/non-R1 |
+| *               | `/api/auth/...`                     | Anyone              | django-allauth headless: browser sign-in, sign-out, password reset, sign-up and email confirmation; see below | Implemented (US-01, US-03, US-02); MFA future (US-09) |
+| POST            | `/api/auth/browser/v1/auth/signup`  | Not signed in       | Create a beneficiary account (`email`, `password`, `preferred_language`, `accept_terms`) and send the confirmation link | Implemented (US-02) |
+| POST            | `/api/auth/browser/v1/auth/email/verify` | Anyone with a key | Confirm the email the key was sent to; signs in only the browser that signed up | Implemented (US-02) |
 | GET             | `/api/me/`                          | Signed in           | Current user's id, name, role, store, and language                                                 | Implemented |
 | PATCH           | `/api/me/`                          | Signed in           | Change the account's language (`fr` or `en`); changing the phone is not built                      | Implemented (US-08) |
 | GET/POST        | `/api/staff/invitations/`           | Admin               | Invite intake workers and admins                                                                    | Planned — future/non-R1 |
@@ -139,6 +141,34 @@ naming it ("This field cannot be submitted."), and nothing is saved. Emails to t
 account, and to the household file it holds, use the saved language
 (BR-LANG-003).
 
+#### Sign-up and email confirmation (US-02)
+
+allauth headless browser routes, not in the DRF schema; errors use allauth's
+`{"status", "errors": [{"code", "param", "message"}]}` shape, not the DRF envelope.
+
+`POST /api/auth/browser/v1/auth/signup` with
+`{"email", "password", "preferred_language": "fr" | "en", "accept_terms": true}`
+(language optional, default `fr`). Only anonymous sessions: a signed-in session gets
+409, missing CSRF 403, more than 20 a minute from one IP 429. Success, and an email
+that already has an account, both answer **401** with
+`data.flows` holding `{"id": "verify_email", "is_pending": true}` and
+`meta.is_authenticated: false`; only a new email creates an account and queues
+the confirmation link. Field errors (400): `email` `invalid`; `password`
+`password_too_short`, `password_too_common`, `password_entirely_numeric` or
+`password_too_similar`; `accept_terms` `terms_required`; `preferred_language`
+`invalid_choice`. Other fields (`role`, `store`, `household`) are ignored.
+
+`POST /api/auth/browser/v1/auth/email/verify` with `{"key"}` from the
+`/verify-email/{key}` link. Any caller may use a key; it confirms only the account it
+was sent to. **200** (signed in) when this browser still holds its pending sign-up,
+**401** with `meta.is_authenticated: false` when it confirms without a session
+(another browser), **400** `invalid_or_expired_key` when the key is malformed, older
+than 24 hours or already used.
+
+Sign-in before confirming (`POST .../auth/login` with the right password) answers 401
+with the same pending `verify_email` flow and queues a new link, at most one every
+3 minutes per address.
+
 #### `POST /api/invitations/accept/` (US-04)
 
 Public: anonymous visitors and every signed-in role may accept a valid invitation.
@@ -146,7 +176,10 @@ The invitation token authorizes the operation; callers cannot choose the email,
 name, role or store in the request. Signed-in sessions must send `X-CSRFToken`.
 Acceptance creates a new active user from the invitation and sets a password using
 the configured sign-up validators. An email already registered to an active or
-inactive user is refused case-insensitively; no existing account is overwritten.
+inactive user whose sign-in email is confirmed is refused case-insensitively and never
+overwritten. An online sign-up nobody confirmed (US-02, BR-SIGNUP-005) is replaced:
+the invitation link proves the email. If records it holds block its deletion,
+acceptance is refused with `email_already_registered` and the invitation stays unused.
 
 Request (JSON): `{"token": "<invitation token>", "password": "<new password>"}`.
 Success is HTTP 200 with `{"accepted": true}`. Acceptance does not sign in the
@@ -160,7 +193,7 @@ English messages:
 | 400 | `invitation_invalid` | The token is malformed or unknown. |
 | 400 | `invitation_expired` | The saved invitation expiry has been reached. |
 | 400 | `invitation_used` | The invitation has already been accepted. |
-| 400 | `email_already_registered` | The invited email already belongs to an account. |
+| 400 | `email_already_registered` | The invited email already belongs to an account whose sign-in email is confirmed, or to an unconfirmed online account whose records block its replacement (BR-SIGNUP-005). |
 | 400 | `validation_error` | Password or request validation failed. |
 | 503 | `invitation_unavailable` | Service availability error mapping. |
 

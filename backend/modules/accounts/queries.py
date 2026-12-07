@@ -58,6 +58,8 @@ class AccountSummary:
     role: str
     is_active: bool
     preferred_language: str
+    # US-02: whether someone proved they own the email (allauth's verified address).
+    email_confirmed: bool
 
 
 def account_for_email(email: str, *, lock: bool = False) -> AccountSummary | None:
@@ -66,17 +68,48 @@ def account_for_email(email: str, *, lock: bool = False) -> AccountSummary | Non
     With `lock`, the row stays locked until the caller's transaction ends, so
     the role and activation a caller checks cannot change before it commits.
     """
+    from allauth.account.models import EmailAddress
+    from django.db.models import Exists, OuterRef
+
     from modules.accounts.models import User
 
     users = User.objects.select_for_update() if lock else User.objects
+    confirmed = EmailAddress.objects.filter(
+        user_id=OuterRef("pk"), email__iexact=OuterRef("email"), verified=True
+    )
     row = (
         users.filter(email__iexact=email)
+        .annotate(email_confirmed=Exists(confirmed))
         .values(
-            "id", "first_name", "last_name", "role", "is_active", "preferred_language"
+            "id",
+            "first_name",
+            "last_name",
+            "role",
+            "is_active",
+            "preferred_language",
+            "email_confirmed",
         )
         .first()
     )
     return AccountSummary(**row) if row else None
+
+
+def email_confirmed_for_update(user_id: UUID) -> bool:
+    """Lock the account's sign-in address, then say whether it is confirmed (US-02).
+
+    The same test as `account_for_email`: a verified extra address does not
+    count. Confirming saves only the address row, which locking the user does
+    not cover. Reading under this lock counts a confirmation that commits first.
+    """
+    from allauth.account.models import EmailAddress
+
+    from modules.accounts.models import User
+
+    email = User.objects.values_list("email", flat=True).get(pk=user_id)
+    addresses = EmailAddress.objects.select_for_update().filter(
+        user_id=user_id, email__iexact=email
+    )
+    return any(addresses.values_list("verified", flat=True))
 
 
 def invitation_is_usable(token: str, email: str) -> bool:
@@ -86,16 +119,17 @@ def invitation_is_usable(token: str, email: str) -> bool:
     race a transport call already in progress. Accounts enforces validity again
     when the recipient attempts to accept the invitation.
     """
-    from modules.accounts.models import Invitation, User
+    from modules.accounts.models import Invitation
 
     if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
         return False
-    return (
-        Invitation.objects.filter(
-            token_hash=sha256(token.encode("utf-8")).hexdigest(),
-            email__iexact=email,
-            expires_at__gt=timezone.now(),
-            accepted_at__isnull=True,
-        ).exists()
-        and not User.objects.filter(email__iexact=email).exists()
-    )
+    if not Invitation.objects.filter(
+        token_hash=sha256(token.encode("utf-8")).hexdigest(),
+        email__iexact=email,
+        expires_at__gt=timezone.now(),
+        accepted_at__isnull=True,
+    ).exists():
+        return False
+    # US-02: an online sign-up nobody confirmed gives way when the link is accepted.
+    account = account_for_email(email)
+    return account is None or not account.email_confirmed

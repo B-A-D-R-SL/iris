@@ -4,7 +4,7 @@ from typing import Any, ClassVar
 
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
-from django.db import models
+from django.db import models, transaction
 from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
@@ -23,8 +23,35 @@ class UserManager(BaseUserManager["User"]):
             raise ValueError("Email is required")
         user = self.model(email=self.normalize_email(email).lower(), **extra_fields)
         user.set_password(password)
-        user.save(using=self._db)
+        # Both or neither: a retry must not meet an account without its address.
+        with transaction.atomic(using=self._db):
+            user.save(using=self._db)
+            # US-02: invitations, superusers and factories vouch for the email.
+            self.trust_email(user)
         return user
+
+    def trust_email(self, user: "User") -> None:
+        """Confirm the email of an account whose creator vouches for it (US-02).
+
+        Online signup never calls this, so its accounts must confirm their email.
+        Only one row per email may be verified: as in migration 0007, the sign-in
+        email is this account's, so another account's verified copy of it (an
+        extra address) stays, unverified; that account keeps its own email.
+        """
+        from allauth.account.models import EmailAddress
+
+        EmailAddress.objects.filter(email__iexact=user.email, verified=True).exclude(
+            user=user
+        ).update(verified=False)
+        addresses = EmailAddress.objects.filter(user=user)
+        if addresses.filter(email__iexact=user.email).update(verified=True):
+            return
+        EmailAddress.objects.create(
+            user=user,
+            email=user.email.lower(),
+            primary=not addresses.filter(primary=True).exists(),
+            verified=True,
+        )
 
     def create_superuser(
         self, email: str, password: str | None = None, **extra_fields: Any
@@ -54,6 +81,10 @@ class User(AbstractUser):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # US-02: when an online applicant accepted the terms and privacy policy.
+    terms_accepted_at = models.DateTimeField(
+        _("Terms accepted at"), null=True, blank=True
+    )
 
     objects: ClassVar[UserManager] = UserManager()  # type: ignore[assignment]
     USERNAME_FIELD = "email"

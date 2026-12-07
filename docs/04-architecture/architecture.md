@@ -190,7 +190,8 @@ routes are not implemented features.
 Allauth exposes browser/session authentication under `/api/auth/browser/v1/`;
 app-client routes are disabled. `GET /api/me/` supplies the account. HttpOnly
 session cookies and CSRF protect mutations; deployed settings require Secure
-cookies and SameSite=Lax. Public sign-up is closed, and staff MFA remains US-09.
+cookies and SameSite=Lax. Public sign-up is open to anonymous visitors (US-02); a new
+account signs in only after confirming its email, and staff MFA remains US-09.
 Sign-out invalidates the browser session rather than other devices' sessions.
 
 Login throttling uses PostgreSQL-backed `AuthCache` and a per-key advisory lock:
@@ -673,8 +674,8 @@ initial architecture draft only gained a "superseded" banner (FIX-32).
 | Staff landing | Earlier `/staff` requirement | The October clarification on #422/#423 is `/staff/households`, implemented in role routing; `/staff` is only a redirect. |
 | Other landings | Issue #422/#423 still says household `/home`, store `/store` | FIX-13 (#695) moves them to `/listings` and `/store/listings/new`, and removes unfinished placeholder routes. Later PRs restore Confirm and Stores routes with real screens. |
 | Frontend layers | Areas described as layouts; frontend simply displays backend decisions | Layouts are in `app/layouts`; area routes are in `app/routes`; screens are in Areas. ESLint enforces downward imports. Reservation controls derive quantity/display state, while server checks remain authoritative. |
-| Auth | Password algorithm unspecified; target allauth behavior | Argon2 preferred, PBKDF2 retained; browser-only session/CSRF authentication, shared database rate-limit cache, public sign-up closed and MFA deferred. Infrastructure cache is documented outside the business ERD. |
-| Invitations | Ambiguous activation language and acceptance page described as future | #430 explicitly creates **new active accounts only**, refuses existing active/inactive accounts case-insensitively, and never overwrites them. The public page is built. Hash-only invitation storage, single-use acceptance and no session switch are documented. |
+| Auth | Password algorithm unspecified; target allauth behavior | Argon2 preferred, PBKDF2 retained; browser-only session/CSRF authentication, shared database rate-limit cache, public sign-up with mandatory email confirmation (US-02) and MFA deferred. Infrastructure cache is documented outside the business ERD. |
+| Invitations | Ambiguous activation language and acceptance page described as future | #430 explicitly creates **new active accounts only**, refuses existing active/inactive accounts with a confirmed sign-in email case-insensitively, and never overwrites them; an unconfirmed online account is replaced (BR-SIGNUP-005), unless records it holds block its deletion: then acceptance is refused with `email_already_registered`, rolls back and leaves the invitation unused. The public page is built. Hash-only invitation storage, single-use acceptance and no session switch are documented. |
 | Walk-in order | Draft approval and incomplete decision flow | Record adult evidence on draft → submit/duplicate check → decision summary/approve. No notices after submission; approval refuses drafts and review files. US-18 integration #698 resolves the earlier conflicting paths. |
 | Eligibility | Household pushes evidence into Eligibility | Eligibility pulls the confirmed evidence through the public household query, saves the applied LICO snapshot and appends a safe audit in the decision transaction. Household outcome has a separate decision event. |
 | Holder/account relationship | Undefined relationship; implied set-password completion | Resolved by US-93 (#704). Optional one-to-one `Household.holder` → User, distinct from the holder Member. A walk-in file gets it when its set-password invitation (which names the household) is accepted, or when staff link an existing active beneficiary account after an ID check. Accounts announces acceptance with a signal; households sets the holder, so accounts still never imports households. |

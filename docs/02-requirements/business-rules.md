@@ -28,6 +28,8 @@ server allows it; "–" means it refuses it.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Apply to become a partner | `POST /api/partner-applications/` (`AllowAny`, 5/hour/IP) | Yes | Yes | Yes | Yes | Yes | Yes | `/partner/apply`, public |
 | Accept an invitation | `POST /api/invitations/accept/` (`AllowAny`) | Yes | Yes | Yes | Yes | Yes | Yes | `/invitation/:token`, public |
+| Create a household account | `POST /api/auth/browser/v1/auth/signup` (allauth; signed-in sessions get 409; 20/min/IP) | – | – | – | – | – | Yes | `/sign-up`, public (US-02) |
+| Confirm an email | `POST /api/auth/browser/v1/auth/email/verify` (allauth; the emailed key confirms only its own account) | Yes | Yes | Yes | Yes | Yes | Yes | `/verify-email/:key`, public (US-02) |
 | Read active categories | `GET /api/categories/` (`AllowAny`) | Yes | Yes | Yes | Yes | Yes | Yes | used by public and store forms |
 | Read own profile | `GET /api/me/` (default `IsAuthenticated`) | Yes | Yes | Yes | Yes | Yes | – | sign-in and every guard |
 | Change own language | `PATCH /api/me/` (default `IsAuthenticated`, own account only) | Yes | Yes | Yes | Yes | Yes | – | language switch in every top bar or account menu (US-08) |
@@ -59,8 +61,9 @@ Notes:
   that link when its set-password invitation is accepted, or when staff link an
   existing account at the counter (BR-HH-ACCOUNT-001 to 004, US-93
   [#704](https://github.com/B-A-D-R-SL/iris/issues/704)).
-- Sign-in, sign-out and password reset are allauth routes under `/api/auth/`;
-  public sign-up is closed (`AccountAdapter.is_open_for_signup`).
+- Sign-in, sign-out, password reset, sign-up and email confirmation are allauth
+  routes under `/api/auth/`. Sign-up is open to anonymous visitors only and a new
+  account signs in once its email is confirmed (BR-SIGNUP-001 to 004, US-02).
 - Sources: the permission classes in `backend/modules/*/api/` (households
   `api/views.py`, documents `api/views.py`, stores `api/staff_views.py` and
   `api/staff_store_views.py` and `api/profile_views.py`, categories `api/staff_views.py`, audit
@@ -98,7 +101,7 @@ logging belong to an agreed audit/privacy policy.
 | --- | --- |
 | BR-INV-001 | Set an invitation's expiry from the active `invitations.expires_after_days` RuleSet, initially **7 days** *(setting)*. The saved expiry is exclusive and later rule versions affect only newly created invitations. Missing or unusable configuration prevents invitation creation. |
 | BR-INV-002 | A valid invitation can be accepted once. Create the user and record acceptance atomically; failed validation does not consume the token. Concurrent acceptance cannot create or overwrite multiple accounts. |
-| BR-INV-003 | Invitations create new active accounts only. Refuse an email already registered to any active or inactive account, case-insensitively, both when issuing and when accepting. The invitation supplies the new account's identity, role and optional store. |
+| BR-INV-003 | Invitations create new active accounts only. Refuse an email already registered to any active or inactive account whose sign-in email is confirmed, case-insensitively, both when issuing and when accepting. An online account whose sign-in email nobody confirmed is replaced on acceptance instead, unless records it holds block its deletion (BR-SIGNUP-005). The invitation supplies the new account's identity, role and optional store. |
 
 Sources: [US-04 #428](https://github.com/B-A-D-R-SL/iris/issues/428),
 [task #430](https://github.com/B-A-D-R-SL/iris/issues/430), and Leon's
@@ -107,6 +110,20 @@ new-account-only scope decision recorded on the wiki's
 Tokens contain 32 random bytes; store only their SHA-256 hash. The public
 acceptance endpoint sets the password and leaves the browser session unchanged.
 Issuing screens and invitation emails belong to the calling workflows.
+
+## Online accounts (US-02)
+
+| Rule ID | Business rule |
+| --- | --- |
+| BR-SIGNUP-001 | An applicant creates an account online with an email address, a password (at least 10 characters, not a common password, not entirely numeric, not similar to the email), its confirmation, a preferred language (French by default; a visitor who switched the page to English starts on English, and either can be picked) and acceptance of the terms of use and privacy policy. The account is an active beneficiary with no store and no household; the request cannot choose another role, a store or a household. The time the terms were accepted is saved (`terms_accepted_at`). |
+| BR-SIGNUP-002 | A new account cannot sign in until its email is confirmed through the emailed link, valid **24 hours** *(security setting, not a RuleSet value)*, so it cannot apply before then. Signing in before confirming sends a new link, at most one every 3 minutes. Confirming in the browser that signed up also signs in; elsewhere it only confirms. |
+| BR-SIGNUP-003 | Signing up with an email that already has an account, active, deactivated or unconfirmed, gets the same answer as a new signup, in about the same time, and creates no account, so the form never reveals which emails have accounts. Only the address's owner is told, by an email with a link to reset the password. |
+| BR-SIGNUP-004 | Accounts created any other way (invitations, staff and admin tools, seed data) have their email confirmed when they are created; the US-02 migration confirmed every account that existed before. |
+| BR-SIGNUP-005 | An online account whose sign-in email nobody confirmed does not hold that email yet (a verified extra address does not confirm it): staff can still send an invitation for it, and accepting the invitation replaces the unconfirmed account, because the invitation link proves the email. If records the unconfirmed account holds block its deletion, acceptance is refused (`email_already_registered`), the account keeps its email and the invitation stays unused. A confirmed account keeps its email. |
+
+Sources: [US-02 #426](https://github.com/B-A-D-R-SL/iris/issues/426) and its
+unit-tests task [#760](https://github.com/B-A-D-R-SL/iris/issues/760). Logs name
+the user ID only (`signup_completed`, `email_confirmed`).
 
 ## Language (US-08)
 
@@ -126,9 +143,9 @@ actually changes.
 | Rule ID | Business rule |
 | --- | --- |
 | BR-HH-ACCOUNT-001 | The set-password invitation sent at walk-in approval names its household and is audited (`invite`), like a resend. Accepting it creates the beneficiary account and makes it the file's holder in the same transaction. A file that already has a holder, or was anonymized, refuses the acceptance and no account is created. |
-| BR-HH-ACCOUNT-002 | When an approved walk-in file's email already has an Iris account, an intake worker or admin may link that account only after comparing the person's ID with the holder on the file and the name on the account, and confirming the check. Only an active beneficiary account that holds no household can be linked; staff and store accounts, deactivated accounts and accounts that already hold a household are refused with a message saying why. The link is audited (`link_account`). |
+| BR-HH-ACCOUNT-002 | When an approved walk-in file's email already has an Iris account, an intake worker or admin may link that account only after comparing the person's ID with the holder on the file and the name on the account, and confirming the check. Only an active beneficiary account whose sign-in email is confirmed and that holds no household can be linked; staff and store accounts, deactivated accounts, accounts whose sign-in email nobody confirmed (US-02: anyone can start an online account with any email) and accounts that already hold a household are refused with a message saying why. The link is audited (`link_account`). |
 | BR-HH-ACCOUNT-003 | A household has at most one linked account and an account holds at most one household (one-to-one `Household.holder`); a concurrent second link is refused. |
-| BR-HH-ACCOUNT-004 | Staff may send a new set-password link to an approved walk-in file that has an email and no linked account, when the email failed or the link expired. Earlier links for the file stop working. An email that now has an account is refused: staff link it instead. The resend is audited (`invite`). |
+| BR-HH-ACCOUNT-004 | Staff may send a new set-password link to an approved walk-in file that has an email and no linked account, when the email failed or the link expired. Earlier links for the file stop working. An email that now belongs to an account whose sign-in email is confirmed is refused: staff link it instead. An unconfirmed online account does not block the resend (BR-SIGNUP-005). The resend is audited (`invite`). |
 | BR-HH-ACCOUNT-005 | A walk-in file without an email is served at the counter; an online account stays optional. Screens and emails never promise online access before the account is linked. |
 
 Sources: [US-93 #704](https://github.com/B-A-D-R-SL/iris/issues/704) and its

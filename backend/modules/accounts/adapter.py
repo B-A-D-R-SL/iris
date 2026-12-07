@@ -34,6 +34,12 @@ _NOTIFICATION_TEMPLATES = {
         "password_reset_url",
         "reset_url",
     ),
+    # US-02: sent to the owner of an email someone tried to sign up with again.
+    "account/email/account_already_exists": (
+        "account_exists",
+        "password_reset_url",
+        "reset_url",
+    ),
 }
 
 
@@ -52,8 +58,8 @@ class AccountAdapter(DefaultAccountAdapter):
             )
 
     def is_open_for_signup(self, request: HttpRequest) -> bool:
-        """Keep public registration closed until US-02 adds email verification."""
-        return False
+        """Anonymous visitors may create a household account (US-02)."""
+        return True
 
     def send_mail(
         self, template_prefix: str, email: str, context: dict[str, Any]
@@ -68,6 +74,10 @@ class AccountAdapter(DefaultAccountAdapter):
             return
         template_key, source_url, destination_url = specification
         user = context.get("user")
+        if user is None:
+            # account_already_exists names no account: its owner's saved language
+            # still applies, not the language of whoever filled in the form.
+            user = User.objects.filter(email__iexact=email).first()
         recipient = (
             user
             if isinstance(user, User) and user.email.casefold() == email.casefold()

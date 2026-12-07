@@ -41,6 +41,11 @@ ACCOUNT_EXISTS = _(
 REFUSALS = {
     "not_beneficiary": _("Staff and store accounts cannot be linked to a household."),
     "inactive": _("This account is deactivated and cannot be linked."),
+    "email_unconfirmed": _(
+        "This account's email address is not confirmed. Ask the person to confirm "
+        "it, then link it. If they did not create the account, they must also "
+        "reset the password."
+    ),
     "has_household": HAS_HOUSEHOLD,
 }
 

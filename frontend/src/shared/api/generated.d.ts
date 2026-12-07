@@ -262,10 +262,11 @@ export interface components {
     /**
      * @description * `not_beneficiary` - not_beneficiary
      * * `inactive` - inactive
+     * * `email_unconfirmed` - email_unconfirmed
      * * `has_household` - has_household
      * @enum {string}
      */
-    AccountLinkReasonEnum: "not_beneficiary" | "inactive" | "has_household";
+    AccountLinkReasonEnum: "not_beneficiary" | "inactive" | "email_unconfirmed" | "has_household";
     /**
      * @description * `linked` - linked
      * * `can_link` - can_link
@@ -1258,6 +1259,8 @@ export interface components {
       /** Format: uuid */
       id: string;
       identity_checked_in_person: boolean;
+      /** @description The active household size, holder included; null while it is unavailable. */
+      max_people: number | null;
       member_number: string | null;
       members: readonly components["schemas"]["MemberRead"][];
       phone: string;

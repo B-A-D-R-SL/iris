@@ -33,9 +33,10 @@ on an upward import. Tests are exempt, because they render the whole app.
 ## Size
 
 ESLint also fails a function in `src/` that is longer than 50 lines or has a complexity above
-15, as the code review rule asks. Tests are exempt. Files that were already over the limits are
-listed in `OVER_THE_LIMIT` in `frontend/eslint.config.js` with their size today, so they cannot
-grow. The pull request that splits a file removes its line; do not add a new file to the list.
+15, as the code review rule asks. Tests are exempt. `OVER_THE_LIMIT` in
+`frontend/eslint.config.js` listed the files that were already over the limits when the rule was
+turned on; FIX-28 split the last of them, so the list is empty. Do not add a file to it: split the
+function instead, for example into smaller components or a hook, as FIX-28 did.
 
 ## Add your screen
 

@@ -212,6 +212,8 @@ def _ensure_user(planned: PlannedPerson, store: Store | None, password: str) -> 
     if created:
         user.set_password(password)
         user.save(update_fields=["password"])
+        # US-02: demo accounts sign in without confirming their email.
+        User.objects.trust_email(user)
     return user
 
 

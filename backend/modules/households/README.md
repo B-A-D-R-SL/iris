@@ -110,9 +110,11 @@ verifier and internal keys are controlled by the server.
 
 - `POST /api/staff/households/{uuid}/link-account/` with
   `{"identity_confirmed": true}`: `account_link_services.link_existing_account`
-  links the active beneficiary account that uses an approved walk-in's email
-  and holds no household, after staff compared the person's ID with the name on
-  the account. Answers the new `account` block; refusals are 400 with the reason.
+  links the active beneficiary account that uses an approved walk-in's email,
+  has a confirmed email and holds no household, after staff compared the
+  person's ID with the name on the account. An unconfirmed email is refused
+  (`email_unconfirmed`, US-02) because anyone can start an online account with
+  any email. Answers the new `account` block; refusals are 400 with the reason.
 - `POST /api/staff/households/{uuid}/resend-invitation/` (empty body):
   `account_link_services.resend_invitation` sends a new set-password link to an
   approved walk-in with an email and no linked account; earlier links stop

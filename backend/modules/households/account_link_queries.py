@@ -21,7 +21,7 @@ STATUSES = (
     "no_email",
     "not_applicable",
 )
-REASONS = ("not_beneficiary", "inactive", "has_household")
+REASONS = ("not_beneficiary", "inactive", "email_unconfirmed", "has_household")
 
 
 @dataclass(frozen=True)
@@ -29,7 +29,8 @@ class AccountLink:
     """The account state the staff screen shows, decided here, not in the screen.
 
     status: linked, can_link, cannot_link, invited, no_email or not_applicable.
-    reason (cannot_link only): not_beneficiary, inactive or has_household.
+    reason (cannot_link only): not_beneficiary, inactive, email_unconfirmed or
+    has_household.
     The account's names are given only for can_link, so staff can compare
     them with the person's ID before linking.
     """
@@ -51,6 +52,9 @@ def link_refusal(account: AccountSummary) -> str | None:
         return "not_beneficiary"
     if not account.is_active:
         return "inactive"
+    if not account.email_confirmed:
+        # US-02: an online signup nobody confirmed proves no one owns the email.
+        return "email_unconfirmed"
     if holds_household(account.id):
         return "has_household"
     return None

@@ -22,6 +22,7 @@ ACTION_CONTEXT = {
     },
     "account_confirmation": {"confirmation_url": f"{ORIGIN}/confirm/token"},
     "password_reset": {"reset_url": f"{ORIGIN}/reset/token"},
+    "account_exists": {"reset_url": f"{ORIGIN}/forgot-password"},
     "invitation": {"invitation_url": f"{ORIGIN}/invitation/{'A' * 43}"},
     "walk_in_set_password": {"invitation_url": f"{ORIGIN}/invitation/{'A' * 43}"},
     "partner_application_approved": {
