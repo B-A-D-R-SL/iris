@@ -7,7 +7,8 @@ the ``file_validity.approved_months`` rule; callers pass it in.
 """
 
 import calendar
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
+from math import ceil
 
 # Household.Status in models.py builds its choices from these.
 STATUS_APPROVED = "approved"
@@ -47,6 +48,22 @@ def approved_expiry(approved_at: datetime, approved_months: object) -> datetime:
     if type(approved_months) is not int or approved_months <= 0:
         raise InvalidApprovedMonths("approved_months must be a positive integer.")
     return add_months(approved_at, approved_months)
+
+
+def expiry_days_left(expires_at: datetime, local_now: datetime) -> int:
+    """Count calendar days in the same timezone as the displayed expiry date."""
+    expiry_date = expires_at.astimezone(local_now.tzinfo).date()
+    return max(0, (expiry_date - local_now.date()).days)
+
+
+def expiry_refresh_delay_ms(
+    local_now: datetime, *, expires_at: datetime | None = None
+) -> int:
+    """Wait until the next local day, or a future approval expiry if sooner."""
+    tomorrow = local_now.date() + timedelta(days=1)
+    midnight = datetime.combine(tomorrow, time.min, local_now.tzinfo).astimezone(UTC)
+    next_change = min(midnight, expires_at.astimezone(UTC)) if expires_at else midnight
+    return ceil((next_change - local_now.astimezone(UTC)) / timedelta(milliseconds=1))
 
 
 def expiry_for_status(
