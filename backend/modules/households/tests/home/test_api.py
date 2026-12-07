@@ -193,6 +193,40 @@ def test_file_without_expiry_still_shows_status(client, holder, status):
     }
 
 
+# rule: BR-HH-HOME-001
+def test_query_parameters_cannot_select_another_household(client, holder):
+    other = HouseholdFactory(holder=UserFactory(role="beneficiary"))
+    response = client.get(URL, {"id": str(other.pk)})
+    assert response.status_code == 404
+    assert response.json()["code"] == "household_not_linked"
+
+
+# rule: BR-HH-HOME-001
+def test_anonymized_file_is_unavailable_to_its_former_holder(client, holder):
+    HouseholdFactory(holder=holder, anonymized_at=NOW)
+    response = client.get(URL)
+    assert response.status_code == 404
+    assert response.json()["code"] == "household_not_linked"
+
+
+# rule: BR-HH-HOME-001
+def test_mismatched_account_header_refuses_the_current_holders_file(client, holder):
+    HouseholdFactory(holder=holder)
+    other = UserFactory(role="beneficiary")
+
+    response = client.get(
+        URL, headers={"X-Account-Id": str(other.pk), "Accept-Language": "en"}
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "code": "account_changed",
+        "message": "The request was refused.",
+        "fields": {},
+    }
+    assert {"no-store", "private"} <= set(response["Cache-Control"].split(", "))
+
+
 @pytest.mark.parametrize(
     "role", ["admin", "intake_worker", "store_manager", "store_staff"]
 )
