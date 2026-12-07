@@ -157,6 +157,20 @@
       "resent": "Une nouvelle invitation a été envoyée. Le lien précédent ne fonctionne plus.",
       "failed": "La demande a échoué. Réessayez."
     },
+    "home": {
+      "file": "Mon dossier",
+      "status": "État du dossier",
+      "expiry": "Date d’expiration : {{date}}",
+      "daysLeftOne": "{{count}} jour restant",
+      "daysLeftOther": "{{count}} jours restants",
+      "noExpiry": "Aucune date d’expiration n’a été fixée.",
+      "noApprovedExpiry": "Aucune date d’expiration ne figure au dossier. Communiquez avec B.A.D.R. pour vérifier si votre dossier est à jour.",
+      "noFile": "Aucun dossier lié",
+      "noFileDescription": "Si vous vous êtes inscrit en personne, communiquez avec B.A.D.R. pour lier votre dossier.",
+      "renewalTitle": "Votre dossier expire bientôt",
+      "renewalUnavailable": "Le renouvellement en ligne sera offert plus tard.",
+      "renew": "Renouveler"
+    },
     "browse": {
       "filters": "Filtres",
       "today": "Aujourd'hui",

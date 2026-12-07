@@ -85,7 +85,6 @@ describe("public area other pages", () => {
 
 describe("screens not built yet have no route (FIX-13)", () => {
   it.each([
-    ["/home", "beneficiary"],
     ["/profile", "beneficiary"],
     ["/store", "store_staff"],
     ["/store/listings", "store_manager"],
@@ -97,7 +96,7 @@ describe("screens not built yet have no route (FIX-13)", () => {
 });
 
 describe("guards (deny by default)", () => {
-  it.each(["/listings", "/store/listings/new", "/staff/households"])(
+  it.each(["/home", "/listings", "/store/listings/new", "/staff/households"])(
     "sends a signed-out visitor from %s to sign-in",
     async (route) => {
       renderApp(route, "signed-out");
@@ -108,6 +107,7 @@ describe("guards (deny by default)", () => {
   it.each([
     ["beneficiary", "/store/listings/new", "Offres"],
     ["beneficiary", "/staff/partners", "Offres"],
+    ["store_staff", "/home", "Publier une offre"],
     ["store_staff", "/listings", "Publier une offre"],
     ["store_manager", "/staff/households", "Publier une offre"],
     ["intake_worker", "/store/listings/new", "Foyers"],
