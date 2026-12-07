@@ -1,5 +1,6 @@
 // AI contribution: 50% or more AI-generated
 import { act, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 
 import App from "../../../app/App";
@@ -113,4 +114,56 @@ it("refreshes an open home at the server's expiry deadline and stops when expire
     unmount();
     vi.useRealTimers();
   }
+});
+
+it("explains when the account has no linked file", async () => {
+  renderHome(() => Response.json({ code: "household_not_linked" }, { status: 404 }));
+
+  expect(await screen.findByRole("heading", { name: "No household file linked" })).toBeVisible();
+});
+
+it("shows an error when the API route itself is unavailable", async () => {
+  renderHome(() => Response.json({ code: "not_found" }, { status: 404 }));
+
+  expect(await screen.findByRole("button", { name: "Try again" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "No household file linked" })).toBeNull();
+});
+
+it("can retry after an invalid response", async () => {
+  let failed = true;
+  renderHome(() => Response.json(failed ? { ...summary, expires_at: "invalid" } : summary));
+
+  expect(await screen.findByRole("button", { name: "Try again" })).toBeVisible();
+  failed = false;
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("30 days left")).toBeVisible();
+});
+
+it("refreshes the account before retrying a read refused after a session change", async () => {
+  const first = testUser("beneficiary", { language: "en" });
+  const second = { ...first, id: "00000000-0000-4000-8000-000000000002" };
+  let current = first;
+  const read = vi.fn((init?: RequestInit) => {
+    const accountId = new Headers(init?.headers).get("X-Account-Id");
+    current = second;
+    return accountId === second.id
+      ? Response.json(summary)
+      : Response.json({ code: "account_changed" }, { status: 409 });
+  });
+  renderHome(read, "en", () => current);
+
+  const retry = await screen.findByRole("button", { name: "Try again" });
+  expect(screen.queryByText("Approved")).toBeNull();
+  expect(read).toHaveBeenNthCalledWith(
+    1,
+    expect.objectContaining({ headers: expect.objectContaining({ "X-Account-Id": first.id }) }),
+  );
+
+  await userEvent.click(retry);
+
+  expect(await screen.findByText("Approved")).toBeVisible();
+  expect(read).toHaveBeenNthCalledWith(
+    2,
+    expect.objectContaining({ headers: expect.objectContaining({ "X-Account-Id": second.id }) }),
+  );
 });
