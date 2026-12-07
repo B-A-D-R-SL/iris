@@ -82,6 +82,117 @@ def test_holder_sees_status_and_calendar_countdown(
     assert {"no-store", "private"} <= set(response["Cache-Control"].split(", "))
 
 
+# rule: BR-HH-HOME-002
+def test_banner_uses_the_rule_effective_when_the_screen_is_read(
+    client, holder, publish_banner_rule, monkeypatch
+):
+    future = NOW + timedelta(days=1)
+    publish_banner_rule(7)
+    publish_banner_rule(30, effective_from=future)
+    HouseholdFactory(
+        holder=holder,
+        status=Household.Status.APPROVED,
+        expires_at=datetime(2026, 11, 30, 5, 15, tzinfo=UTC),
+    )
+
+    before = client.get(URL)
+    assert before.status_code == 200
+    assert before.json()["days_left"] == 30
+    assert before.json()["show_renewal"] is False
+
+    monkeypatch.setattr(timezone, "now", lambda: future)
+    after = client.get(URL)
+    assert after.status_code == 200
+    assert after.json()["days_left"] == 29
+    assert after.json()["show_renewal"] is True
+
+
+# rule: BR-HH-HOME-002
+def test_missing_banner_rule_does_not_hide_the_file_status(client, holder, caplog):
+    HouseholdFactory(
+        holder=holder,
+        status=Household.Status.APPROVED,
+        expires_at=NOW + timedelta(days=2),
+    )
+
+    response = client.get(URL)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "approved",
+        "expires_at": "2026-11-03T03:30:00Z",
+        "days_left": 2,
+        "show_renewal": False,
+        "refresh_after_ms": 30 * 60 * 1000,
+    }
+    record = next(
+        record for record in caplog.records if record.name == "iris.households"
+    )
+    assert record.event == "household_renewal_rule_unavailable"
+
+
+# rule: BR-HH-HOME-002
+def test_expired_approval_shows_renewal_needed_without_changing_file(client, holder):
+    file = HouseholdFactory(
+        holder=holder, status=Household.Status.APPROVED, expires_at=NOW
+    )
+
+    response = client.get(URL)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "renewal_needed",
+        "expires_at": "2026-11-01T03:30:00Z",
+        "days_left": 0,
+        "show_renewal": False,
+        "refresh_after_ms": None,
+    }
+    file.refresh_from_db()
+    assert file.status == Household.Status.APPROVED
+
+
+# rule: BR-HH-HOME-002
+@pytest.mark.parametrize(
+    ("expiry_offset", "days_left", "refresh_after_ms"),
+    [(3, 3, 30 * 60 * 1000), (-3, 0, None)],
+)
+def test_suspended_files_keep_the_expiry_but_do_not_get_the_banner(
+    client, holder, publish_banner_rule, expiry_offset, days_left, refresh_after_ms
+):
+    publish_banner_rule()
+    HouseholdFactory(
+        holder=holder,
+        status=Household.Status.SUSPENDED,
+        expires_at=NOW + timedelta(days=expiry_offset),
+    )
+
+    response = client.get(URL)
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "suspended"
+    assert response.json()["days_left"] == days_left
+    assert response.json()["show_renewal"] is False
+    assert response.json()["refresh_after_ms"] == refresh_after_ms
+
+
+@pytest.mark.parametrize(
+    "status", [Household.Status.SUBMITTED, Household.Status.APPROVED]
+)
+def test_file_without_expiry_still_shows_status(client, holder, status):
+    HouseholdFactory(holder=holder, status=status)
+
+    response = client.get(URL)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": status,
+        "expires_at": None,
+        "days_left": None,
+        "show_renewal": False,
+        "refresh_after_ms": None,
+    }
+
+
 @pytest.mark.parametrize(
     "role", ["admin", "intake_worker", "store_manager", "store_staff"]
 )
