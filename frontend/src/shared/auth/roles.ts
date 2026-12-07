@@ -41,7 +41,7 @@ export function isRole(value: unknown): value is Role {
 
 /** The first screen of each area that exists today. */
 const AREA_HOME: Record<Area, string> = {
-  household: "/listings",
+  household: "/home",
   store: "/store/listings/new",
   staff: "/staff/households",
 };

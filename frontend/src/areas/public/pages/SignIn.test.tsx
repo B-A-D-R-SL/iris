@@ -55,7 +55,7 @@ describe("US-01 sign-in form", () => {
 
 describe("US-01 role landing pages", () => {
   it.each([
-    ["beneficiary", "/listings"],
+    ["beneficiary", "/home"],
     ["store_staff", "/store/listings/new"],
     ["store_manager", "/store/listings/new"],
     ["intake_worker", "/staff/households"],
@@ -147,7 +147,7 @@ describe("US-01 account cache before sign-in", () => {
 
     await enterCredentials();
 
-    await screen.findByRole("heading", { name: "Offres" });
+    await screen.findByRole("heading", { name: "Accueil" });
     expect(queryClient.getQueryData(["private-list"])).toBeUndefined();
   });
 });
@@ -178,7 +178,7 @@ describe("US-01 profile recovery", () => {
 
     profileAvailable = true;
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
-    await waitFor(() => expect(screen.getByTestId("current-path")).toHaveTextContent("/listings"));
+    await waitFor(() => expect(screen.getByTestId("current-path")).toHaveTextContent("/home"));
     expect(
       fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/auth/login")),
     ).toHaveLength(1);
@@ -438,7 +438,7 @@ describe("US-01 existing browser sessions", () => {
     renderSignIn();
     await screen.findByRole("heading", { name: "Connexion" });
     await enterCredentials();
-    await waitFor(() => expect(screen.getByTestId("current-path")).toHaveTextContent("/listings"));
+    await waitFor(() => expect(screen.getByTestId("current-path")).toHaveTextContent("/home"));
   });
 });
 

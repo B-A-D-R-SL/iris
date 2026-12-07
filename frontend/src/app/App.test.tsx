@@ -54,7 +54,7 @@ describe("public area welcome page", () => {
   });
 
   it.each([
-    ["beneficiary", "Offres"],
+    ["beneficiary", "Accueil"],
     ["store_staff", "Publier une offre"],
     ["store_manager", "Publier une offre"],
     ["intake_worker", "Foyers"],
@@ -105,8 +105,8 @@ describe("guards (deny by default)", () => {
   );
 
   it.each([
-    ["beneficiary", "/store/listings/new", "Offres"],
-    ["beneficiary", "/staff/partners", "Offres"],
+    ["beneficiary", "/store/listings/new", "Accueil"],
+    ["beneficiary", "/staff/partners", "Accueil"],
     ["store_staff", "/home", "Publier une offre"],
     ["store_staff", "/listings", "Publier une offre"],
     ["store_manager", "/staff/households", "Publier une offre"],

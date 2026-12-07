@@ -39,7 +39,7 @@ describe("isRole", () => {
 
 describe("homePathFor", () => {
   it.each([
-    ["beneficiary", "/listings"],
+    ["beneficiary", "/home"],
     ["store_staff", "/store/listings/new"],
     ["store_manager", "/store/listings/new"],
     ["intake_worker", "/staff/households"],
