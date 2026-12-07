@@ -39,6 +39,7 @@ STORE_ROLES = frozenset({STORE_STAFF, STORE_MANAGER})
 ACCESS: dict[str, frozenset[str]] = {
     "current-user": EVERY_ROLE,
     "invitation-accept": EVERY_ROLE,
+    "households-me": frozenset({BENEFICIARY}),
     "staff-households-approve": frozenset({INTAKE_WORKER, ADMIN}),
     "staff-households-create": frozenset({INTAKE_WORKER, ADMIN}),
     "staff-households-decision-summary": frozenset({INTAKE_WORKER, ADMIN}),

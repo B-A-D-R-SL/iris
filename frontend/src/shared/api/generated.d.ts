@@ -15,6 +15,13 @@ export interface paths {
      */
     get: operations["health_retrieve"];
   };
+  "/api/households/me/": {
+    /**
+     * Status and expiry of the signed-in household's file
+     * @description Only the active beneficiary who holds the file can read its summary.
+     */
+    get: operations["households_me_retrieve"];
+  };
   "/api/invitations/accept/": {
     /**
      * Accept an invitation and create a new account
@@ -444,6 +451,15 @@ export interface components {
         [key: string]: string[];
       };
       message: string;
+    };
+    HouseholdHome: {
+      days_left: number | null;
+      /** Format: date-time */
+      expires_at: string | null;
+      /** @description Time until the next change due to expiry. */
+      refresh_after_ms: number | null;
+      show_renewal: boolean;
+      status: components["schemas"]["WalkInDraftReadStatusEnum"];
     };
     /** @description Expose minimal fields and server-authorized resume and open actions. */
     HouseholdSearchResult: {
@@ -1390,6 +1406,45 @@ export interface operations {
             /** @enum {string} */
             status: "ok";
           };
+        };
+      };
+    };
+  };
+  /**
+   * Status and expiry of the signed-in household's file
+   * @description Only the active beneficiary who holds the file can read its summary.
+   */
+  households_me_retrieve: {
+    parameters: {
+      header?: {
+        /** @description Expected account ID. A changed session returns 409. */
+        "X-Account-Id"?: string;
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": components["schemas"]["HouseholdHome"];
+        };
+      };
+      401: {
+        content: {
+          "application/json": components["schemas"]["HouseholdError"];
+        };
+      };
+      403: {
+        content: {
+          "application/json": components["schemas"]["HouseholdError"];
+        };
+      };
+      404: {
+        content: {
+          "application/json": components["schemas"]["HouseholdError"];
+        };
+      };
+      409: {
+        content: {
+          "application/json": components["schemas"]["HouseholdError"];
         };
       };
     };
