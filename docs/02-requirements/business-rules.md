@@ -45,6 +45,7 @@ server allows it; "–" means it refuses it.
 | Search the audit log | `/api/staff/audit/` (`IsAuditAdmin`) | Yes | – | – | – | – | – | `/staff/audit`: `RequireRole` admin |
 | Post a listing (own store only) | `/api/store/listings/`, `/api/store/listings/categories/` (`IsStorePoster`) | – | – | Yes | Yes | – | – | `/store/listings/new`: `RequireRole` store (SM, SS) |
 | Look up and confirm a pickup (own store only) | `/api/store/pickups/` (`IsPickupStaff`) | – | – | Yes | Yes | – | – | `/store/confirm`: `RequireRole` store |
+| See my file status and expiry | `GET /api/households/me/` (`IsActiveBeneficiary`; the household the account holds) | – | – | – | – | Yes | – | `/home`: `RequireRole` household (B) |
 | Browse listings | `GET /api/listings/` (`IsBeneficiary` + linked approved, unexpired household) | – | – | – | – | Yes | – | `/listings`, `/listings/:id`: `RequireRole` household (B) |
 | Reserve | `POST /api/reservations/` (`IsBeneficiary` + linked approved, unexpired household) | – | – | – | – | Yes | – | from `/listings/:id` |
 | See my reservations and pickup history | `GET /api/reservations/me/` (`IsBeneficiary`; the household the account holds, any file status) | – | – | – | – | Yes | – | `/reservations`: `RequireRole` household (B) |
@@ -259,6 +260,13 @@ Approved rules for #479 and #478.
 Open statuses: `submitted`, `review_required`, `awaiting_visit`,
 `approved`, `renewal_needed`, and `suspended`. A missing or future expiry does not
 exclude a file.
+
+## Household home (US-27)
+
+| Rule ID | Business rule |
+| --- | --- |
+| BR-HH-HOME-001 | Only an active beneficiary can see the status and expiry of their own linked, non-anonymized file. The signed-in session identifies the holder. The response contains only status, expiry, days left, the banner flag and refresh timing. |
+| BR-HH-HOME-002 | Days left are Montréal calendar days, never below zero. A current approval shows a renewal banner once days left is at or below the active `file_validity.renewal_banner_days` value (default 30). A file with no expiry has no countdown. A missing or invalid banner setting leaves the file summary visible and hides the banner. An approval that reaches its expiry displays `renewal_needed` without changing its stored status. The home screen refreshes when visible at the next countdown day or approval expiry. |
 
 ## Household suspension (US-32)
 
