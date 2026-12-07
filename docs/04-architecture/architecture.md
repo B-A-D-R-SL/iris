@@ -176,7 +176,7 @@ reserve quantity picker caps its value using `units_left` and
 | Role / area | Implemented routes and landing |
 | --- | --- |
 | Public | `/`, `/sign-in`, `/invitation/:token`, `/partner/apply`; `/privacy` still renders a placeholder |
-| Beneficiary | Lands on `/listings`; `/listings/:id` displays detail and reservation confirmation. A walk-in household's account is linked when the holder accepts the set-password invitation or by staff at the counter (US-93, #704) |
+| Beneficiary | Lands on `/home` for file status and expiry (US-27); `/listings/:id` displays detail and reservation confirmation. A walk-in household's account is linked when the holder accepts the set-password invitation or by staff at the counter (US-93, #704) |
 | Store manager / staff | Lands on `/store/listings/new`; `/store/confirm` supports camera scan or typed code |
 | Intake worker / admin | Lands on `/staff/households`; shared household detail at `/staff/households/:id`; walk-in at `/staff/walk-in`, `/staff/walk-in/:id` and `/staff/walk-in/:id/notices` |
 | Admin only | `/staff/partners`, `/staff/stores`, `/staff/stores/:id`, `/staff/categories`, `/staff/audit` |
