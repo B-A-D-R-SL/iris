@@ -35,6 +35,15 @@ def is_intake_staff(user: object) -> bool:
     )
 
 
+def is_beneficiary(user: object) -> bool:
+    """Return whether the user is an active authenticated beneficiary."""
+    return bool(
+        getattr(user, "is_authenticated", False)
+        and getattr(user, "is_active", False)
+        and getattr(user, "role", None) == BENEFICIARY_ROLE
+    )
+
+
 def store_manager_assignment(account_id: UUID, *, lock: bool = False) -> UUID | None:
     """Read the active manager's current store; lock its account through a save."""
     from modules.accounts.models import User
