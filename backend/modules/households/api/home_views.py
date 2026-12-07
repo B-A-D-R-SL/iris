@@ -3,6 +3,7 @@
 
 from datetime import UTC
 from typing import Any
+from uuid import UUID
 
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -96,8 +97,13 @@ class HouseholdHomeView(GenericAPIView):
     )
     def get(self, request: Request) -> Response:
         expected_account = request.headers.get(ACCOUNT_HEADER)
-        if expected_account is not None and expected_account != str(request.user.pk):
-            raise HouseholdHomeAccountChanged
+        if expected_account is not None:
+            try:
+                account_id = UUID(expected_account)
+            except ValueError:
+                raise HouseholdHomeAccountChanged from None
+            if account_id != request.user.pk:
+                raise HouseholdHomeAccountChanged
 
         summary = held_file_status(request.user.pk, at=timezone.now())
         if summary is None:

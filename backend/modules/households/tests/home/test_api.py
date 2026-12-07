@@ -2,6 +2,7 @@
 """US-27: only the holder sees the file, with its Montréal expiry countdown."""
 
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 import pytest
 from django.urls import reverse
@@ -207,6 +208,33 @@ def test_anonymized_file_is_unavailable_to_its_former_holder(client, holder):
     response = client.get(URL)
     assert response.status_code == 404
     assert response.json()["code"] == "household_not_linked"
+
+
+# rule: BR-HH-HOME-001
+def test_account_header_accepts_uppercase_uuid(client):
+    holder = UserFactory(
+        id=UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"), role="beneficiary"
+    )
+    client.force_login(holder)
+    HouseholdFactory(holder=holder, status=Household.Status.SUBMITTED)
+
+    response = client.get(URL, headers={"X-Account-Id": str(holder.pk).upper()})
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "submitted"
+
+
+# rule: BR-HH-HOME-001
+@pytest.mark.parametrize("account_header", ["not-a-uuid", ""])
+def test_malformed_account_header_refuses_the_current_holders_file(
+    client, holder, account_header
+):
+    HouseholdFactory(holder=holder)
+
+    response = client.get(URL, headers={"X-Account-Id": account_header})
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "account_changed"
 
 
 # rule: BR-HH-HOME-001
