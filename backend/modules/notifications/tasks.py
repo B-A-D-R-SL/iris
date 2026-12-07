@@ -245,17 +245,16 @@ def send_household_status_email(email: str, subject: str, body: str) -> None:
 @app.periodic(cron="0 * * * *")
 @app.task(name="notifications.cleanup_email_jobs", queue="maintenance")
 def cleanup_email_jobs(timestamp: int) -> None:
-    """BR-NOTIF-004: bound email and reminder jobs; retain EmailLog metadata."""
+    """BR-NOTIF-004: purge terminal job payloads while retaining EmailLog metadata."""
     try:
         policy = rule_queries.notification_policy()
-        for queue in ("email", "pickup-reminders"):
-            async_to_sync(app.job_manager.delete_old_jobs)(
-                nb_hours=policy["job_retention_hours"],
-                queue=queue,
-                include_failed=True,
-                include_cancelled=True,
-                include_aborted=True,
-            )
+        async_to_sync(app.job_manager.delete_old_jobs)(
+            nb_hours=policy["job_retention_hours"],
+            queue="email",
+            include_failed=True,
+            include_cancelled=True,
+            include_aborted=True,
+        )
     except Exception:  # noqa: BLE001 - queue cleanup errors may contain job arguments.
         logger.error("email_cleanup_failed", extra={"event": "email_cleanup_failed"})
         raise DeliveryFailure("email_cleanup_failed", retryable=False) from None

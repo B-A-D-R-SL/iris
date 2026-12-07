@@ -49,6 +49,12 @@ def _public_origin() -> Iterator[None]:
 
 
 def _context(template_key: str) -> dict[str, str]:
+    if template_key == "pickup_window_open":
+        return {
+            "store_name": "Synthetic shop",
+            "listing_title": "Bread bundle",
+            "pickup_end": "2026-12-06T18:00:00+00:00",
+        }
     if template_key == "partner_application_received":
         return {"business_name": "Commerce Exemple"}
     if template_key in {

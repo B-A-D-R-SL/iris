@@ -1,3 +1,4 @@
+# AI contribution: 50% or more AI-generated
 # ==========================================
 # Python / Django
 # ==========================================
@@ -57,6 +58,8 @@ build/
 # ==========================================
 # Logs / Temporary files
 # ==========================================
+# Assistant session plans/specs are local working notes, not project docs.
+/docs/superpowers/
 *.log
 logs/
 tmp/

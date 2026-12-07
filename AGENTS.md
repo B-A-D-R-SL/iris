@@ -2,6 +2,15 @@
 
 # Instructions for AI coding assistants
 
+## Keep assistant working notes out of the repository
+
+- Never commit AI session plans, specs, scratch notes, local test logs or failure
+  investigations, including anything under `docs/superpowers/`.
+- Keep those artifacts in ignored local scratch space or temporary directories,
+  even when a skill asks for a committed plan or spec.
+- Put durable project decisions in the existing project documentation. Before
+  handing off commit commands, check that the diff contains no session artifacts.
+
 ## Recording AI usage
 
 - Start every source file you write or change with its AI contribution line, one of

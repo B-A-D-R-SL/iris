@@ -515,7 +515,7 @@ A household claim on goods from a listing.
 | made_by_type | string | — | Whether the reservation was made by the household or staff. |
 | made_by | reference | Foreign key | Person who created the reservation. |
 | picked_up_at | datetime | — | Collection confirmation time. Nullable. |
-| pickup_reminder_queued_at | datetime | — | US-58 reminder issuance time, saved atomically with EmailLog under a reservation lock. Nullable until issued; does not imply delivery. |
+| pickup_reminder_queued_at | datetime | — | US-58 coverage time, saved atomically with its household/listing/window receipt. Nullable until covered; shared reservations need no second EmailLog. Does not imply delivery. |
 | confirmed_by | reference | Foreign key | Person who confirmed collection. Nullable. |
 | id | uuid | Primary key | Stable UUID identifier. |
 | created_at | datetime | — | Reservation creation time. |
@@ -535,6 +535,28 @@ A household claim on goods from a listing.
 | listing, pickup_code | Composite unique constraint provides a per-listing code lookup index. |
 
 Sources: [Issue #513](https://github.com/B-A-D-R-SL/iris/issues/513), [Issue #515](https://github.com/B-A-D-R-SL/iris/issues/515), [Issue #520](https://github.com/B-A-D-R-SL/iris/issues/520).
+
+### PickupReminder
+
+**Owner module:** `reservations`.
+
+One issuance receipt per household, listing and pickup window (US-58).
+
+| Field | Logical type | Key | Details |
+| --- | --- | --- | --- |
+| id | uuid | Primary key | Stable receipt identifier. |
+| household | reference | Foreign key | Receiving household; PROTECT. |
+| listing | reference | Foreign key | Listing being collected; PROTECT. |
+| pickup_start | datetime | Composite unique | Window start captured at issuance. |
+| pickup_end | datetime | Composite unique | Window end captured at issuance. |
+| created_at | datetime | — | Issuance time, not a provider delivery receipt. |
+| email_log_id | uuid | — | Optional correlation metadata; notifications owns EmailLog. |
+
+Database constraint `pickup_reminder_window_uniq` covers `(household, listing,
+pickup_start, pickup_end)`. Multiple reservations in that window share one email.
+Migration 0004 backfills receipts from existing reservation issuance timestamps;
+historical receipts have no correlated log ID. Upgrade sends no emails. Reversal
+drops the new receipt table while preserving reservations and their timestamps.
 
 ### AuditEvent
 
@@ -658,13 +680,15 @@ not a claim of identical PostgreSQL cascade clauses.
 | Household | Reservation.household | One-to-many | No | PROTECT |
 | User | Reservation.made_by | One-to-many | No | PROTECT |
 | User | Reservation.confirmed_by | One-to-many | Yes | PROTECT |
+| Household | PickupReminder.household | One-to-many | No | PROTECT |
+| Listing | PickupReminder.listing | One-to-many | No | PROTECT |
 | User | AuditEvent.actor | One-to-many | Yes | PROTECT |
 | User | EmailLog.user | One-to-many | Yes | SET_NULL |
 
 ## ERD
 
-The existing diagram now includes all 15 models, their concrete fields and all
-27 application foreign keys. Fields match the tables above; UUID/bigint
+The existing diagram now includes all 16 models, their concrete fields and all
+29 application foreign keys. Fields match the tables above; UUID/bigint
 identify the stored key types. `FK, UK` denotes a one-to-one relationship.
 An optional parent endpoint reflects SQL nullability. Partial uniqueness
 (one holder Member or current notice) remains in the constraint notes.
@@ -706,6 +730,8 @@ erDiagram
     Household ||--o{ Reservation : household
     User ||--o{ Reservation : made_by
     User o|--o{ Reservation : confirmed_by
+    Household ||--o{ PickupReminder : household
+    Listing ||--o{ PickupReminder : listing
     User o|--o{ AuditEvent : actor
     User o|--o{ EmailLog : user
 
@@ -937,10 +963,20 @@ erDiagram
         string made_by_type "Whether the reservation was made by the household or staff."
         uuid made_by FK "Person who created the reservation."
         datetime picked_up_at "Collection confirmation time. Nullable."
-        datetime pickup_reminder_queued_at "Reminder issuance time. Nullable; not a delivery receipt."
+        datetime pickup_reminder_queued_at "Window reminder coverage time. Nullable; not a delivery receipt."
         uuid confirmed_by FK "Person who confirmed collection. Nullable."
         datetime created_at "Reservation creation time."
         datetime updated_at "Reservation last-save time; bulk/status-only writes do not automatically refresh it."
+    }
+
+    PickupReminder {
+        uuid id PK "Stable receipt identifier."
+        uuid household FK "Receiving household."
+        uuid listing FK "Listing being collected."
+        datetime pickup_start "Captured window start; part of the composite unique constraint."
+        datetime pickup_end "Captured window end; part of the composite unique constraint."
+        datetime created_at "Reminder issuance time."
+        uuid email_log_id "Optional delivery metadata correlation; not a foreign key."
     }
 
     AuditEvent {

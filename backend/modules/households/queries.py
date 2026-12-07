@@ -391,6 +391,11 @@ def search(q: str) -> QuerySet[Household]:
     )
 
 
+def households_with_email() -> QuerySet[Household]:
+    """US-58 candidate subquery: exclude contactless files before row locking."""
+    return Household.objects.filter(email__isnull=False).exclude(email="")
+
+
 def email_contacts(household_ids: Iterable[UUID]) -> dict[UUID, tuple[str | None, str]]:
     """Email address (or None) and preferred language per file, for notices.
 

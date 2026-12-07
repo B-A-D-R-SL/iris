@@ -15,6 +15,11 @@ ORIGIN = "https://iris.example.test"
 SENSITIVE_FIELDS = ("income", "score", "tier", "notice_value", "date_of_birth")
 MARKERS = {field: f"PRIVATE_{field.upper()}_VALUE" for field in SENSITIVE_FIELDS}
 ACTION_CONTEXT = {
+    "pickup_window_open": {
+        "store_name": "Synthetic shop",
+        "listing_title": "Bread bundle",
+        "pickup_end": "2026-12-06T18:00:00+00:00",
+    },
     "account_confirmation": {"confirmation_url": f"{ORIGIN}/confirm/token"},
     "password_reset": {"reset_url": f"{ORIGIN}/reset/token"},
     "invitation": {"invitation_url": f"{ORIGIN}/invitation/{'A' * 43}"},
@@ -124,7 +129,12 @@ def test_account_notices_direct_recipients_to_sign_in(
 
 @pytest.mark.parametrize(
     "key",
-    ["household_suspended", "household_reactivated", "reservation_cancelled_by_store"],
+    [
+        "household_suspended",
+        "household_reactivated",
+        "reservation_cancelled_by_store",
+        "pickup_window_open",
+    ],
 )
 @pytest.mark.parametrize(
     "language, instruction", [("en", "Sign in"), ("fr", "Connectez-vous")]

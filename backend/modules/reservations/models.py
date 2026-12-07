@@ -12,6 +12,7 @@ from django.conf import settings
 from django.core.validators import MinLengthValidator
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 
@@ -108,3 +109,24 @@ class Reservation(models.Model):
 
     def __str__(self) -> str:
         return self.pickup_code
+
+
+class PickupReminder(models.Model):
+    """One durable issuance receipt per household, listing and pickup window."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    household = models.ForeignKey("households.Household", on_delete=models.PROTECT)
+    listing = models.ForeignKey("listings.Listing", on_delete=models.PROTECT)
+    pickup_start = models.DateTimeField()
+    pickup_end = models.DateTimeField()
+    created_at = models.DateTimeField(default=timezone.now)
+    # Metadata correlation only; notifications owns the delivery log and outcome.
+    email_log_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        constraints = [  # noqa: RUF012 - Django model metadata.
+            models.UniqueConstraint(
+                fields=["household", "listing", "pickup_start", "pickup_end"],
+                name="pickup_reminder_window_uniq",
+            ),
+        ]

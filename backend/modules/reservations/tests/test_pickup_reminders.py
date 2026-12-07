@@ -116,13 +116,17 @@ def test_repeated_scans_record_only_one_reminder(reservation: Any) -> None:
 
 
 # rule: BR-NOTIF-005
-def test_each_reservation_gets_its_own_reminder(reservation: Any) -> None:
-    ReservationFactory(listing=reservation.listing, household=reservation.household)
-    assert services.queue_pickup_reminders(now=NOW) == 2
-    assert list(EmailLog.objects.values_list("to_email", flat=True)) == [
-        "pickup-contact@example.test",
-        "pickup-contact@example.test",
-    ]
+def test_reservations_for_the_same_household_and_listing_window_share_one_reminder(
+    reservation: Any,
+) -> None:
+    other: Any = ReservationFactory(
+        listing=reservation.listing, household=reservation.household
+    )
+    assert services.queue_pickup_reminders(now=NOW) == 1
+    assert EmailLog.objects.get().to_email == "pickup-contact@example.test"
+    for item in (reservation, other):
+        item.refresh_from_db()
+        assert item.pickup_reminder_queued_at == NOW
 
 
 # rule: BR-NOTIF-005
@@ -358,7 +362,8 @@ def test_overlapping_scans_issue_only_one_reminder(reservation: Any) -> None:
             with transaction.atomic():
                 results.append(services.queue_pickup_reminders(now=NOW))
                 issued.set()
-                assert release.wait(10), "The second scan did not finish"
+                if not release.wait(10):
+                    raise TimeoutError("The second scan did not finish")
         except BaseException as exc:  # noqa: BLE001 - report thread failures.
             errors.append(exc)
             issued.set()
