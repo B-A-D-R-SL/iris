@@ -1,5 +1,5 @@
 // AI contribution: 50% or more AI-generated
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import App from "../../../app/App";
@@ -86,3 +86,31 @@ it.each([
     expect(screen.queryByRole("button", { name: "Renew" })).not.toBeInTheDocument();
   },
 );
+
+it("refreshes an open home at the server's expiry deadline and stops when expired", async () => {
+  vi.useFakeTimers();
+  const read = vi
+    .fn(() =>
+      Response.json({ ...summary, status: "renewal_needed", days_left: 0, show_renewal: false }),
+    )
+    .mockImplementationOnce(() =>
+      Response.json({ ...summary, days_left: 0, refresh_after_ms: 1000 }),
+    );
+  const { unmount } = renderHome(read);
+
+  try {
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(screen.getByText("Approved")).toBeVisible();
+    expect(read).toHaveBeenCalledTimes(1);
+
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(screen.getByText("Renewal required")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Renew" })).not.toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(read).toHaveBeenCalledTimes(2);
+  } finally {
+    unmount();
+    vi.useRealTimers();
+  }
+});
