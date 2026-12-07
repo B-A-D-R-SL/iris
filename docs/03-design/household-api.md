@@ -9,7 +9,7 @@
 
 | Method     | Path                                                    | Who                  | Purpose                                           | Status  |
 | ---------- | ------------------------------------------------------- | -------------------- | ------------------------------------------------- | ------- |
-| GET        | `/api/households/me/`                                   | Beneficiary          | Status, expiry, members (names), alternate        | Planned — future/non-R1 |
+| GET        | `/api/households/me/`                                   | Beneficiary          | Own file status, expiry, days left and renewal banner flag | Implemented (US-27, Release 2) |
 | GET/PUT    | `/api/households/me/application/`                       | Beneficiary          | Draft application, steps 1 to 3                   | Planned — future/non-R1 |
 | POST       | `/api/households/me/notices/`                           | Beneficiary          | Upload a notice for a member (multipart)          | Planned — future/non-R1 |
 | PATCH      | `/api/households/me/notices/{id}/`                      | Beneficiary          | Confirm or correct read values, or `did_not_file` | Planned — future/non-R1 |
@@ -30,6 +30,21 @@
 | GET        | `/api/staff/notice-files/{token}/`                      | Intake worker, admin | The file, for the user the link was issued to; attachment, `nosniff`, `no-store`; invalid or expired link 404 | Implemented (T-03.18.2) |
 | POST       | `/api/staff/households/{id}/suspend/`, `/reactivate/`   | Admin                | With `reason`; preserves expiry                    | Implemented (US-32) |
 | GET/POST   | `/api/staff/households/{id}/notes/`                     | Intake worker, admin | Staff notes                                       | Planned — future/non-R1 |
+
+The home screen reads only the signed-in beneficiary's own file and uses
+`Cache-Control: private, no-store`. An unlinked or anonymized file returns
+404 (`household_not_linked`). Clients can send `X-Account-Id` to check the
+session still belongs to the expected account. A mismatch returns 409
+(`account_changed`) before any file is read. Error responses use
+`{code, message, fields}`.
+
+`expires_at` is in UTC. `days_left` counts Montréal calendar days and is null
+when `expires_at` is null. For a current approval, `show_renewal` uses the
+active `file_validity.renewal_banner_days` setting, which defaults to 30. At
+expiry, the response shows `renewal_needed` without changing the stored status.
+`refresh_after_ms` tells the open screen when to request a fresh summary. It
+points to the next Montréal midnight or approval expiry, whichever comes first.
+It is null when no change is expected from the passage of time.
 
 FIX-08 (SEC-08/SEC-09) records walk-in create, update and submission actions
 with actor, household ID and empty metadata in the same transaction as each
