@@ -266,7 +266,7 @@ exclude a file.
 | Rule ID | Business rule |
 | --- | --- |
 | BR-HH-HOME-001 | Only an active beneficiary can see the status and expiry of their own linked, non-anonymized file. The signed-in session identifies the holder. The response contains only status, expiry, days left, the banner flag and refresh timing. |
-| BR-HH-HOME-002 | Days left are Montréal calendar days, never below zero. A current approval shows a renewal banner once days left is at or below the active `file_validity.renewal_banner_days` value (default 30). A file with no expiry has no countdown. A missing or invalid banner setting leaves the file summary visible and hides the banner. An approval that reaches its expiry displays `renewal_needed` without changing its stored status. The home screen refreshes when visible at the next countdown day or approval expiry. |
+| BR-HH-HOME-002 | Days left are Montréal calendar days, never below zero. A current approval shows a renewal banner once days left is at or below the active `file_validity.renewal_banner_days` value (default 30). A file with no expiry has no countdown. A missing or invalid banner setting leaves the file summary visible and hides the banner. An approval that reaches its expiry displays `renewal_needed` without changing its stored status. When visible, Home refreshes at the next countdown day. For a current approval it refreshes sooner if the approval expires or a scheduled `file_validity` rule takes effect. |
 
 ## Household suspension (US-32)
 

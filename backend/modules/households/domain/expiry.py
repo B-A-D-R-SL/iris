@@ -57,12 +57,14 @@ def expiry_days_left(expires_at: datetime, local_now: datetime) -> int:
 
 
 def expiry_refresh_delay_ms(
-    local_now: datetime, *, expires_at: datetime | None = None
+    local_now: datetime, *, next_change_at: datetime | None = None
 ) -> int:
-    """Wait until the next local day, or a future approval expiry if sooner."""
+    """Wait until the next local day or an earlier scheduled change."""
     tomorrow = local_now.date() + timedelta(days=1)
     midnight = datetime.combine(tomorrow, time.min, local_now.tzinfo).astimezone(UTC)
-    next_change = min(midnight, expires_at.astimezone(UTC)) if expires_at else midnight
+    next_change = (
+        min(midnight, next_change_at.astimezone(UTC)) if next_change_at else midnight
+    )
     return ceil((next_change - local_now.astimezone(UTC)) / timedelta(milliseconds=1))
 
 

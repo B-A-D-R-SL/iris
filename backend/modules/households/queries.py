@@ -356,12 +356,17 @@ def held_file_status(user_id: UUID, *, at: datetime) -> HeldFileStatus | None:
         )
     if expires_at <= at:
         return HeldFileStatus(Household.Status.RENEWAL_NEEDED, expires_at, days_left)
+
+    rule_change_at = rule_queries.next_effective_from("file_validity", at=at)
+    next_change_at = min(expires_at, rule_change_at) if rule_change_at else expires_at
     return HeldFileStatus(
         status,
         expires_at,
         days_left,
         show_renewal=_show_renewal_banner(days_left, at=at),
-        refresh_after_ms=expiry_refresh_delay_ms(local_now, expires_at=expires_at),
+        refresh_after_ms=expiry_refresh_delay_ms(
+            local_now, next_change_at=next_change_at
+        ),
     )
 
 

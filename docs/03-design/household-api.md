@@ -42,8 +42,9 @@ session still belongs to the expected account. A mismatch returns 409
 when `expires_at` is null. For a current approval, `show_renewal` uses the
 active `file_validity.renewal_banner_days` setting, which defaults to 30. At
 expiry, the response shows `renewal_needed` without changing the stored status.
-`refresh_after_ms` tells the open screen when to request a fresh summary. It
-points to the next Montréal midnight or approval expiry, whichever comes first.
+`refresh_after_ms` tells the open screen when to request a fresh summary.
+The countdown refreshes at Montréal midnight. For a current approval, the screen
+refreshes sooner if the approval expires or a scheduled `file_validity` rule takes effect.
 It is null when no change is expected from the passage of time.
 
 FIX-08 (SEC-08/SEC-09) records walk-in create, update and submission actions

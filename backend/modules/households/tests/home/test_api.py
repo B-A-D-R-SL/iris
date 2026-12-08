@@ -68,6 +68,7 @@ def test_holder_sees_status_and_calendar_countdown(
     refresh_after_ms,
 ):
     publish_banner_rule()
+    publish_banner_rule(7, effective_from=NOW + timedelta(minutes=45))
     HouseholdFactory(holder=holder, status=Household.Status.APPROVED, expires_at=expiry)
 
     response = client.get(URL, headers={"X-Account-Id": str(holder.pk)})
@@ -106,6 +107,34 @@ def test_banner_uses_the_rule_effective_when_the_screen_is_read(
     assert after.status_code == 200
     assert after.json()["days_left"] == 29
     assert after.json()["show_renewal"] is True
+
+
+# rule: BR-HH-HOME-002
+def test_home_refreshes_at_the_next_scheduled_renewal_rule(
+    client, holder, publish_banner_rule, monkeypatch
+):
+    activation = NOW + timedelta(minutes=10)
+    publish_banner_rule(7)
+    publish_banner_rule(7, effective_from=NOW + timedelta(minutes=45))
+    publish_banner_rule(30, effective_from=activation)
+    HouseholdFactory(
+        holder=holder,
+        status=Household.Status.APPROVED,
+        expires_at=datetime(2026, 11, 20, 5, tzinfo=UTC),
+    )
+
+    before = client.get(URL)
+    assert before.status_code == 200
+    assert before.json()["days_left"] == 20
+    assert before.json()["show_renewal"] is False
+    assert before.json()["refresh_after_ms"] == 10 * 60 * 1000
+
+    monkeypatch.setattr(timezone, "now", lambda: activation)
+    after = client.get(URL)
+    assert after.status_code == 200
+    assert after.json()["days_left"] == 20
+    assert after.json()["show_renewal"] is True
+    assert after.json()["refresh_after_ms"] == 20 * 60 * 1000
 
 
 # rule: BR-HH-HOME-002
