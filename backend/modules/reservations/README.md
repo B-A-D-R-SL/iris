@@ -1,3 +1,4 @@
+<!-- AI contribution: 50% or more AI-generated -->
 # Reservations module
 
 **Owner pair:** Goods
@@ -36,6 +37,11 @@ indexes `(household, status)` and `(status, listing)`.
   `wrong_store` or `already_picked_up` (US-44).
 - `services.confirm_pickup(reservation_id, staff, now=None)`: mark it picked up
   with who and when, once, under a row lock (US-44).
+- `services.queue_pickup_reminders(now=None)` (US-58): issue one bilingual
+  `pickup_window_open` email per household/listing pickup window with reserved
+  reservations. Returns the number of messages recorded for queueing. Uses the
+  household's saved email/language and filters missing contacts before locking.
+  Each email names the store, item and Montreal closing date/time. No new endpoint.
 - `services.cancel_open_for_household(household_id)`: cancel reserved claims for
   a household without a late-cancellation strike (must run in a transaction).
 - `services.cancel_for_cancelled_listings(listing_ids, store_name=)` (US-14):
@@ -91,6 +97,49 @@ pages the result. Visibility itself is decided in
 
 Other modules must communicate through public services or queries.
 Do not import another module's models or internal domain code.
+
+## Pickup reminder worker (US-58)
+
+The existing Procrastinate worker autodiscovers `tasks.send_pickup_reminders`.
+It runs every minute on `pickup-reminders`, using execution time rather than the
+periodic job's timestamp. Healthy workers normally queue reminders within one
+minute of pickup opening; queue/provider latency affects actual delivery. A
+restart catches up only on windows still open. Both window boundaries count,
+including sold-out published listings, as their reserved households still need
+the reminder. Current listing windows are read each scan, so edits need no
+rescheduling. Cancelled/picked-up/no-show reservations are skipped.
+
+Locks follow household → listing → reservation, matching cancellation workflows
+and the parent locks required by receipt foreign keys. Busy households are skipped
+for a later scan. Each candidate reservation is checked again. `PickupReminder` has a
+database unique constraint on household, listing, pickup start and pickup end.
+The receipt, EmailLog and reservation's `pickup_reminder_queued_at` commit together.
+Reservations sharing a window receive one email; later reservations in an already
+recorded window are marked covered without sending again. Overlapping scans skip
+locked reservation rows and the database serializes competing window receipts. This
+does not promise exactly-once provider delivery: the existing BR-NOTIF-002
+commit/enqueue gap applies. Malformed contacts, missing configuration and queue
+failures remain visible in EmailLog; terminal failures require operator
+investigation, rather than automatic reissue every minute. Temporary provider
+failures use the captured notifications RuleSet delays. Files without an email
+are excluded in the candidate query, avoiding per-minute row locks; a contact
+added while the window remains open can qualify on the next scan. Migration 0004
+backfills receipts from existing issuance timestamps, with no email sent during
+migration. Reversal removes the new receipt table and retains reservation rows
+and their timestamps; it does not resend notifications.
+
+Reservations' own hourly `tasks.cleanup_pickup_reminder_jobs` applies
+`notifications.job_retention_hours` to terminal scan/cleanup jobs in
+`pickup-reminders`. Email cleanup remains independent, so an email-queue outage
+cannot prevent reminder cleanup. Failures have a dedicated safe log event and
+the registered queue name. Active jobs, receipts and delivery metadata remain intact.
+
+`tests/test_pickup_reminders.py` covers boundaries, statuses, repeat/concurrent
+scans, rollback, contacts, bilingual delivery, API-to-database-to-email
+integration, stale worker timestamps and safe queue/provider/database failures.
+The companion `test_pickup_reminder_groups.py`, `test_pickup_reminder_cleanup.py`
+and `test_pickup_reminder_migration.py` cover grouping/database uniqueness, early
+contact filtering, independent retention and upgrade/backfill behavior.
 
 ## Future implementation
 

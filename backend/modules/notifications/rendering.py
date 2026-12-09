@@ -6,10 +6,13 @@ import re
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from urllib.parse import SplitResult, urlsplit
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.template.loader import render_to_string
+from django.utils import formats, timezone, translation
 
 
 @dataclass(frozen=True)
@@ -53,7 +56,9 @@ _TEMPLATES = {
     "file_rejected": _Template(),
     "expiry_reminder": _Template(),
     "reservation_confirmed": _Template(),
-    "pickup_window_open": _Template(),
+    "pickup_window_open": _Template(
+        frozenset(CANCELLATION_TEXT_LIMITS) | {"pickup_end"}
+    ),
     # US-14: the household sees what was cancelled, where, and how many units.
     "reservation_cancelled_by_store": _Template(
         frozenset(CANCELLATION_TEXT_LIMITS) | {"quantity"}
@@ -168,6 +173,8 @@ def _context_value(
     elif key == "quantity":
         if QUANTITY_PATTERN.fullmatch(value) is None:
             raise ValueError("Invalid email context value")
+    elif key == "pickup_end":
+        _pickup_deadline(value)
     elif key == "reason":
         value = value.strip()
         _bounded_text(value, template.reason_max_length)
@@ -176,6 +183,25 @@ def _context_value(
             raise ValueError("Invalid email context value")
         _action_link(value, key, origin)
     return value
+
+
+def _pickup_deadline(value: str) -> datetime:
+    """Only a bounded aware ISO datetime may enter the pickup email payload."""
+    _bounded_text(value, 64)
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        raise ValueError("Invalid email context value") from None
+    if timezone.is_naive(moment):
+        raise ValueError("Invalid email context value")
+    return moment
+
+
+def _display_pickup_deadline(value: str, language: str) -> str:
+    moment = timezone.localtime(_pickup_deadline(value), ZoneInfo("America/Montreal"))
+    with translation.override(language):
+        shown = formats.date_format(moment, "j F Y, H:i")
+    return f"{shown} (America/Montreal)"
 
 
 def validate_context(
@@ -221,6 +247,10 @@ def render(
     if not isinstance(language, str) or language not in {"fr", "en"}:
         raise ValueError("Invalid email language")
     cleaned = validate_context(template_key, context)
+    if "pickup_end" in cleaned:
+        cleaned["pickup_end"] = _display_pickup_deadline(
+            cleaned["pickup_end"], language
+        )
     if "business_name" in cleaned:
         name = " ".join(cleaned["business_name"].split())
         cleaned["business_name"] = "".join(

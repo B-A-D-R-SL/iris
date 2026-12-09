@@ -304,6 +304,13 @@ ignore_imports = [
     "modules.reservations.tests.** -> modules.listings.models",
     "modules.reservations.tests.** -> modules.listings.tests.factories",
     "modules.reservations.tests.** -> modules.stores.tests.factories",
+    # US-58 follows reminder issuance through the real queue into the fake mailer.
+    "modules.reservations.tests.test_pickup_reminders -> modules.notifications.models",
+    "modules.reservations.tests.test_pickup_reminders -> modules.notifications.tasks",
+    "modules.reservations.tests.test_pickup_reminder_groups -> modules.notifications.models",
+    "modules.reservations.tests.test_pickup_reminder_groups -> modules.notifications.tasks",
+    "modules.reservations.tests.test_pickup_reminder_cleanup -> modules.notifications.tasks",
+    "modules.reservations.tests.test_pickup_reminder_locking -> modules.notifications.models",
 
     # reservations -> listings, households, priority
     "modules.reservations.** -> modules.listings.services",

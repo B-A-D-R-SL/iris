@@ -25,12 +25,112 @@ from modules.notifications import services as notification_services
 from modules.reservations.domain import limits, pickup
 from modules.reservations.domain.codes import Chooser, new_pickup_code
 from modules.reservations.domain.pickup import PickupRefused
-from modules.reservations.models import MadeByType, Reservation, ReservationStatus
+from modules.reservations.models import (
+    MadeByType,
+    PickupReminder,
+    Reservation,
+    ReservationStatus,
+)
 from modules.reservations.permissions import pickup_store_id
 from modules.reservations.queries import Pickup, confirmable_pickup
 from modules.rules import queries as rule_queries
 
 logger = logging.getLogger(__name__)
+
+
+@transaction.atomic
+def _queue_pickup_reminder(
+    reservation_id: UUID, household_id: UUID, listing_id: UUID, *, now: datetime | None
+) -> bool:
+    """Serialize issuance with pickup/cancellation and other reminder scans."""
+    # Receipt FK checks need parent locks too: never hold the reservation while
+    # waiting for parents held by suspension or store deactivation.
+    contact = household_services.lock_email_contact(household_id)
+    if contact is None:
+        return False
+    listing_services.lock_listings([listing_id])
+    reservation = (
+        Reservation.objects.select_for_update(skip_locked=True)
+        .filter(
+            pk=reservation_id,
+            household_id=household_id,
+            listing_id=listing_id,
+            status=ReservationStatus.RESERVED,
+            pickup_reminder_queued_at__isnull=True,
+        )
+        .first()
+    )
+    if reservation is None:
+        return False
+    moment = timezone.now() if now is None else now
+    details = listing_queries.pickup_reminder_details(reservation.listing_id, moment)
+    if details is None:
+        return False
+    email, language = contact
+    reminder, created = PickupReminder.objects.get_or_create(
+        household_id=reservation.household_id,
+        listing_id=reservation.listing_id,
+        pickup_start=details["pickup_start"],
+        pickup_end=details["pickup_end"],
+        defaults={"created_at": moment},
+    )
+    if created:
+        _record_pickup_email(reminder, email, language, details)
+    Reservation.objects.filter(pk=reservation.pk).update(
+        pickup_reminder_queued_at=moment, updated_at=moment
+    )
+    return created
+
+
+def _record_pickup_email(
+    reminder: PickupReminder, email: str, language: str, details: dict[str, Any]
+) -> None:
+    log = notification_services.send(
+        email,
+        "pickup_window_open",
+        {
+            "language": language,
+            "store_name": details["store_name"],
+            "listing_title": details["title"],
+            "pickup_end": details["pickup_end"].isoformat(),
+        },
+    )
+    reminder.email_log_id = log.pk
+    reminder.save(update_fields=["email_log_id"])
+    transaction.on_commit(
+        lambda: logger.info(
+            "pickup_reminder_recorded", extra={"event": "pickup_reminder_recorded"}
+        )
+    )
+
+
+def queue_pickup_reminders(*, now: datetime | None = None) -> int:
+    """BR-NOTIF-005: issue one reminder per household/listing pickup window.
+
+    Each reservation commits separately. A later database failure can be retried
+    by the next scan without reissuing earlier messages. Files without email are
+    excluded before locking; a newly added contact can qualify in a later scan.
+    Notification failures follow BR-NOTIF-002 and remain in EmailLog.
+    """
+    moment = timezone.now() if now is None else now
+    if timezone.is_naive(moment):
+        raise ValueError("The supplied clock must be timezone-aware.")
+    reservation_ids = (
+        Reservation.objects.filter(
+            status=ReservationStatus.RESERVED,
+            pickup_reminder_queued_at__isnull=True,
+            household_id__in=household_queries.households_with_email().values("pk"),
+            listing_id__in=listing_queries.pickup_reminder_listings(moment).values(
+                "pk"
+            ),
+        )
+        .order_by("pk")
+        .values_list("pk", "household_id", "listing_id")
+    )
+    return sum(
+        _queue_pickup_reminder(reservation_id, household_id, listing_id, now=now)
+        for reservation_id, household_id, listing_id in reservation_ids.iterator()
+    )
 
 
 @transaction.atomic

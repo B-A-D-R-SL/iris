@@ -93,6 +93,26 @@ def pickup_listings(store_id: UUID) -> QuerySet[Listing, Any]:
     )
 
 
+def pickup_reminder_listings(now: datetime) -> QuerySet[Listing]:
+    """US-58: open published pickup windows, even when all stock is reserved."""
+    return Listing.objects.filter(
+        status=ListingStatus.PUBLISHED,
+        pickup_start__lte=now,
+        pickup_end__gte=now,
+    )
+
+
+def pickup_reminder_details(listing_id: UUID, now: datetime) -> dict[str, Any] | None:
+    """Current window and bounded public pickup details for one reminder."""
+    details = (
+        pickup_reminder_listings(now)
+        .filter(pk=listing_id)
+        .values("pickup_start", "pickup_end", "title", store_name=F("store__name"))
+        .first()
+    )
+    return None if details is None else dict(details)
+
+
 def visible_listings(household_id: UUID | None, now: datetime) -> QuerySet[Listing]:
     """The listings a household can see at ``now``; the only place this is decided.
 

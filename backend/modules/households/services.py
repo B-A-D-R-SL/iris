@@ -374,6 +374,22 @@ def submit_walk_in(household_id: UUID, staff_user: AbstractBaseUser) -> Househol
     return household
 
 
+def lock_email_contact(household_id: UUID) -> tuple[str, str] | None:
+    """Lock the reminder's parent first, skipping busy or contactless files."""
+    if not connection.in_atomic_block:
+        raise RuntimeError("Email contact locking must run inside a transaction.")
+    contact = (
+        Household.objects.select_for_update(skip_locked=True)
+        .filter(pk=household_id, email__isnull=False)
+        .exclude(email="")
+        .values_list("email", "preferred_language")
+        .first()
+    )
+    if contact is None or not contact[0]:
+        return None
+    return contact[0], contact[1]
+
+
 def lock_approved_household(household_id: UUID, *, at: datetime | None = None) -> bool:
     """Lock a household's row until the caller's transaction ends (US-41).
 

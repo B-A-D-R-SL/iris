@@ -344,6 +344,18 @@ def _add_walk_in_fields(
         payload["reason_codes"] = ",".join(codes)
 
 
+def _add_reminder_queue(
+    payload: dict[str, str | int], record: logging.LogRecord, event: str
+) -> None:
+    """Expose one registered infrastructure queue, never arbitrary queue payloads."""
+    if (
+        record.name == "modules.reservations.tasks"
+        and event == "pickup_reminder_cleanup_failed"
+        and getattr(record, "queue", None) == "pickup-reminders"
+    ):
+        payload["queue"] = "pickup-reminders"
+
+
 class JsonLogFormatter(logging.Formatter):
     """Serialize an allowlist of fields instead of arbitrary log message text."""
 
@@ -370,6 +382,7 @@ class JsonLogFormatter(logging.Formatter):
         _add_partner_application(payload, record, event)
         _add_listing_fields(payload, record, event)
         _add_walk_in_fields(payload, record, event)
+        _add_reminder_queue(payload, record, event)
         return json.dumps(payload, separators=(",", ":"))
 
 
