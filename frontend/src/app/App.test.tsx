@@ -54,7 +54,7 @@ describe("public area welcome page", () => {
   });
 
   it.each([
-    ["beneficiary", "Offres"],
+    ["beneficiary", "Accueil"],
     ["store_staff", "Publier une offre"],
     ["store_manager", "Publier une offre"],
     ["intake_worker", "Foyers"],
@@ -85,7 +85,6 @@ describe("public area other pages", () => {
 
 describe("screens not built yet have no route (FIX-13)", () => {
   it.each([
-    ["/home", "beneficiary"],
     ["/profile", "beneficiary"],
     ["/store", "store_staff"],
     ["/store/listings", "store_manager"],
@@ -97,7 +96,7 @@ describe("screens not built yet have no route (FIX-13)", () => {
 });
 
 describe("guards (deny by default)", () => {
-  it.each(["/listings", "/store/listings/new", "/staff/households"])(
+  it.each(["/home", "/listings", "/store/listings/new", "/staff/households"])(
     "sends a signed-out visitor from %s to sign-in",
     async (route) => {
       renderApp(route, "signed-out");
@@ -106,8 +105,9 @@ describe("guards (deny by default)", () => {
   );
 
   it.each([
-    ["beneficiary", "/store/listings/new", "Offres"],
-    ["beneficiary", "/staff/partners", "Offres"],
+    ["beneficiary", "/store/listings/new", "Accueil"],
+    ["beneficiary", "/staff/partners", "Accueil"],
+    ["store_staff", "/home", "Publier une offre"],
     ["store_staff", "/listings", "Publier une offre"],
     ["store_manager", "/staff/households", "Publier une offre"],
     ["intake_worker", "/store/listings/new", "Foyers"],
@@ -137,7 +137,7 @@ describe("household area", () => {
     const { container } = renderApp("/listings/42", "beneficiary");
 
     expect(await screen.findByRole("heading", { name: "Offre" })).toBeInTheDocument();
-    expect(linkNames(mainNav())).toEqual(["Offres", "Réservations"]);
+    expect(linkNames(mainNav())).toEqual(["Accueil", "Offres", "Réservations"]);
     expect(within(mainNav()).getByRole("link", { name: "Offres" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -151,7 +151,7 @@ describe("household area", () => {
     await screen.findByRole("heading", { name: "Offres" });
     await act(() => i18n.changeLanguage("en"));
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
-    expect(linkNames(nav)).toEqual(["Listings", "Reservations"]);
+    expect(linkNames(nav)).toEqual(["Home", "Listings", "Reservations"]);
   });
 });
 

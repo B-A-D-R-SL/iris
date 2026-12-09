@@ -84,8 +84,8 @@ it("signs in the browser that signed up and opens the beneficiary home", async (
   mockServer(Response.json(SIGNED_IN), "signed-in");
   const { user } = await open();
   await press(user);
-  expect(await screen.findByRole("heading", { name: "Offres" })).toBeVisible();
-  expect(screen.getByTestId("location")).toHaveTextContent(/^\/listings$/);
+  expect(await screen.findByRole("heading", { name: "Accueil" })).toBeVisible();
+  expect(screen.getByTestId("location")).toHaveTextContent(/^\/home$/);
 });
 
 it("says the email is confirmed when the session cannot be loaded after signing in", async () => {

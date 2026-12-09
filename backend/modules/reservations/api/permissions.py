@@ -11,9 +11,9 @@ from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.views import APIView
 
+from modules.accounts.queries import is_beneficiary
 from modules.households import queries as household_queries
 
-BENEFICIARY_ROLE = "beneficiary"
 NOT_APPROVED = _("Only approved households can see listings.")
 
 
@@ -34,12 +34,7 @@ class IsBeneficiary(BasePermission):
 
     def has_permission(self, request: Request, view: APIView) -> bool:
         """True only for a signed-in, active account with the beneficiary role."""
-        user = request.user
-        return bool(
-            getattr(user, "is_authenticated", False)
-            and getattr(user, "is_active", False)
-            and getattr(user, "role", None) == BENEFICIARY_ROLE
-        )
+        return is_beneficiary(request.user)
 
 
 def approved_household_id(user: Any, *, at: datetime) -> UUID:

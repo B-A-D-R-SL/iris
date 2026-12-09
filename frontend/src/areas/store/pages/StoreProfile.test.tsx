@@ -220,7 +220,7 @@ it.each(["store_staff", "beneficiary", "intake_worker", "admin", "signed-out"] a
         : role === "store_staff"
           ? "Publier une offre"
           : role === "beneficiary"
-            ? "Offres"
+            ? "Accueil"
             : "Foyers";
     await screen.findByRole("heading", { name: heading, level: 1 });
     expect(fetchMock.mock.calls.some(([url]) => url === "/api/store/profile/")).toBe(false);

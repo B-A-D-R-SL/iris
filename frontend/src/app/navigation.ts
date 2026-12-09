@@ -34,6 +34,12 @@ const ADMIN: readonly Role[] = ["admin"];
 export const NAVIGATION: Record<Area, readonly NavItem[]> = {
   household: [
     {
+      path: "/home",
+      labelKey: "app.householdNav.home",
+      icon: IconHome,
+      roles: AREA_ROLES.household,
+    },
+    {
       path: "/listings",
       labelKey: "app.householdNav.listings",
       icon: IconShoppingBag,
