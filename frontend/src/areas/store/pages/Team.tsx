@@ -21,10 +21,11 @@ function useTeamQuery() {
   const { data: user } = useCurrentUser();
   const language: TeamLanguage = i18n.resolvedLanguage === "en" ? "en" : "fr";
   const queryKey = storeTeamKey(user?.id ?? "", user?.store ?? null);
+  const expected = user ? { accountId: user.id, storeId: user.store } : undefined;
   const query = useQuery({
     queryKey,
-    queryFn: ({ signal }) => getStoreTeam(language, signal),
-    enabled: user?.role === "store_manager",
+    queryFn: ({ signal }) => getStoreTeam(language, signal, expected),
+    enabled: Boolean(user),
     retry: false,
   });
   const retry = () => {
@@ -37,24 +38,22 @@ function useTeamQuery() {
 function TeamContent({ state }: { state: ReturnType<typeof useTeamQuery> }) {
   const { t } = useTranslation();
   const { user, query, queryKey, language, retry } = state;
-  const mismatched = Boolean(query.data && query.data.store_id !== user?.store);
-  const denied =
-    query.error instanceof StoreTeamFailed && [401, 403, 404].includes(query.error.status ?? 0);
+  const refusal = query.error instanceof StoreTeamFailed ? query.error : undefined;
   if (query.isPending) return <LoadingState />;
-  if (query.data && user && !mismatched && !denied) {
+  if (query.data && user && !query.isError) {
     const expected = { accountId: user.id, storeId: query.data.store_id };
     const options = { expected, queryKey, language };
     return (
       <Stack key={`${user.id}:${query.data.store_id}`} p="md" gap="lg">
-        <TeamInviteForm {...options} />
+        <TeamInviteForm {...options} invitableRoles={query.data.invitable_roles} />
         <TeamRoster {...options} members={query.data.members} />
       </Stack>
     );
   }
   return (
     <ErrorState
-      title={denied || mismatched ? t("store.team.unavailable") : undefined}
-      description={mismatched ? t("store.team.sessionChanged") : undefined}
+      title={t("store.team.unavailable")}
+      description={refusal?.message || undefined}
       onRetry={retry}
     />
   );

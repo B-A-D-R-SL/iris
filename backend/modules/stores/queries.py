@@ -26,7 +26,8 @@ def for_listing_post(store_id: UUID) -> Store | None:
 
 def for_team_management(store_id: UUID) -> Store | None:
     """Lock a manager's store to serialize invitations, including inactive stores."""
-    return Store.objects.select_for_update().filter(pk=store_id).first()
+    # Acceptance may hold the invitation lock while inserting an account for this store.
+    return Store.objects.select_for_update(no_key=True).filter(pk=store_id).first()
 
 
 def address(store_id: UUID) -> dict[str, Any] | None:

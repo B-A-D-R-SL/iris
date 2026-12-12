@@ -36,6 +36,9 @@ class StoreTeamMemberSerializer(serializers.Serializer):
 class StoreTeamSerializer(serializers.Serializer):
     store_id = serializers.UUIDField()
     members = StoreTeamMemberSerializer(many=True)
+    invitable_roles = serializers.ListField(
+        child=serializers.ChoiceField(choices=TEAM_ROLES)
+    )
 
 
 class StoreTeamInvitationSerializer(StrictSerializer):

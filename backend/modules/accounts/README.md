@@ -153,10 +153,13 @@ build `/invitation/<token>` links from the token returned by
 or send a fresh invitation.
 
 The [store team API](../../../docs/03-design/api.md#own-store-team-us-06)
-scopes the roster and writes to the active manager's assigned store. Removal
+scopes the roster and writes to the active manager's assigned store. The
+database reserves one pending invitation per store and case-insensitive email.
+The invitation's delivery record permits replacement after a terminal failure
+before transport. Removal
 deactivates a same-store staff account and retains its role and store link.
 Invitation issuance and removal each record an audit event in the same
-transaction.
+transaction. Successful removal emits `store_team_member_removed` after commit.
 
 ## Audit events
 

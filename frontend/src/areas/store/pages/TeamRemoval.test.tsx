@@ -9,7 +9,12 @@ import App from "../../../app/App";
 import { storeTeamKey } from "../../../features/stores/teamApi";
 import { CURRENT_USER_QUERY_KEY } from "../../../shared/auth/currentUser";
 import { renderWithProviders, testUser } from "../../../test/render";
-import { managerTeam, mockStoreTeamApi, teamWrites } from "../../../test/storeTeam";
+import {
+  managerTeam,
+  mockStoreTeamApi,
+  selectInvitationRole,
+  teamWrites,
+} from "../../../test/storeTeam";
 
 const renderTeam = (queryClient?: QueryClient) =>
   renderWithProviders(<App />, { route: "/store/team", queryClient });
@@ -133,7 +138,7 @@ it("uses the captured store and discards the draft when a refused invite refresh
     read: () => Response.json(team),
     invite: () => {
       user.store = "new-store";
-      team = { store_id: "new-store", members: [] };
+      team = { ...managerTeam, store_id: "new-store", members: [] };
       return Response.json(
         { code: "store_changed", message: "Le commerce a changé.", fields: {} },
         { status: 409 },
@@ -145,6 +150,7 @@ it("uses the captured store and discards the draft when a refused invite refresh
   fireEvent.change(screen.getByLabelText("Prénom"), { target: { value: "Old draft" } });
   fireEvent.change(screen.getByLabelText("Nom de famille"), { target: { value: "Exemple" } });
   fireEvent.change(screen.getByLabelText("Courriel"), { target: { value: "old@example.test" } });
+  await selectInvitationRole();
   await userEvent.click(screen.getByRole("button", { name: "Créer l’invitation" }));
   await screen.findByText("Aucun membre à afficher");
   expect(screen.getByLabelText("Prénom")).toHaveValue("");
@@ -168,9 +174,10 @@ it("keeps a new account's draft and cache isolated from an old invitation comple
   fireEvent.change(screen.getByLabelText("Prénom"), { target: { value: "Old" } });
   fireEvent.change(screen.getByLabelText("Nom de famille"), { target: { value: "Draft" } });
   fireEvent.change(screen.getByLabelText("Courriel"), { target: { value: "old@example.test" } });
+  await selectInvitationRole();
   await userEvent.click(screen.getByRole("button", { name: "Créer l’invitation" }));
   await waitFor(() => expect(teamWrites(fetchMock)).toHaveLength(1));
-  team = { store_id: "new-store", members: [] };
+  team = { ...managerTeam, store_id: "new-store", members: [] };
   const next = testUser("store_manager", { id: "new-account", store: "new-store" });
   await act(async () => {
     queryClient.setQueryData(CURRENT_USER_QUERY_KEY, next);

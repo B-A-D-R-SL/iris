@@ -4,11 +4,12 @@
 import json
 import logging
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError, transaction
+from procrastinate import JobContext
 from procrastinate.contrib.django import app
 
 from adapters.mailer.fake import get_fake_mailer
@@ -128,7 +129,10 @@ def test_missing_rules_records_failure_without_losing_the_business_transaction(
 def test_queue_failure_is_contained_after_commit_and_persists_a_safe_error(
     monkeypatch: pytest.MonkeyPatch, django_capture_on_commit_callbacks: Any
 ) -> None:
+    unconfirmed_jobs: list[dict[str, Any]] = []
+
     def unavailable(**kwargs: Any) -> None:
+        unconfirmed_jobs.append(kwargs)
         raise ConnectionError("recipient@example.test body credentials")
 
     monkeypatch.setattr(send_email, "configure", lambda **kwargs: send_email)
@@ -139,6 +143,67 @@ def test_queue_failure_is_contained_after_commit_and_persists_a_safe_error(
     assert log.status == EmailLog.Status.FAILED
     assert log.error == "queue_unavailable"
     assert log.attempts == 0
+    assert services.delivery_failed_before_transport(log.pk)
+    [job] = unconfirmed_jobs
+    send_email(cast(JobContext, None), **job)
+    assert get_fake_mailer().sent == []
+
+
+# rule: BR-NOTIF-002
+@pytest.mark.parametrize("worker_finished", [False, True])
+def test_queue_failure_preserves_a_worker_delivery_already_started(
+    worker_finished: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    django_capture_on_commit_callbacks: Any,
+) -> None:
+    def lost_queue_response(**kwargs: Any) -> None:
+        if worker_finished:
+            send_email(cast(JobContext, None), **kwargs)
+        else:
+            EmailLog.objects.filter(pk=kwargs["email_log_id"]).update(
+                status=EmailLog.Status.SENDING, attempts=1
+            )
+        raise ConnectionError("queue response lost after the worker began")
+
+    monkeypatch.setattr(send_email, "configure", lambda **kwargs: send_email)
+    monkeypatch.setattr(send_email, "defer", lost_queue_response)
+    with django_capture_on_commit_callbacks(execute=True):
+        log = services.send("recipient@example.test", "file_approved", {})
+    log.refresh_from_db()
+    assert log.status == (
+        EmailLog.Status.SENT if worker_finished else EmailLog.Status.SENDING
+    )
+    assert log.attempts == 1 and log.error == ""
+    assert bool(log.sent_at) is worker_finished
+    assert not services.delivery_failed_before_transport(log.pk)
+
+
+@pytest.mark.parametrize(
+    ("status", "attempts", "error", "can_replace"),
+    [
+        ("failed", 0, "queue_unavailable", True),
+        ("failed", 0, "email_recipient_invalid", True),
+        ("failed", 0, "email_configuration_invalid", True),
+        ("failed", 0, "notification_rules_unavailable", True),
+        ("pending", 0, "", False),
+        ("retrying", 0, "delivery_unavailable", False),
+        ("failed", 1, "email_configuration_invalid", False),
+        ("failed", 1, "delivery_outcome_unknown", False),
+        ("failed", 0, "delivery_unavailable", False),
+    ],
+)
+def test_only_known_zero_attempt_terminal_failures_allow_replacement(
+    status: str, attempts: int, error: str, can_replace: bool
+) -> None:
+    log = EmailLog.objects.create(
+        to_email="recipient@example.test",
+        template_key="file_approved",
+        language="en",
+        status=status,
+        attempts=attempts,
+        error=error,
+    )
+    assert services.delivery_failed_before_transport(log.pk) is can_replace
 
 
 # rule: BR-NOTIF-002

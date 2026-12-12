@@ -67,7 +67,8 @@ def test_get_lists_only_active_own_store_members_with_safe_fields(team: Any) -> 
     assert reverse("store-team") == URL
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"store_id", "members"}
+    assert set(body) == {"store_id", "members", "invitable_roles"}
+    assert body["invitable_roles"] == ["store_staff", "store_manager"]
     assert body["store_id"] == str(team.store.pk)
     expected = [team.manager, staff, colleague]
     assert {member["id"] for member in body["members"]} == {
@@ -281,6 +282,18 @@ def test_matching_browser_preconditions_allow_the_invitation(team: Any) -> None:
     )
     assert response.status_code == 201
     assert Invitation.objects.get().store_id == team.store.pk
+
+
+@pytest.mark.parametrize(
+    "header,code",
+    [("HTTP_X_ACCOUNT_ID", "account_changed"), ("HTTP_X_STORE_ID", "store_changed")],
+)
+def test_stale_team_read_is_refused_without_returning_members(
+    team: Any, header: str, code: str
+) -> None:
+    response = team.client.get(URL, **{header: str(uuid4())})
+    assert response.status_code == 409
+    assert response.json()["code"] == code and "members" not in response.json()
 
 
 def test_real_session_mutations_require_csrf(team: Any) -> None:

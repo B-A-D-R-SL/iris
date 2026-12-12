@@ -46,6 +46,21 @@ def fail_interrupted_delivery(email_log_id: object) -> None:
         )
 
 
+def delivery_failed_before_transport(email_log_id: UUID) -> bool:
+    """Report a terminal failure that permits replacing the undelivered link."""
+    return EmailLog.objects.filter(
+        pk=email_log_id,
+        status=EmailLog.Status.FAILED,
+        attempts=0,
+        error__in=(
+            "queue_unavailable",
+            "email_recipient_invalid",
+            "email_configuration_invalid",
+            "notification_rules_unavailable",
+        ),
+    ).exists()
+
+
 def _enqueue(
     email_log_id: str, context: dict[str, str], retry_delays: list[int]
 ) -> None:
@@ -59,7 +74,11 @@ def _enqueue(
         send_email.configure(lock=f"email:{email_log_id}").defer(**arguments)
     except Exception:  # noqa: BLE001 - contain queue details after commit.
         try:
-            EmailLog.objects.filter(pk=email_log_id).update(
+            # A lost queue response can arrive after the worker claimed the job.
+            # Change only a log whose worker has yet to attempt transport.
+            EmailLog.objects.filter(
+                pk=email_log_id, status=EmailLog.Status.PENDING, attempts=0
+            ).update(
                 status=EmailLog.Status.FAILED,
                 error="queue_unavailable",
                 updated_at=timezone.now(),

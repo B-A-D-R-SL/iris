@@ -2,15 +2,20 @@
 """US-06 direct boundaries: current authorization, pending links and audit rollback."""
 
 from datetime import timedelta
+from hashlib import sha256
 from typing import Any
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import DatabaseError
+from django.db import DatabaseError, IntegrityError, transaction
 from django.utils import timezone
 
 from modules.accounts import services, team_services
-from modules.accounts.models import Invitation, User
+from modules.accounts.models import (
+    PENDING_STORE_INVITATION_CONSTRAINT,
+    Invitation,
+    User,
+)
 from modules.accounts.tests.store_team.helpers import (
     INVITE,
     URL,
@@ -81,6 +86,36 @@ def test_live_pending_email_is_case_insensitive_and_scoped_to_own_store(
 
 
 # rule: BR-TEAM-003
+def test_database_refuses_a_competing_store_invitation_with_different_email_case(
+    team: Any,
+) -> None:
+    invite(team)
+    existing = Invitation.objects.get()
+    with (
+        pytest.raises(IntegrityError, match=PENDING_STORE_INVITATION_CONSTRAINT),
+        transaction.atomic(),
+    ):
+        Invitation.objects.create(
+            **(INVITE | {"email": INVITE["email"].upper(), "role": "store_manager"}),
+            store_id=existing.store_id,
+            token_hash=sha256(b"generated-duplicate-invitation-token").hexdigest(),
+            expires_at=existing.expires_at,
+        )
+    assert Invitation.objects.get().pk == existing.pk
+
+
+# rule: BR-TEAM-003
+def test_database_refuses_to_release_a_store_slot_before_expiry(team: Any) -> None:
+    invite(team)
+    with (
+        pytest.raises(IntegrityError, match="accounts_invitation_release_after_expiry"),
+        transaction.atomic(),
+    ):
+        Invitation.objects.update(store_slot_released_at=timezone.now())
+    assert Invitation.objects.get().store_slot_released_at is None
+
+
+# rule: BR-TEAM-003
 def test_another_stores_pending_invitation_cannot_block_own_store(team: Any) -> None:
     other = make_store()
     services.create_invitation(
@@ -107,7 +142,9 @@ def test_expired_pending_invitation_does_not_prevent_a_fresh_link(team: Any) -> 
     Invitation.objects.filter(pk=old.pk).update(expires_at=timezone.now())
     invite(team)
     assert Invitation.objects.count() == 2
+    old.refresh_from_db()
     fresh = Invitation.objects.exclude(pk=old.pk).get()
+    assert old.store_slot_released_at == timezone.now()
     assert fresh.expires_at == timezone.now() + timedelta(days=7)
     assert fresh.token_hash != old.token_hash
 

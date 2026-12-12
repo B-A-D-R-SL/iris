@@ -1,10 +1,7 @@
 // AI contribution: 50% or more AI-generated
 /**
- * Navigation of each area: one place decides which roles see which screen.
- * Tabs come from the Figma bottom navs and staff side nav (SET-11); roles come
- * from the permission matrix in business-rules.md, grouped in shared/auth/roles.ts.
- * Only built screens have an entry: each story adds its own tab with its route.
- * The server still checks every permission; this only shapes the interface.
+ * Area navigation from the SET-11 designs and the permission matrix.
+ * Capabilities returned by the current-user API control their corresponding tabs.
  */
 import {
   IconBuildingStore,
@@ -21,14 +18,16 @@ import {
   type TablerIcon,
 } from "@tabler/icons-react";
 
+import type { CurrentUser } from "../shared/auth/currentUser";
 import { AREA_ROLES, type Area, type Role } from "../shared/auth/roles";
 
-export interface NavItem {
+type NavCapabilities = Pick<CurrentUser, "can_manage_store_team">;
+
+export type NavItem = {
   path: string;
   labelKey: string;
   icon: TablerIcon;
-  roles: readonly Role[];
-}
+} & ({ roles: readonly Role[] } | { capability: keyof NavCapabilities });
 
 const ADMIN: readonly Role[] = ["admin"];
 
@@ -76,7 +75,7 @@ export const NAVIGATION: Record<Area, readonly NavItem[]> = {
       path: "/store/team",
       labelKey: "app.storeNav.team",
       icon: IconUsers,
-      roles: ["store_manager"],
+      capability: "can_manage_store_team",
     },
   ],
   staff: [
@@ -119,9 +118,11 @@ export const NAVIGATION: Record<Area, readonly NavItem[]> = {
   ],
 };
 
-/** The screens of an area that a role may open, in menu order. */
-export function navFor(area: Area, role: Role): NavItem[] {
-  return NAVIGATION[area].filter((item) => item.roles.includes(role));
+/** The visible screens of an area, in menu order. */
+export function navFor(area: Area, role: Role, capabilities?: NavCapabilities): NavItem[] {
+  return NAVIGATION[area].filter((item) =>
+    "capability" in item ? capabilities?.[item.capability] === true : item.roles.includes(role),
+  );
 }
 
 function isWithin(pathname: string, path: string): boolean {

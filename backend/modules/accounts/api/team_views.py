@@ -1,5 +1,5 @@
 # AI contribution: 50% or more AI-generated
-"""Manager-only store-team endpoints with stale-session write preconditions."""
+"""Manager-only store-team endpoints with stale-session preconditions."""
 
 from typing import Any
 from uuid import UUID
@@ -19,7 +19,7 @@ from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from modules.accounts import team_services
+from modules.accounts import services, team_services
 from modules.accounts.api.serializers import InvitationErrorSerializer
 from modules.accounts.api.team_serializers import (
     StoreTeamInvitationCreatedSerializer,
@@ -28,7 +28,6 @@ from modules.accounts.api.team_serializers import (
 )
 from modules.accounts.api.views import invitation_exception_handler
 from modules.accounts.models import User
-from modules.accounts.roles import UserRole
 
 ERRORS = {
     status: InvitationErrorSerializer for status in (400, 401, 403, 404, 409, 503)
@@ -82,13 +81,7 @@ class IsStoreTeamManager(BasePermission):
     message = team_services.MANAGER_REQUIRED
 
     def has_permission(self, request: Request, view: Any) -> bool:
-        user = request.user
-        return bool(
-            user.is_authenticated
-            and user.is_active
-            and getattr(user, "role", None) == UserRole.STORE_MANAGER
-            and isinstance(getattr(user, "store_id", None), UUID)
-        )
+        return team_services.can_manage_store_team(request.user)
 
 
 class TeamAPIView(GenericAPIView):
@@ -106,7 +99,7 @@ class TeamAPIView(GenericAPIView):
 def team_exception_handler(exc: Exception, context: dict[str, Any]) -> Response | None:
     if isinstance(exc, team_services.StoreTeamChanged):
         exc = TeamStoreChanged()
-    elif isinstance(exc, team_services.InvitationPending):
+    elif isinstance(exc, services.StoreInvitationPending):
         exc = TeamInvitationPending()
     elif isinstance(exc, team_services.MemberNotRemovable):
         exc = TeamMemberNotRemovable()
@@ -126,12 +119,15 @@ class StoreTeamView(TeamAPIView):
     @extend_schema(
         operation_id="store_team_retrieve",
         tags=["store team"],
+        parameters=HEADERS,
         responses={200: StoreTeamSerializer, **ERRORS},
     )
     def get(self, request: Request) -> Response:
-        return Response(
-            StoreTeamSerializer(team_services.get_store_team(request.user)).data
+        self.check_account(request)
+        team = team_services.get_store_team(
+            request.user, expected_store_id=request.headers.get("X-Store-Id")
         )
+        return Response(StoreTeamSerializer(team).data)
 
     @extend_schema(
         operation_id="store_team_invite",

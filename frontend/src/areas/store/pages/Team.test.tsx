@@ -9,7 +9,12 @@ import App from "../../../app/App";
 import { CURRENT_USER_QUERY_KEY } from "../../../shared/auth/currentUser";
 import i18n from "../../../shared/i18n";
 import { expectNoAxeViolations, renderWithProviders, testUser } from "../../../test/render";
-import { managerTeam, mockStoreTeamApi, teamWrites } from "../../../test/storeTeam";
+import {
+  managerTeam,
+  mockStoreTeamApi,
+  selectInvitationRole,
+  teamWrites,
+} from "../../../test/storeTeam";
 
 const renderTeam = (queryClient?: QueryClient) =>
   renderWithProviders(<App />, { route: "/store/team", queryClient });
@@ -62,10 +67,7 @@ it.each(["store_staff", "store_manager"] as const)(
     renderTeam();
     await loaded();
     fillInvitation();
-    if (role === "store_manager") {
-      await userEvent.click(screen.getByRole("combobox", { name: "Rôle" }));
-      await userEvent.click(screen.getByRole("option", { name: "Gestionnaire de commerce" }));
-    }
+    await selectInvitationRole(role === "store_manager" ? "Gestionnaire de commerce" : undefined);
     await invite();
     expect(await screen.findByText("Invitation créée pour sam@example.test.")).toBeVisible();
     const requests = teamWrites(fetchMock);
@@ -94,6 +96,24 @@ it.each(["store_staff", "store_manager"] as const)(
   },
 );
 
+it("requires an explicit choice and offers only roles returned by the API", async () => {
+  const fetchMock = mockStoreTeamApi({
+    team: { ...managerTeam, invitable_roles: ["store_manager"] },
+  });
+  renderTeam();
+  await loaded();
+  fillInvitation();
+  await invite();
+  expect(await screen.findByText("Remplissez ce champ.")).toBeVisible();
+  expect(teamWrites(fetchMock)).toEqual([]);
+  await userEvent.click(screen.getByRole("combobox", { name: "Rôle" }));
+  expect(screen.queryByRole("option", { name: "Personnel du commerce" })).toBeNull();
+  await userEvent.click(screen.getByRole("option", { name: "Gestionnaire de commerce" }));
+  await invite();
+  expect(await screen.findByText("Invitation créée pour sam@example.test.")).toBeVisible();
+  expect(JSON.parse(String(teamWrites(fetchMock)[0][1]?.body)).role).toBe("store_manager");
+});
+
 it.each(["store_staff", "beneficiary", "intake_worker", "admin", "signed-out"] as const)(
   "does not load the team for %s",
   async (role) => {
@@ -115,6 +135,16 @@ it.each(["store_staff", "beneficiary", "intake_worker", "admin", "signed-out"] a
   },
 );
 
+it("hides the Team tab and redirects when the API declines the manager's capability", async () => {
+  const fetchMock = mockStoreTeamApi({
+    user: testUser("store_manager", { can_manage_store_team: false }),
+  });
+  renderTeam();
+  await screen.findByRole("heading", { name: "Publier une offre", level: 1 });
+  expect(screen.queryByRole("link", { name: "Équipe" })).toBeNull();
+  expect(fetchMock.mock.calls.some(([url]) => url === "/api/store/team/")).toBe(false);
+});
+
 it.each([
   ["Prénom", " ", "Remplissez ce champ."],
   ["Nom de famille", "x".repeat(101), "Entrez au plus 100 caractères."],
@@ -124,6 +154,7 @@ it.each([
   renderTeam();
   await loaded();
   fillInvitation({ [label]: value });
+  await selectInvitationRole();
   await invite();
   expect(await screen.findByText(message)).toBeVisible();
   expect(screen.getByRole("group", { name: "Erreurs de l’invitation" })).toHaveFocus();
@@ -145,6 +176,7 @@ it("keeps server field errors and clears only the old failure when a field chang
   renderTeam();
   await loaded();
   fillInvitation();
+  await selectInvitationRole();
   await invite();
   expect(await screen.findByText("Courriel déjà utilisé.")).toBeVisible();
   expect(screen.getByText("L’invitation n’a pas été créée")).toBeVisible();
@@ -173,6 +205,7 @@ it("keeps a failed invitation draft and retries without duplicate submission", a
   renderTeam();
   await loaded();
   fillInvitation();
+  await selectInvitationRole();
   await invite();
   expect(
     await screen.findByText("La demande a échoué. Vos renseignements sont conservés. Réessayez."),
@@ -192,6 +225,7 @@ it("keeps the draft and disables all invitation controls while pending", async (
   renderTeam();
   await loaded();
   fillInvitation();
+  await selectInvitationRole();
   await invite();
   await waitFor(() => expect(teamWrites(fetchMock)).toHaveLength(1));
   expect(screen.getByLabelText("Prénom")).toBeDisabled();
@@ -212,6 +246,7 @@ it("keeps a draft when language changes and submits in the new language", async 
   renderTeam();
   await loaded();
   fillInvitation();
+  await selectInvitationRole();
   const reads = fetchMock.mock.calls.length;
   await act(() => i18n.changeLanguage("en"));
   expect(screen.getByLabelText("First name")).toHaveValue(" Sam ");
@@ -222,7 +257,7 @@ it("keeps a draft when language changes and submits in the new language", async 
   expect(teamWrites(fetchMock)[0][1]?.headers).toMatchObject({ "Accept-Language": "en" });
 });
 
-it.each([401, 403, 404])(
+it.each([401, 403, 404, 409])(
   "hides cached member details after a background %i refusal",
   async (status) => {
     const queryClient = client();
@@ -240,15 +275,21 @@ it.each([401, 403, 404])(
   },
 );
 
-it("rejects a roster for a different store under a stale session cache", async () => {
-  mockStoreTeamApi({ team: { ...managerTeam, store_id: "other-store" } });
+it("renders the API's stale-session refusal without showing the roster or form", async () => {
+  mockStoreTeamApi({
+    read: () =>
+      Response.json(
+        { code: "store_changed", message: "Votre commerce a changé." },
+        { status: 409 },
+      ),
+  });
   renderTeam();
-  expect(await screen.findByText(/Le compte connecté ou son commerce a changé/)).toBeVisible();
+  expect(await screen.findByText("Votre commerce a changé.")).toBeVisible();
   expect(screen.queryByText("alex@example.test")).toBeNull();
   expect(screen.queryByLabelText("Prénom")).toBeNull();
 });
 
-it("keeps an invitation draft after a transient roster refresh failure", async () => {
+it("shows a retry when refreshing the roster fails and restores the team after a successful read", async () => {
   const queryClient = client();
   let failed = false;
   mockStoreTeamApi({
@@ -256,10 +297,14 @@ it("keeps an invitation draft after a transient roster refresh failure", async (
   });
   renderTeam(queryClient);
   await loaded();
-  fillInvitation();
   failed = true;
   await refetchTeam(queryClient);
-  expect(screen.getByLabelText("Prénom")).toHaveValue(" Sam ");
+  expect(await screen.findByText("L’équipe de votre commerce est indisponible")).toBeVisible();
+  expect(screen.queryByText("alex@example.test")).toBeNull();
+  expect(screen.queryByLabelText("Prénom")).toBeNull();
+  failed = false;
+  await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+  await loaded();
   expect(screen.getByRole("button", { name: "Créer l’invitation" })).toBeEnabled();
 });
 
@@ -270,7 +315,7 @@ it("replaces the old account's draft when the session identity changes", async (
   renderTeam(queryClient);
   await loaded();
   fillInvitation();
-  team = { store_id: "new-store", members: [] };
+  team = { ...managerTeam, store_id: "new-store", members: [] };
   await act(async () => {
     queryClient.setQueryData(
       CURRENT_USER_QUERY_KEY,

@@ -28,8 +28,16 @@ describe("navFor follows the permission matrix (business-rules.md)", () => {
       "/store/confirm",
       "/store/listings/new",
       "/store/profile",
-      "/store/team",
     ]);
+  });
+
+  it("shows Team according to the API capability", () => {
+    expect(paths(navFor("store", "store_manager", { can_manage_store_team: false }))).not.toContain(
+      "/store/team",
+    );
+    expect(paths(navFor("store", "store_staff", { can_manage_store_team: true }))).toContain(
+      "/store/team",
+    );
   });
 });
 

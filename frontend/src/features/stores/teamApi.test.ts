@@ -73,11 +73,21 @@ it("accepts a 204 removal without reading JSON and encodes the member target", a
 });
 
 it("reads a typed roster and keeps account/store cache keys separate", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => Response.json(managerTeam)),
+  const fetchMock = vi.fn(async () => Response.json(managerTeam));
+  vi.stubGlobal("fetch", fetchMock);
+  await expect(getStoreTeam("fr", undefined, expected)).resolves.toEqual(managerTeam);
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/store/team/",
+    expect.objectContaining({
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+        "Accept-Language": "fr",
+        "X-Account-Id": expected.accountId,
+        "X-Store-Id": expected.storeId,
+      },
+    }),
   );
-  await expect(getStoreTeam("fr")).resolves.toEqual(managerTeam);
   expect(storeTeamKey("one", "store")).not.toEqual(storeTeamKey("two", "store"));
   expect(storeTeamKey("one", "store")).not.toEqual(storeTeamKey("one", "other"));
 });
@@ -121,6 +131,8 @@ it("keeps valid field errors and rejects malformed field entries exactly", async
 it.each([
   null,
   { ...managerTeam, store_id: null },
+  { ...managerTeam, invitable_roles: undefined },
+  { ...managerTeam, invitable_roles: ["admin"] },
   { ...managerTeam, members: [{ ...managerTeam.members[0], can_remove: "yes" }] },
   { ...managerTeam, members: [{ ...managerTeam.members[0], role: "admin" }] },
 ])("refuses an invalid successful roster", async (body) => {

@@ -122,18 +122,62 @@ def test_queue_failure_keeps_the_invitation_and_reports_failed_delivery(
     monkeypatch: pytest.MonkeyPatch,
     django_capture_on_commit_callbacks: Any,
 ) -> None:
+    failed_jobs: list[dict[str, Any]] = []
+
     def unavailable(**kwargs: Any) -> None:
+        failed_jobs.append(kwargs)
         raise ConnectionError("generated queue failure")
 
-    monkeypatch.setattr(send_email, "defer", unavailable)
-    with django_capture_on_commit_callbacks(execute=True):
-        response = team.client.post(URL, INVITE, format="json")
+    with monkeypatch.context() as failure:
+        failure.setattr(send_email, "defer", unavailable)
+        with django_capture_on_commit_callbacks(execute=True):
+            response = team.client.post(URL, INVITE, format="json")
     assert response.status_code == 201 and response.json() == {"created": True}
-    assert Invitation.objects.get().email == INVITE["email"]
+    original = Invitation.objects.get(email=INVITE["email"])
     log = EmailLog.objects.get()
+    assert original.delivery_log_id == log.pk
     assert log.status == EmailLog.Status.FAILED and log.error == "queue_unavailable"
     assert log.attempts == 0 and email_jobs == [] and get_fake_mailer().sent == []
     assert AuditEvent.objects.get(action="invite").actor_id == team.manager.pk
+
+    with django_capture_on_commit_callbacks(execute=True):
+        retry = team.client.post(URL, INVITE, format="json")
+    assert retry.status_code == 201
+    original.refresh_from_db()
+    assert original.store_slot_released_at is not None
+    fresh = Invitation.objects.exclude(pk=original.pk).get()
+    [job] = email_jobs
+    assert job["email_log_id"] == str(fresh.delivery_log_id)
+    old_token = failed_jobs[0]["context"]["invitation_url"].rsplit("/", 1)[-1]
+    expired = APIClient().post(
+        "/api/invitations/accept/",
+        {"token": old_token, "password": PASSWORD},
+        format="json",
+    )
+    assert expired.status_code == 400 and expired.json()["code"] == "invitation_expired"
+    assert delivered_token(job) != old_token
+    duplicate = team.client.post(URL, INVITE, format="json")
+    assert (
+        duplicate.status_code == 409
+        and duplicate.json()["code"] == "invitation_pending"
+    )
+
+
+def test_removal_logs_once_after_commit_without_personal_data(
+    team: Any,
+    invitation_logs: pytest.LogCaptureFixture,
+    django_capture_on_commit_callbacks: Any,
+) -> None:
+    staff = make_user(role="store_staff", store=team.store)
+    with django_capture_on_commit_callbacks(execute=True):
+        assert team.client.delete(member_url(staff.pk)).status_code == 204
+        assert not any(r.name == "iris.accounts" for r in invitation_logs.records)
+    with django_capture_on_commit_callbacks(execute=True):
+        assert team.client.delete(member_url(staff.pk)).status_code == 204
+        assert team.client.delete(member_url(team.manager.pk)).status_code == 403
+    [record] = [r for r in invitation_logs.records if r.name == "iris.accounts"]
+    assert record.__dict__["event"] == "store_team_member_removed"
+    assert staff.email not in str(record.__dict__)
 
 
 # rule: BR-SIGNUP-005

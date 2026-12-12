@@ -6,14 +6,16 @@ import type { components } from "../../shared/api/generated";
 export type StoreTeam = components["schemas"]["StoreTeam"];
 export type StoreTeamMember = components["schemas"]["StoreTeamMember"];
 export type StoreTeamInvitation = components["schemas"]["StoreTeamInvitation"];
+export type StoreTeamRole = StoreTeamInvitation["role"];
 export type TeamLanguage = "fr" | "en";
 export interface TeamIdentity {
   accountId: string;
   storeId: string;
 }
-interface TeamWrite {
-  method: "POST" | "DELETE";
-  expected: TeamIdentity;
+type TeamReadIdentity = { accountId: string; storeId: string | null };
+interface TeamRequest {
+  method?: "POST" | "DELETE";
+  expected?: TeamReadIdentity;
   body?: StoreTeamInvitation;
 }
 const TEAM = "/api/store/team/";
@@ -43,11 +45,15 @@ export class StoreTeamFailed extends Error {
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+function isStoreTeamRole(value: unknown): value is StoreTeamRole {
+  return value === "store_staff" || value === "store_manager";
+}
+
 function isMember(value: unknown): value is StoreTeamMember {
   return (
     record(value) &&
     ["id", "first_name", "last_name", "email"].every((key) => typeof value[key] === "string") &&
-    ["store_staff", "store_manager"].includes(String(value.role)) &&
+    isStoreTeamRole(value.role) &&
     typeof value.can_remove === "boolean"
   );
 }
@@ -72,24 +78,24 @@ function refusal(status: number, body: unknown): StoreTeamFailed {
 function requestOptions(
   language: TeamLanguage,
   signal: AbortSignal,
-  write?: TeamWrite,
+  request?: TeamRequest,
 ): RequestInit {
   const headers: Record<string, string> = {
     Accept: "application/json",
     "Accept-Language": language,
   };
-  if (write) {
+  if (request?.method) {
     headers["X-CSRFToken"] = csrfToken() ?? "";
-    headers["X-Account-Id"] = write.expected.accountId;
-    headers["X-Store-Id"] = write.expected.storeId;
-    if (write.body) headers["Content-Type"] = "application/json";
   }
+  if (request?.body) headers["Content-Type"] = "application/json";
+  if (request?.expected) headers["X-Account-Id"] = request.expected.accountId;
+  if (request?.expected?.storeId) headers["X-Store-Id"] = request.expected.storeId;
   return {
-    method: write?.method ?? "GET",
+    method: request?.method ?? "GET",
     credentials: "same-origin",
     headers,
     signal,
-    body: write?.body ? JSON.stringify(write.body) : undefined,
+    body: request?.body ? JSON.stringify(request.body) : undefined,
   };
 }
 
@@ -97,14 +103,14 @@ async function requestTeam(
   path: string,
   language: TeamLanguage,
   signal?: AbortSignal,
-  write?: TeamWrite,
+  request?: TeamRequest,
 ) {
   const timeout = AbortSignal.timeout(15_000);
   const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
   let response: Response;
   let body: unknown;
   try {
-    response = await fetch(path, requestOptions(language, combined, write));
+    response = await fetch(path, requestOptions(language, combined, request));
     body =
       response.status === 204
         ? null
@@ -122,12 +128,15 @@ async function requestTeam(
 export async function getStoreTeam(
   language: TeamLanguage,
   signal?: AbortSignal,
+  expected?: TeamReadIdentity,
 ): Promise<StoreTeam> {
-  const { status, body } = await requestTeam(TEAM, language, signal);
+  const { status, body } = await requestTeam(TEAM, language, signal, { expected });
   if (
     status !== 200 ||
     !record(body) ||
     typeof body.store_id !== "string" ||
+    !Array.isArray(body.invitable_roles) ||
+    !body.invitable_roles.every(isStoreTeamRole) ||
     !Array.isArray(body.members) ||
     !body.members.every(isMember)
   )

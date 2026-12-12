@@ -114,6 +114,8 @@ An invitation to create a new active account with an assigned role. Acceptance d
 | token_hash | string | Unique key | SHA-256 hash of the invitation token; not the raw token. |
 | expires_at | datetime | — | Expiration saved when issued, using the active `invitations.expires_after_days` rule. |
 | accepted_at | datetime | — | Acceptance time; unset before acceptance. Nullable. |
+| store_slot_released_at | datetime | — | When an expired store invitation released its pending slot. Nullable. |
+| delivery_log | reference | Foreign key | Delivery record for this team invitation. Nullable. |
 | invited_by | reference | Foreign key | Person who issued the invitation, when applicable. Nullable. |
 | household | reference | Foreign key | Walk-in household whose holder the accepted account becomes (US-93). No reverse accessor on Household. Nullable. |
 | id | uuid | Primary key | Stable UUID identifier. |
@@ -123,6 +125,7 @@ An invitation to create a new active account with an assigned role. Acceptance d
 | Rule | Enforcement |
 | --- | --- |
 | Invitations are refused at or after the saved expiry and can be accepted once. The default lifetime is seven days. | Issuance reads the active `invitations.expires_after_days` RuleSet value; later rule versions affect only new invitations. Acceptance checks the saved expiry and marks acceptance atomically with user creation. |
+| One unused invitation reserves each store and case-insensitive email. | Partial unique constraint on store and lowercased email for unaccepted invitations with an unreleased slot. Acceptance releases the slot. Issuance releases expired slots before creating a new link. The exact delivery record allows replacement of links after a terminal failure before transport. |
 | Generate a token from 32 random bytes and store only its unique SHA-256 hash. | Invitation generation service and database uniqueness. The raw token is returned to the caller for its invitation email. |
 | Acceptance creates a new user; an existing active or inactive user whose confirmed sign-in email is the invited email is refused case-insensitively. An online user whose sign-in email nobody confirmed is replaced, unless records it holds block its deletion (BR-SIGNUP-005). | Invitation acceptance service and the User email constraint. |
 | Accepting an invitation that names a household makes the new user its holder in the same transaction; a file that already has a holder or was anonymized refuses the acceptance and no user is created (US-93). | `invitation_accepted` signal received by `households.account_link_services`. |

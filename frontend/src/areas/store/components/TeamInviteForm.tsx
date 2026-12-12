@@ -5,7 +5,11 @@ import { useForm } from "@mantine/form";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { StoreTeamFailed, type StoreTeamInvitation } from "../../../features/stores/teamApi";
+import {
+  StoreTeamFailed,
+  type StoreTeamInvitation,
+  type StoreTeamRole,
+} from "../../../features/stores/teamApi";
 import {
   useStoreTeamMutation,
   type TeamMutationOptions,
@@ -20,8 +24,19 @@ import {
 } from "../../../shared/forms";
 import { Notice } from "../../../shared/ui";
 
-type Options = Pick<TeamMutationOptions, "expected" | "queryKey" | "language">;
+type Options = Pick<TeamMutationOptions, "expected" | "queryKey" | "language"> & {
+  invitableRoles: readonly StoreTeamRole[];
+};
+type InvitationDraft = Omit<StoreTeamInvitation, "role"> & { role: string | null };
 const KEY = "store.team";
+const roleLabels = { store_staff: "staffRole", store_manager: "managerRole" } as const;
+
+function hasInvitableRole(
+  values: InvitationDraft,
+  invitableRoles: Options["invitableRoles"],
+): values is StoreTeamInvitation {
+  return invitableRoles.some((role) => role === values.role);
+}
 
 function invitationErrors(error: Error) {
   const errors: Record<string, string> = {};
@@ -33,24 +48,24 @@ function invitationErrors(error: Error) {
   return errors;
 }
 
-function useInvitationDraft() {
+function useInvitationDraft(invitableRoles: Options["invitableRoles"]) {
   const [sent, setSent] = useState<string | null>(null);
   const [fieldLanguage, setFieldLanguage] = useState<Options["language"] | null>(null);
-  const form = useForm<StoreTeamInvitation>({
-    initialValues: { first_name: "", last_name: "", email: "", role: "store_staff" },
+  const form = useForm<InvitationDraft>({
+    initialValues: { first_name: "", last_name: "", email: "", role: null },
     onValuesChange: () => setSent(null),
     validate: {
       first_name: allOf(isRequired(), hasLength({ max: 100 })),
       last_name: allOf(isRequired(), hasLength({ max: 100 })),
       email: allOf(isRequired(), isEmail(), hasLength({ max: 254 })),
-      role: isRequired(),
+      role: (role) => isRequired()(invitableRoles.find((available) => available === role)),
     },
   });
   return { form, sent, setSent, fieldLanguage, setFieldLanguage };
 }
 
 function useInvitation(options: Options) {
-  const draft = useInvitationDraft();
+  const draft = useInvitationDraft(options.invitableRoles);
   const { form } = draft;
   const [attempt, setAttempt] = useState(0);
   const action = useStoreTeamMutation({
@@ -78,12 +93,24 @@ function useInvitation(options: Options) {
   }, [form.values, action.mutation]);
   const submit = form.onSubmit(
     (values) => {
-      if (!action.blocked && !action.mutation.isPending)
+      if (
+        !action.blocked &&
+        !action.mutation.isPending &&
+        hasInvitableRole(values, options.invitableRoles)
+      ) {
         action.mutation.mutate({ kind: "invite", values });
+      }
     },
     () => setAttempt((value) => value + 1),
   );
-  return { ...action, ...draft, attempt, submit, language: options.language };
+  return {
+    ...action,
+    ...draft,
+    attempt,
+    submit,
+    language: options.language,
+    invitableRoles: options.invitableRoles,
+  };
 }
 
 type Flow = ReturnType<typeof useInvitation>;
@@ -144,15 +171,13 @@ function RoleField({ flow }: { flow: Flow }) {
   return (
     <Select
       {...wrapper}
-      value={flow.form.values.role}
+      value={flow.invitableRoles.find((role) => role === flow.form.values.role) ?? null}
       allowDeselect={false}
-      data={[
-        { value: "store_staff", label: t(`${KEY}.staffRole`) },
-        { value: "store_manager", label: t(`${KEY}.managerRole`) },
-      ]}
-      onChange={(value) =>
-        flow.form.setFieldValue("role", value === "store_manager" ? "store_manager" : "store_staff")
-      }
+      data={flow.invitableRoles.map((role) => ({
+        value: role,
+        label: t(`${KEY}.${roleLabels[role]}`),
+      }))}
+      onChange={(value) => flow.form.setFieldValue("role", value)}
     />
   );
 }

@@ -41,7 +41,7 @@ server allows it; "–" means it refuses it.
 | Decide partner applications | `/api/staff/partner-applications/` (`IsActiveAdmin`, stores) | Yes | – | – | – | – | – | `/staff/partners`: `RequireRole` admin |
 | Edit, deactivate, reactivate stores | `/api/staff/stores/` (`IsStoreAdmin`, stores) | Yes | – | – | – | – | – | `/staff/stores`, `/staff/stores/:id`: `RequireRole` admin |
 | Read and edit own store profile (US-15, Release 2) | `GET/PATCH /api/store/profile/` (`IsStoreManager`, stores) | – | – | Yes | – | – | – | `/store/profile`: `RequireRole` store manager only |
-| Manage own store team (US-06, Release 2) | `GET/POST /api/store/team/`, `DELETE /api/store/team/{member_id}/` (accounts) | – | – | Yes | – | – | – | `/store/team`: `RequireRole` store manager only |
+| Manage own store team (US-06, Release 2) | `GET/POST /api/store/team/`, `DELETE /api/store/team/{member_id}/` (accounts) | – | – | Yes | – | – | – | `/store/team`: `can_manage_store_team` from `/api/me/` |
 | Create and edit categories | `/api/staff/categories/` (`IsActiveAdmin`, categories) | Yes | – | – | – | – | – | `/staff/categories`: `RequireRole` admin |
 | Search the audit log | `/api/staff/audit/` (`IsAuditAdmin`) | Yes | – | – | – | – | – | `/staff/audit`: `RequireRole` admin |
 | Post a listing (own store only) | `/api/store/listings/`, `/api/store/listings/categories/` (`IsStorePoster`) | – | – | Yes | Yes | – | – | `/store/listings/new`: `RequireRole` store (SM, SS) |
@@ -305,10 +305,10 @@ screen requires a valid weekly schedule for its first save. See the
 
 | Rule ID | Business rule |
 | --- | --- |
-| BR-TEAM-001 | An active manager with an assigned store can see its active team and invite `store_staff` and `store_manager` accounts for it. The server resolves the store from the account. A draft captured for a different account or store cannot be applied to the current one. Store activation is separate from team access. |
+| BR-TEAM-001 | An active manager with an assigned store can see its active team and invite `store_staff` and `store_manager` accounts for it. The server resolves the store from the account and supplies team availability and allowed invitation roles. A request with stale account or store preconditions is refused. Store activation is separate from team access. |
 | BR-TEAM-002 | A manager can remove `store_staff` accounts from the same store. Removal deactivates the account and preserves its identity, role, store assignment and history. Managers cannot remove a manager account. The removed account loses store access on subsequent requests. Repeating a removal creates no extra audit event. |
-| BR-TEAM-003 | Team invitations use the saved expiry and acceptance rules in BR-INV-001 to BR-INV-003. A live, unused invitation blocks another for the same store and case-insensitive email. An expired invitation allows a new one. |
-| BR-TEAM-004 | Issuing an invitation and removing staff each commit with an audit event. The invitation email uses the manager's saved language and the shared delivery service (BR-NOTIF-002 and BR-NOTIF-003). Audit metadata contains no recipient address, token or invitation URL. |
+| BR-TEAM-003 | Team invitations use the saved expiry and acceptance rules in BR-INV-001 to BR-INV-003. The database reserves one unaccepted invitation per store and case-insensitive email. Expiry allows a new invitation. A terminal failure before transport allows the manager to submit again, which expires the previous link and issues a replacement. |
+| BR-TEAM-004 | Issuing an invitation and removing staff each commit with an audit event. Staff removal also emits one operational event after commit. The invitation email uses the manager's saved language and the shared delivery service (BR-NOTIF-002 and BR-NOTIF-003). Neither audit metadata nor operational logs contain a recipient address, token or invitation URL. |
 
 See [US-06 #433](https://github.com/B-A-D-R-SL/iris/issues/433) and the
 [team API](../03-design/api.md#own-store-team-us-06).

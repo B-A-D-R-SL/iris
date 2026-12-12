@@ -10,15 +10,22 @@ from typing import Any
 from uuid import UUID
 
 from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import ProtectedError, Q
+from django.db.models import ProtectedError, Q, Value
+from django.db.models.functions import Lower
 from django.dispatch import Signal
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from modules.accounts import queries
-from modules.accounts.models import Invitation, User
+from modules.accounts.models import (
+    PENDING_STORE_INVITATION_CODE,
+    PENDING_STORE_INVITATION_CONSTRAINT,
+    PENDING_STORE_INVITATION_MESSAGE,
+    Invitation,
+    User,
+)
 from modules.accounts.roles import UserRole
 from modules.rules import queries as rule_queries
 
@@ -118,6 +125,43 @@ def _invitation_expiry(now: datetime) -> datetime:
         ) from exc
 
 
+class StoreInvitationPending(ValidationError):
+    def __init__(self) -> None:
+        super().__init__(
+            PENDING_STORE_INVITATION_MESSAGE, code=PENDING_STORE_INVITATION_CODE
+        )
+
+
+def _release_expired_store_slot(store_id: UUID, email: str, now: datetime) -> None:
+    Invitation.objects.alias(email_key=Lower("email")).filter(
+        store_id=store_id,
+        email_key=Lower(Value(email)),
+        accepted_at__isnull=True,
+        store_slot_released_at__isnull=True,
+        expires_at__lte=now,
+    ).update(store_slot_released_at=now)
+
+
+def _save_invitation(invitation: Invitation) -> None:
+    try:
+        invitation.full_clean()
+        invitation.save()
+    except ValidationError as exc:
+        errors = getattr(exc, "error_dict", {}).get(NON_FIELD_ERRORS, ())
+        if any(error.code == PENDING_STORE_INVITATION_CODE for error in errors):
+            raise StoreInvitationPending from exc
+        raise
+    except IntegrityError as exc:
+        diagnostic = getattr(exc.__cause__, "diag", None)
+        if (
+            getattr(diagnostic, "constraint_name", None)
+            == PENDING_STORE_INVITATION_CONSTRAINT
+        ):
+            raise StoreInvitationPending from exc
+        raise
+
+
+@transaction.atomic
 def create_invitation(
     email: str,
     first_name: str,
@@ -134,6 +178,7 @@ def create_invitation(
     email = User.objects.normalize_email(_identity_text(email, "email")).lower()
     _require_new_email(email)
     token = secrets.token_urlsafe(32)
+    now = timezone.now()
     invitation = Invitation(
         email=email,
         first_name=_identity_text(first_name, "first_name"),
@@ -143,14 +188,24 @@ def create_invitation(
         invited_by=invited_by,
         household_id=household_id,
         token_hash=sha256(token.encode("utf-8")).hexdigest(),
-        expires_at=_invitation_expiry(timezone.now()),
+        expires_at=_invitation_expiry(now),
     )
-    invitation.full_clean()
-    invitation.save()
+    if invitation.store_id is not None:
+        _release_expired_store_slot(invitation.store_id, email, now)
+    _save_invitation(invitation)
     transaction.on_commit(
         lambda: logger.info("invitation_created", extra={"event": "invitation_created"})
     )
     return token
+
+
+def record_invitation_delivery(token: str, email_log_id: UUID) -> None:
+    """Associate the queued message with its exact issued link, without saving the token."""
+    token_hash = sha256(token.encode("utf-8")).hexdigest()
+    if not Invitation.objects.filter(token_hash=token_hash).update(
+        delivery_log_id=email_log_id
+    ):
+        raise Invitation.DoesNotExist
 
 
 @transaction.atomic

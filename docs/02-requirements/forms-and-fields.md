@@ -160,10 +160,11 @@ shows a removal action for eligible staff members.
 | `first_name` | Prénom | First name | Required, trimmed, at most 100 characters |
 | `last_name` | Nom de famille | Last name | Required, trimmed, at most 100 characters |
 | `email` | Courriel | Email address | Required, valid address, at most 254 characters |
-| `role` | Rôle | Role | Required, `store_staff` or `store_manager` |
+| `role` | Rôle | Role | Required, chosen from the roles returned by the team API |
 
 The invitation form keeps the values on refusal and shows translated validation
-errors. Success confirms that the invitation was created. The recipient appears
+errors. The manager can submit the same email again if delivery failed before
+transport started. Success confirms that the invitation was created. The recipient appears
 in the team after accepting it. The removal confirmation names the staff member
 and explains the loss of access. After confirmation, a successful removal
 refreshes the team. See [BR-TEAM-001 to BR-TEAM-004](business-rules.md#own-store-team-us-06-release-2)

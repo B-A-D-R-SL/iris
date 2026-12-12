@@ -11,6 +11,12 @@ from django.utils.translation import gettext_lazy as _
 from modules.accounts.queries import STORE_ROLES
 from modules.accounts.roles import UserRole
 
+PENDING_STORE_INVITATION_CONSTRAINT = "accounts_invitation_pending_store_email"
+PENDING_STORE_INVITATION_CODE = "invitation_pending"
+PENDING_STORE_INVITATION_MESSAGE = _(
+    "An invitation for this email address is already pending for this store."
+)
+
 
 class UserManager(BaseUserManager["User"]):
     def get_by_natural_key(self, email: str | None) -> "User":
@@ -132,6 +138,15 @@ class Invitation(models.Model):
     token_hash = models.CharField(_("Token hash"), max_length=64, unique=True)
     expires_at = models.DateTimeField(_("Expires at"))
     accepted_at = models.DateTimeField(_("Accepted at"), null=True, blank=True)
+    # Expired rows release their reservation when the same store and email are issued again.
+    store_slot_released_at = models.DateTimeField(null=True, blank=True)
+    delivery_log = models.ForeignKey(
+        "notifications.EmailLog",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
     invited_by = models.ForeignKey(
         "accounts.User",
         verbose_name=_("Invited by"),
@@ -149,5 +164,22 @@ class Invitation(models.Model):
                 condition=models.Q(store__isnull=False)
                 | ~models.Q(role__in=list(STORE_ROLES)),
                 name="accounts_invitation_store_required_for_store_roles",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(store_slot_released_at__isnull=True)
+                | models.Q(expires_at__lte=models.F("store_slot_released_at")),
+                name="accounts_invitation_release_after_expiry",
+            ),
+            models.UniqueConstraint(
+                models.F("store"),
+                Lower("email"),
+                condition=models.Q(
+                    store__isnull=False,
+                    accepted_at__isnull=True,
+                    store_slot_released_at__isnull=True,
+                ),
+                name=PENDING_STORE_INVITATION_CONSTRAINT,
+                violation_error_code=PENDING_STORE_INVITATION_CODE,
+                violation_error_message=PENDING_STORE_INVITATION_MESSAGE,
             ),
         ]

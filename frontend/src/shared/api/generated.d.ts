@@ -396,6 +396,7 @@ export interface components {
      */
     ChannelEnum: "online" | "walk_in";
     CurrentUser: {
+      can_manage_store_team: boolean;
       /** Format: uuid */
       id: string;
       language: components["schemas"]["LanguageEnum"];
@@ -1215,6 +1216,7 @@ export interface components {
       reason: string;
     };
     StoreTeam: {
+      invitable_roles: components["schemas"]["StoreTeamRoleEnum"][];
       members: components["schemas"]["StoreTeamMember"][];
       /** Format: uuid */
       store_id: string;
@@ -2844,6 +2846,14 @@ export interface operations {
     };
   };
   store_team_retrieve: {
+    parameters: {
+      header?: {
+        /** @description Account captured with the team; a session mismatch returns 409. */
+        "X-Account-Id"?: string;
+        /** @description Store captured with the team; reassignment returns 409. */
+        "X-Store-Id"?: string;
+      };
+    };
     responses: {
       200: {
         content: {

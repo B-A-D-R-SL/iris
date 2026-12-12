@@ -119,7 +119,7 @@ queue progress or provider email delivery; those require live verification.
 | *               | `/api/auth/...`                     | Anyone              | django-allauth headless: browser sign-in, sign-out, password reset, sign-up and email confirmation; see below | Implemented (US-01, US-03, US-02); MFA future (US-09) |
 | POST            | `/api/auth/browser/v1/auth/signup`  | Not signed in       | Create a beneficiary account (`email`, `password`, `preferred_language`, `accept_terms`) and send the confirmation link | Implemented (US-02) |
 | POST            | `/api/auth/browser/v1/auth/email/verify` | Anyone with a key | Confirm the email the key was sent to; signs in only the browser that signed up | Implemented (US-02) |
-| GET             | `/api/me/`                          | Signed in           | Current user's id, name, role, store, and language                                                 | Implemented |
+| GET             | `/api/me/`                          | Signed in           | Current user's id, name, role, store, language and `can_manage_store_team`                         | Implemented |
 | PATCH           | `/api/me/`                          | Signed in           | Change the account's language (`fr` or `en`); changing the phone is not built                      | Implemented (US-08) |
 | GET/POST        | `/api/staff/invitations/`           | Admin               | Invite intake workers and admins                                                                    | Planned — future/non-R1 |
 | POST            | `/api/invitations/accept/`          | Anyone with a token | Accept an invitation and create a new active account with a password                               | Implemented (US-04 backend) |
@@ -130,22 +130,26 @@ queue progress or provider email delivery; those require live verification.
 #### Own store team (US-06)
 
 An active store manager with an assigned store can use the following routes.
+The `can_manage_store_team` flag from `/api/me/` controls the Team tab and route.
 The server uses the current assignment for every request.
 
 | Method and path | Request and result |
 | --- | --- |
-| `GET /api/store/team/` | `200` with `store_id` and `members`. Each active member has `id`, `first_name`, `last_name`, `email`, `role` and `can_remove`. |
+| `GET /api/store/team/` | `200` with `store_id`, `invitable_roles` and `members`. Each active member has `id`, `first_name`, `last_name`, `email`, `role` and `can_remove`. |
 | `POST /api/store/team/` | Accepts trimmed `first_name` and `last_name` (1–100 characters), `email` (valid address, at most 254 characters) and `role` (`store_staff` or `store_manager`). Returns `201` with `{"created": true}` when the invitation is recorded. |
 | `DELETE /api/store/team/{member_id}/` | Accepts a member UUID in the path. Deactivates the same-store staff account and returns `204`. Repeating the removal returns `204`. An unknown or foreign member returns `404`. Removing a manager returns `403`. |
 
-Browser writes send the CSRF token and the account and store captured with the
-draft in `X-Account-Id` and `X-Store-Id`. A supplied mismatch returns `409` with
+Browser team requests send the current account and store in `X-Account-Id`
+and `X-Store-Id`. Writes use the identity captured with the form and include
+the CSRF token. A supplied mismatch returns `409` with
 `account_changed` or `store_changed`. The headers express preconditions and the
 server selects the store from the current assignment. Unauthenticated requests
 receive `401`. Other roles receive `403`.
 
 Invitation errors use the `code`/`message`/`fields` envelope. A live invitation
-for the same store and email returns `409` `invitation_pending`. The existing
+for the same store and email returns `409` `invitation_pending`. If the linked
+delivery record shows a terminal failure before any transport attempt, submitting
+the email again expires the old link and creates a replacement. The existing
 invitation rules refuse a confirmed sign-in email and set the link expiry.
 The invitation response confirms creation. The shared notification worker
 handles delivery after commit. The recipient accepts at `/invitation/:token`.
