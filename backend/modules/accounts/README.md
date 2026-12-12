@@ -143,13 +143,20 @@ allauth sends when someone signs up with a registered email is queued as
 `account_exists`, with the password-reset link (US-02, below).
 
 US-13 partner approval and operator reissue now build and queue manager
-invitations through the shared service. Staff/store-team issuing screens and
-endpoints remain in US-05 and US-06; walk-in household invitations are issued by
-households (US-18) and linked on acceptance (US-93). Their callers
+invitations through the shared service. US-06 uses the same service for staff
+and manager invitations from the manager's own team. US-05 covers admin staff
+invitations. Walk-in household invitations are issued by households (US-18)
+and linked on acceptance (US-93). Their callers
 build `/invitation/<token>` links from the token returned by
 `create_invitation` and `PUBLIC_APP_ORIGIN`, then use
 [the notification service](../notifications/README.md). Acceptance does not issue
 or send a fresh invitation.
+
+The [store team API](../../../docs/03-design/api.md#own-store-team-us-06)
+scopes the roster and writes to the active manager's assigned store. Removal
+deactivates a same-store staff account and retains its role and store link.
+Invitation issuance and removal each record an audit event in the same
+transaction.
 
 ## Audit events
 

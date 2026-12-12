@@ -139,7 +139,9 @@ def _validate_account_link(target_type: str, metadata: dict[str, str | int]) -> 
 def _validate_store_deactivation(
     target_type: str, metadata: dict[str, str | int]
 ) -> None:
-    """A reason and the numbers of cancelled listings and reservations."""
+    """Store cancellation counts, or a staff account removal without personal data."""
+    if target_type == "user" and not metadata:
+        return
     if target_type != "store" or set(metadata) != {
         "reason",
         "listings_cancelled",

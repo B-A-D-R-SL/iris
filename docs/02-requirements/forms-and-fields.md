@@ -149,6 +149,26 @@ changed on the server, the form keeps the draft while the manager refreshes the
 profile and reviews the newer hours. A refused profile read hides the form.
 See BR-STORE-007 and the [profile API](../03-design/api.md#own-store-profile-us-15).
 
+### Store team (US-06)
+
+The **Équipe / Team** screen at `/store/team` is for active managers with an
+assigned store. It lists the active staff and managers for that store and
+shows a removal action for eligible staff members.
+
+| Field | Français | English | Validation |
+| --- | --- | --- | --- |
+| `first_name` | Prénom | First name | Required, trimmed, at most 100 characters |
+| `last_name` | Nom de famille | Last name | Required, trimmed, at most 100 characters |
+| `email` | Courriel | Email address | Required, valid address, at most 254 characters |
+| `role` | Rôle | Role | Required, `store_staff` or `store_manager` |
+
+The invitation form keeps the values on refusal and shows translated validation
+errors. Success confirms that the invitation was created. The recipient appears
+in the team after accepting it. The removal confirmation names the staff member
+and explains the loss of access. After confirmation, a successful removal
+refreshes the team. See [BR-TEAM-001 to BR-TEAM-004](business-rules.md#own-store-team-us-06-release-2)
+and the [team API](../03-design/api.md#own-store-team-us-06).
+
 ## Listing form
 
 One phone screen (`/store/listings/new`) to post a listing (US-33). The design also uses this form to edit and repost a listing (wireframes: Store page, flows S1, S3 and S5); **editing and reposting are not built in Release 1**, and there is no "My listings" screen or listing edit API.

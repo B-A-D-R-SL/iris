@@ -67,6 +67,8 @@ ACCESS: dict[str, frozenset[str]] = {
     "store-listing-create": STORE_ROLES,
     "store-listing-categories": STORE_ROLES,
     "store-profile": frozenset({STORE_MANAGER}),
+    "store-team": frozenset({STORE_MANAGER}),
+    "store-team-member": frozenset({STORE_MANAGER}),
     "store-pickup-lookup": STORE_ROLES,
     "store-pickup-confirm": STORE_ROLES,
     "listings-browse": frozenset({BENEFICIARY}),

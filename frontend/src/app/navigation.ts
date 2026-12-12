@@ -17,6 +17,7 @@ import {
   IconShoppingBag,
   IconTicket,
   IconUser,
+  IconUsers,
   type TablerIcon,
 } from "@tabler/icons-react";
 
@@ -69,6 +70,12 @@ export const NAVIGATION: Record<Area, readonly NavItem[]> = {
       path: "/store/profile",
       labelKey: "app.storeNav.profile",
       icon: IconBuildingStore,
+      roles: ["store_manager"],
+    },
+    {
+      path: "/store/team",
+      labelKey: "app.storeNav.team",
+      icon: IconUsers,
       roles: ["store_manager"],
     },
   ],

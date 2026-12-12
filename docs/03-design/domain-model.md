@@ -128,9 +128,10 @@ Acceptance creates a new active user with the invited identity, role and optiona
 The invitation's expiry is saved when issued, using the active lifetime rule
 (seven days by default). Later rule versions apply only to new invitations.
 US-04's acceptance page (#431), partner approval (US-13), walk-in setup email
-(US-18) and shared queued delivery (US-57) are implemented. Staff/team issuing
-screens remain US-05/US-06. Walk-in household account linking is implemented by
-US-93 (#704).
+(US-18) and shared queued delivery (US-57) are implemented. US-06 adds the
+own-store team invitation screen and removes staff access by deactivating the
+account while retaining its store assignment. US-05 covers admin invitations.
+Walk-in household account linking is implemented by US-93 (#704).
 
 ## Confirmed business rules
 

@@ -123,8 +123,33 @@ queue progress or provider email delivery; those require live verification.
 | PATCH           | `/api/me/`                          | Signed in           | Change the account's language (`fr` or `en`); changing the phone is not built                      | Implemented (US-08) |
 | GET/POST        | `/api/staff/invitations/`           | Admin               | Invite intake workers and admins                                                                    | Planned — future/non-R1 |
 | POST            | `/api/invitations/accept/`          | Anyone with a token | Accept an invitation and create a new active account with a password                               | Implemented (US-04 backend) |
-| GET/POST/DELETE | `/api/store/team/`                  | Store manager       | Store staff of own store                                                                            | Planned — future/non-R1 |
+| GET/POST        | `/api/store/team/`                  | Store manager       | List the active team or invite staff and managers for the assigned store                            | Implemented (US-06, Release 2) |
+| DELETE          | `/api/store/team/{member_id}/`      | Store manager       | Remove a store staff member from the assigned store                                                 | Implemented (US-06, Release 2) |
 | POST            | `/api/staff/users/{id}/deactivate/` | Admin               | Deactivate an account                                                                               | Planned — future/non-R1 |
+
+#### Own store team (US-06)
+
+An active store manager with an assigned store can use the following routes.
+The server uses the current assignment for every request.
+
+| Method and path | Request and result |
+| --- | --- |
+| `GET /api/store/team/` | `200` with `store_id` and `members`. Each active member has `id`, `first_name`, `last_name`, `email`, `role` and `can_remove`. |
+| `POST /api/store/team/` | Accepts trimmed `first_name` and `last_name` (1–100 characters), `email` (valid address, at most 254 characters) and `role` (`store_staff` or `store_manager`). Returns `201` with `{"created": true}` when the invitation is recorded. |
+| `DELETE /api/store/team/{member_id}/` | Accepts a member UUID in the path. Deactivates the same-store staff account and returns `204`. Repeating the removal returns `204`. An unknown or foreign member returns `404`. Removing a manager returns `403`. |
+
+Browser writes send the CSRF token and the account and store captured with the
+draft in `X-Account-Id` and `X-Store-Id`. A supplied mismatch returns `409` with
+`account_changed` or `store_changed`. The headers express preconditions and the
+server selects the store from the current assignment. Unauthenticated requests
+receive `401`. Other roles receive `403`.
+
+Invitation errors use the `code`/`message`/`fields` envelope. A live invitation
+for the same store and email returns `409` `invitation_pending`. The existing
+invitation rules refuse a confirmed sign-in email and set the link expiry.
+The invitation response confirms creation. The shared notification worker
+handles delivery after commit. The recipient accepts at `/invitation/:token`.
+See BR-TEAM-001 to BR-TEAM-004.
 
 #### `PATCH /api/me/` (US-08)
 
@@ -205,10 +230,9 @@ The public `/invitation/:token` page (#431) submits the token and password;
 password confirmation remains in the form. Anonymous success opens `/sign-in`.
 Signed-in visitors see completion guidance and keep their session until they
 explicitly sign out using the existing public header control.
-US-13 partner approval/reissue now calls account issuance and the US-57 queued
-notification service. Other staff/store-team issuing endpoints and household
-linking remain with US-05, US-06 and US-18. Invitation acceptance does not send
-another invitation.
+US-13 partner approval/reissue and US-06 store-team issuance use account issuance
+and the US-57 notification queue. US-93 links walk-in household accounts on
+acceptance of an invitation from US-18. US-05 covers admin staff invitations.
 
 ### Stores and partners
 

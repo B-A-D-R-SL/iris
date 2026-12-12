@@ -24,10 +24,13 @@ not yet scheduled to a release.
 | User | In Release 1 | Planned |
 | --- | --- | --- |
 | Household (account holder) | Registers in person at B.A.D.R. (staff enter the file). Accepting the set-password email links their account to the approved file, or staff link an existing account at the counter (US-93 [#704](https://github.com/B-A-D-R-SL/iris/issues/704)); the linked holder can browse (US-36) and reserve (US-41). | Online application and notice upload ([US-21 #473](https://github.com/B-A-D-R-SL/iris/issues/473), Release 2); cancel a reservation ([US-43 #519](https://github.com/B-A-D-R-SL/iris/issues/519)) |
-| Partner store staff and managers | Post surplus; confirm pickups by scanning or typing the code | Today's expected pickups ([US-38 #509](https://github.com/B-A-D-R-SL/iris/issues/509)); managers invite their staff ([US-06 #433](https://github.com/B-A-D-R-SL/iris/issues/433)) |
+| Partner store staff and managers | Post surplus; confirm pickups by scanning or typing the code | Today's expected pickups ([US-38 #509](https://github.com/B-A-D-R-SL/iris/issues/509)) |
 | Business applying to be a partner | Fills the public "Become a partner" form | |
 | B.A.D.R. intake worker | Registers walk-in households, uploads their notices, submits and approves files, searches files | Reserve on someone's behalf ([US-47 #526](https://github.com/B-A-D-R-SL/iris/issues/526)) |
 | B.A.D.R. admin | Everything an intake worker does; approves partners; edits, deactivates and reactivates stores; manages categories; suspends and reactivates households; searches the audit log | Invite staff ([US-05 #432](https://github.com/B-A-D-R-SL/iris/issues/432)); decide review cases ([US-68 #559](https://github.com/B-A-D-R-SL/iris/issues/559)); rule settings screens ([US-69 #560](https://github.com/B-A-D-R-SL/iris/issues/560)); reports |
+
+In Release 2, store managers can invite staff and managers and revoke a staff
+member's access to their own store. [US-06 #433](https://github.com/B-A-D-R-SL/iris/issues/433)
 
 Who may do what, checked against the code: the
 [permission matrix](../02-requirements/business-rules.md#permission-matrix).

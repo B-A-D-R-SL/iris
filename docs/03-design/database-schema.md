@@ -44,10 +44,12 @@ an account signs in only once that email is verified. Online sign-ups verify it 
 a link valid 24 hours; every other account, and every account that existed before
 US-02, has it verified when created.
 An invited person accepts a one-use invitation to create a new active User carrying
-the invited role and optional store assignment. Existing active or inactive accounts
-with the invited email are refused case-insensitively and are not overwritten
-(the #430 clarification). Acceptance neither signs in nor switches an existing
-session. A store can have multiple managers and staff. Settings prefer Argon2
+the invited role and optional store assignment. Active or inactive accounts with
+the same confirmed sign-in email are refused case-insensitively. An unconfirmed
+online signup can be replaced under BR-SIGNUP-005. Acceptance neither signs in
+nor switches an existing session. A store can have multiple managers and staff.
+Removing store staff (US-06) deactivates the account and retains its store
+assignment. Settings prefer Argon2
 password hashes and retain PBKDF2 for verification of existing hashes.
 
 Sources: [Issue #422](https://github.com/B-A-D-R-SL/iris/issues/422), [Issue #426](https://github.com/B-A-D-R-SL/iris/issues/426), [Issue #428](https://github.com/B-A-D-R-SL/iris/issues/428), [Issue #433](https://github.com/B-A-D-R-SL/iris/issues/433), [Django password storage](https://docs.djangoproject.com/en/stable/topics/auth/passwords/).

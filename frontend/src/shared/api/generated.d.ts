@@ -244,6 +244,13 @@ export interface paths {
     get: operations["store_profile_retrieve"];
     patch: operations["store_profile_partial_update"];
   };
+  "/api/store/team/": {
+    get: operations["store_team_retrieve"];
+    post: operations["store_team_invite"];
+  };
+  "/api/store/team/{member_id}/": {
+    delete: operations["store_team_member_remove"];
+  };
 }
 
 export type webhooks = Record<string, never>;
@@ -1207,6 +1214,38 @@ export interface components {
     StoreStatusChange: {
       reason: string;
     };
+    StoreTeam: {
+      members: components["schemas"]["StoreTeamMember"][];
+      /** Format: uuid */
+      store_id: string;
+    };
+    /** @description Refuse fields the endpoint does not accept instead of silently ignoring them. */
+    StoreTeamInvitation: {
+      /** Format: email */
+      email: string;
+      first_name: string;
+      last_name: string;
+      role: components["schemas"]["StoreTeamRoleEnum"];
+    };
+    StoreTeamInvitationCreated: {
+      created: boolean;
+    };
+    StoreTeamMember: {
+      can_remove: boolean;
+      /** Format: email */
+      email: string;
+      first_name: string;
+      /** Format: uuid */
+      id: string;
+      last_name: string;
+      role: components["schemas"]["StoreTeamRoleEnum"];
+    };
+    /**
+     * @description * `store_staff` - store_staff
+     * * `store_manager` - store_manager
+     * @enum {string}
+     */
+    StoreTeamRoleEnum: "store_staff" | "store_manager";
     /** @description What the applicant gets back; no personal data is echoed. */
     SubmittedPartnerApplication: {
       /** Format: date-time */
@@ -2800,6 +2839,148 @@ export interface operations {
       409: {
         content: {
           "application/json": components["schemas"]["PartnerApplicationError"];
+        };
+      };
+    };
+  };
+  store_team_retrieve: {
+    responses: {
+      200: {
+        content: {
+          "application/json": components["schemas"]["StoreTeam"];
+        };
+      };
+      400: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      401: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      403: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      404: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      409: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      503: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+    };
+  };
+  store_team_invite: {
+    parameters: {
+      header?: {
+        /** @description Account captured with the team; a session mismatch returns 409. */
+        "X-Account-Id"?: string;
+        /** @description Store captured with the team; reassignment returns 409. */
+        "X-Store-Id"?: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StoreTeamInvitation"];
+        "application/x-www-form-urlencoded": components["schemas"]["StoreTeamInvitation"];
+        "multipart/form-data": components["schemas"]["StoreTeamInvitation"];
+      };
+    };
+    responses: {
+      201: {
+        content: {
+          "application/json": components["schemas"]["StoreTeamInvitationCreated"];
+        };
+      };
+      400: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      401: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      403: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      404: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      409: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      503: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+    };
+  };
+  store_team_member_remove: {
+    parameters: {
+      header?: {
+        /** @description Account captured with the team; a session mismatch returns 409. */
+        "X-Account-Id"?: string;
+        /** @description Store captured with the team; reassignment returns 409. */
+        "X-Store-Id"?: string;
+      };
+      path: {
+        member_id: string;
+      };
+    };
+    responses: {
+      /** @description No response body */
+      204: {
+        content: never;
+      };
+      400: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      401: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      403: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      404: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      409: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      503: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
         };
       };
     };

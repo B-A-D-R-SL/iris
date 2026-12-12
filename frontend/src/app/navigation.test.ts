@@ -28,6 +28,7 @@ describe("navFor follows the permission matrix (business-rules.md)", () => {
       "/store/confirm",
       "/store/listings/new",
       "/store/profile",
+      "/store/team",
     ]);
   });
 });

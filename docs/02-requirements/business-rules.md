@@ -41,6 +41,7 @@ server allows it; "–" means it refuses it.
 | Decide partner applications | `/api/staff/partner-applications/` (`IsActiveAdmin`, stores) | Yes | – | – | – | – | – | `/staff/partners`: `RequireRole` admin |
 | Edit, deactivate, reactivate stores | `/api/staff/stores/` (`IsStoreAdmin`, stores) | Yes | – | – | – | – | – | `/staff/stores`, `/staff/stores/:id`: `RequireRole` admin |
 | Read and edit own store profile (US-15, Release 2) | `GET/PATCH /api/store/profile/` (`IsStoreManager`, stores) | – | – | Yes | – | – | – | `/store/profile`: `RequireRole` store manager only |
+| Manage own store team (US-06, Release 2) | `GET/POST /api/store/team/`, `DELETE /api/store/team/{member_id}/` (accounts) | – | – | Yes | – | – | – | `/store/team`: `RequireRole` store manager only |
 | Create and edit categories | `/api/staff/categories/` (`IsActiveAdmin`, categories) | Yes | – | – | – | – | – | `/staff/categories`: `RequireRole` admin |
 | Search the audit log | `/api/staff/audit/` (`IsAuditAdmin`) | Yes | – | – | – | – | – | `/staff/audit`: `RequireRole` admin |
 | Post a listing (own store only) | `/api/store/listings/`, `/api/store/listings/categories/` (`IsStorePoster`) | – | – | Yes | Yes | – | – | `/store/listings/new`: `RequireRole` store (SM, SS) |
@@ -74,8 +75,8 @@ Notes:
   `frontend/src/app/routes/*.tsx`, `frontend/src/app/RequireRole.tsx` and
   `frontend/src/app/RequireHouseholdSearch.tsx`, and the menus in
   `frontend/src/app/navigation.ts`.
-- Planned, not built: admin invites staff (US-05), manager invites store staff
-  (US-06), today's pickups (US-38), reserve on someone's behalf (US-47), rule
+- Planned, not built: admin invites staff (US-05), today's pickups (US-38),
+  reserve on someone's behalf (US-47), rule
   settings screens (US-69), staff two-factor sign-in (US-09).
 
 ## Shared household access (US-63)
@@ -299,6 +300,18 @@ contact-only PATCH preserves existing unset or notes-only hours; the profile
 screen requires a valid weekly schedule for its first save. See the
 [store form](forms-and-fields.md#manager-store-profile-us-15) and
 [profile API](../03-design/api.md#own-store-profile-us-15).
+
+## Own store team (US-06, Release 2)
+
+| Rule ID | Business rule |
+| --- | --- |
+| BR-TEAM-001 | An active manager with an assigned store can see its active team and invite `store_staff` and `store_manager` accounts for it. The server resolves the store from the account. A draft captured for a different account or store cannot be applied to the current one. Store activation is separate from team access. |
+| BR-TEAM-002 | A manager can remove `store_staff` accounts from the same store. Removal deactivates the account and preserves its identity, role, store assignment and history. Managers cannot remove a manager account. The removed account loses store access on subsequent requests. Repeating a removal creates no extra audit event. |
+| BR-TEAM-003 | Team invitations use the saved expiry and acceptance rules in BR-INV-001 to BR-INV-003. A live, unused invitation blocks another for the same store and case-insensitive email. An expired invitation allows a new one. |
+| BR-TEAM-004 | Issuing an invitation and removing staff each commit with an audit event. The invitation email uses the manager's saved language and the shared delivery service (BR-NOTIF-002 and BR-NOTIF-003). Audit metadata contains no recipient address, token or invitation URL. |
+
+See [US-06 #433](https://github.com/B-A-D-R-SL/iris/issues/433) and the
+[team API](../03-design/api.md#own-store-team-us-06).
 
 ## Notifications (US-57)
 

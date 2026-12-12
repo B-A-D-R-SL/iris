@@ -3,10 +3,17 @@
 
 from django.urls import path
 
+from modules.accounts.api.team_views import StoreTeamMemberView, StoreTeamView
 from modules.accounts.api.views import AcceptInvitationView, CurrentUserView
 
 urlpatterns = [
     path("me/", CurrentUserView.as_view(), name="current-user"),
+    path("store/team/", StoreTeamView.as_view(), name="store-team"),
+    path(
+        "store/team/<uuid:member_id>/",
+        StoreTeamMemberView.as_view(),
+        name="store-team-member",
+    ),
     path(
         "invitations/accept/",
         AcceptInvitationView.as_view(),

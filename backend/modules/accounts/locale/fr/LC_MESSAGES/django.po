@@ -117,3 +117,34 @@ msgstr "Conditions acceptées le"
 
 msgid "Accept the terms of use and the privacy policy."
 msgstr "Acceptez les conditions d'utilisation et la politique de confidentialité."
+
+msgid "Only a store manager can manage their store team."
+msgstr "Seul un gestionnaire de magasin peut gérer l'équipe de son magasin."
+
+msgid "This field is required."
+msgstr "Ce champ est obligatoire."
+
+#, python-format
+msgid "Ensure this field has no more than %(limit_value)s characters."
+msgstr "Assurez-vous que ce champ comporte au plus %(limit_value)s caractères."
+
+msgid "Enter a valid email address."
+msgstr "Entrez une adresse courriel valide."
+
+msgid "Choose store staff or store manager."
+msgstr "Choisissez employé de magasin ou gestionnaire de magasin."
+
+msgid "You are now signed in to another account. Reload the store team."
+msgstr "Vous êtes maintenant connecté à un autre compte. Rechargez l'équipe du magasin."
+
+msgid "Your assigned store changed. Reload the store team."
+msgstr "Votre magasin attitré a changé. Rechargez l'équipe du magasin."
+
+msgid "An invitation for this email address is already pending for this store."
+msgstr "Une invitation pour cette adresse courriel est déjà en attente pour ce magasin."
+
+msgid "Only store staff can be removed from the team."
+msgstr "Seuls les employés de magasin peuvent être retirés de l'équipe."
+
+msgid "This team member does not exist."
+msgstr "Ce membre de l'équipe n'existe pas."
