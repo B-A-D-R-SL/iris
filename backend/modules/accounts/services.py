@@ -232,9 +232,10 @@ def reissue_store_manager_invitation(
             _("No unaccepted store-manager invitation exists."),
             code="invitation_not_pending",
         )
-    Invitation.objects.filter(pk__in=[item.pk for item in previous]).update(
-        expires_at=timezone.now()
-    )
+    now = timezone.now()
+    Invitation.objects.filter(
+        pk__in=[item.pk for item in previous], expires_at__gt=now
+    ).update(expires_at=now)
     return create_invitation(
         email, first_name, last_name, UserRole.STORE_MANAGER, store, invited_by
     )
