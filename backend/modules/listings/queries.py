@@ -206,6 +206,19 @@ def cancellation_details(listing_ids: list[UUID]) -> dict[UUID, str]:
     return dict(rows)
 
 
+def confirmation_details(listing_id: UUID) -> dict[str, Any]:
+    """What the reservation confirmation email shows about a listing (US-42).
+
+    The title, the pickup window, and the store's name and address under the
+    same names as on a browse card. One query.
+    """
+    return dict(
+        Listing.objects.filter(pk=listing_id).values(
+            "title", "pickup_start", "pickup_end", **STORE_EXPRESSIONS
+        )[0]
+    )
+
+
 def pickup_window_of(listing_ref: Any) -> dict[str, Subquery]:
     """The pickup start and end of the listing ``listing_ref`` names, as subqueries.
 

@@ -50,6 +50,8 @@ Own the listings feature boundary within the Iris modular monolith.
 - `queries.open_listing_counts(store_ids, now)`, `queries.open_listing_ids(store_id, now)`
   and `queries.cancellation_details(listing_ids)` (US-14): what a deactivation
   would cancel, and the titles for its emails.
+- `queries.confirmation_details(listing_id)` (US-42): the title, pickup window,
+  and store name and address the reservation confirmation email shows.
 - `queries.pickup_window_of(listing_ref)` (US-48): the listing's
   `pickup_start` and `pickup_end` as subqueries, so reservations can sort a
   household's history by pickup window without reading this module's tables.

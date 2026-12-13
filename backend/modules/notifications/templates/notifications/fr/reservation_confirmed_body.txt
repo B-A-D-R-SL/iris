@@ -1,2 +1,13 @@
 {# AI contribution: 50% or more AI-generated #}
-{% autoescape off %}Votre réservation est confirmée. Connectez-vous à Iris pour consulter votre code de cueillette, le lieu et la plage de cueillette.{% endautoescape %}
+{% autoescape off %}Bonjour,
+
+Votre réservation est confirmée : {{ quantity }} × {{ listing_title }}.
+
+Commerce : {{ store_name }}
+Adresse : {{ store_address }}
+Cueillette : {{ pickup_window }}
+Code de cueillette : {{ pickup_code }}
+
+Présentez ce code au commerce pendant la plage de cueillette. Connectez-vous à Iris pour afficher aussi le code QR.
+
+L’équipe Iris{% endautoescape %}

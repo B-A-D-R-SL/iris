@@ -1,7 +1,7 @@
 # Reservations module
 
 **Owner pair:** Goods
-**Status:** Reservation table added for the SET-18 seed. The browse endpoint (US-36), reserving (US-41), pickup lookup/confirmation (US-44) and the pickup history (US-48) are implemented.
+**Status:** Reservation table added for the SET-18 seed. The browse endpoint (US-36), reserving (US-41) with its confirmation email (US-42), pickup lookup/confirmation (US-44) and the pickup history (US-48) are implemented.
 
 ## Responsibility
 
@@ -30,6 +30,10 @@ indexes `(household, status)` and `(status, listing)`.
   reservation with a new 6-character code (`domain/codes.py`), drawing again
   on a clash. Raises `services.ReservationRefused(code)` with nothing changed.
   Rules BR-RES-006 to BR-RES-010 in `docs/02-requirements/business-rules.md`.
+  It also queues the `reservation_confirmed` email (US-42) to the account that
+  reserved, built by `domain/confirmation.py`: what was reserved, the store's
+  name and address, the pickup window and the code, no personal details. It is
+  sent only if the reservation commits.
 - `queries.lookup_pickup(staff, code, now=...)`: the reservation a typed or
   scanned code names at the staff member's store, as a `Pickup` (first name and
   last initial only). Raises `domain.pickup.PickupRefused` with a code such as
