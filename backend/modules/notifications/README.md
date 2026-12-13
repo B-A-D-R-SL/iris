@@ -62,7 +62,8 @@ household. Reservations sends it to the account that reserved, inside the
 reservation's transaction. The worker writes the window and the address in the
 recipient's language with `domain/pickup_details.py` (Montréal time, "16 h" or
 "4 p.m.", the store's unit as "local" or "unit"), so the queued snapshot holds
-only the raw fields.
+only the raw fields. A time in the hour that happens twice when the clocks go
+back names its zone ("1 h 30 HAE", "1:30 a.m. EST"); every other time stays short.
 Final French/English wording remains subject to the sponsor review recorded in
 [PR #697](https://github.com/B-A-D-R-SL/iris/pull/697#pullrequestreview-5886577453).
 

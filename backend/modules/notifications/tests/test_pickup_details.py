@@ -100,6 +100,51 @@ def test_montreal_time_follows_daylight_saving_and_the_first_is_1er(
     assert format_pickup_window(start, start + timedelta(hours=2), "fr") == expected
 
 
+# Edge case: on 1 November 2026 the clocks go back at 2 h, so 1 h to 2 h happens
+# twice. A time in that hour names its zone; without it, this one-hour window
+# would read "from 1:30 to 1:30".
+@pytest.mark.parametrize(
+    ("language", "expected"),
+    [
+        ("fr", "dimanche 1er novembre 2026, de 1 h 30 HAE à 1 h 30 HNE"),
+        ("en", "Sunday, November 1, 2026, from 1:30 a.m. EDT to 1:30 a.m. EST"),
+    ],
+)
+def test_a_time_that_happens_twice_names_its_zone(language: str, expected: str) -> None:
+    start = _utc("2026-11-01T05:30:00")  # 1:30, still summer time (UTC-4)
+    end = _utc("2026-11-01T06:30:00")  # 1:30 again, standard time (UTC-5)
+    assert format_pickup_window(start, end, language) == expected
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [
+        # Only the end is in the repeated hour.
+        (
+            _utc("2026-11-01T04:00:00"),
+            _utc("2026-11-01T06:00:00"),
+            "dimanche 1er novembre 2026, de 0 h à 1 h HNE",
+        ),
+        # Only the start is; 2 h happens once, so it needs no zone.
+        (
+            _utc("2026-11-01T05:00:00"),
+            _utc("2026-11-01T07:00:00"),
+            "dimanche 1er novembre 2026, de 1 h HAE à 2 h",
+        ),
+        # The same night, outside the repeated hour: the short form stays.
+        (
+            _utc("2026-11-01T04:00:00"),
+            _utc("2026-11-01T04:45:00"),
+            "dimanche 1er novembre 2026, de 0 h à 0 h 45",
+        ),
+    ],
+)
+def test_only_the_time_that_happens_twice_names_its_zone(
+    start: datetime, end: datetime, expected: str
+) -> None:
+    assert format_pickup_window(start, end, "fr") == expected
+
+
 def test_any_offset_is_turned_into_montreal_time() -> None:
     paris = timezone(timedelta(hours=1))
     start = datetime(2026, 12, 12, 22, tzinfo=paris)  # 16:00 in Montréal

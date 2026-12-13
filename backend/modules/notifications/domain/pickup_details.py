@@ -61,6 +61,12 @@ _UNIT_LABELS = {"fr": "local", "en": "unit"}
 _MOMENT_MAX_LENGTH = 40
 # Hours on a 12-hour clock, for English times.
 _HALF_DAY = 12
+# Montréal's zone, by whether summer time applies: written only after a time
+# that happens twice, when the clocks go back (1 h to 2 h on that night).
+_ZONE_LABELS = {
+    "fr": {True: "HAE", False: "HNE"},
+    "en": {True: "EDT", False: "EST"},
+}
 
 
 def _checked(language: str) -> str:
@@ -89,7 +95,12 @@ def _date(moment: datetime, language: str) -> str:
     return f"{day}, {month} {moment.day}, {moment.year}"
 
 
-def _time(moment: datetime, language: str) -> str:
+def _repeated(moment: datetime) -> bool:
+    """True when this Montréal clock time happens twice (the clocks go back)."""
+    return moment.replace(fold=1 - moment.fold).utcoffset() != moment.utcoffset()
+
+
+def _clock(moment: datetime, language: str) -> str:
     """'16 h' or '16 h 30' in French; '4 p.m.', '4:30 p.m.' or '12 a.m.' in English."""
     if language == "fr":
         if moment.minute:
@@ -101,11 +112,23 @@ def _time(moment: datetime, language: str) -> str:
     return f"{hour}{minutes} {suffix}"
 
 
+def _time(moment: datetime, language: str) -> str:
+    """The clock time, with the zone only when that time happens twice that night.
+
+    '1 h 30 HAE' (summer time) or '1 h 30 HNE'; '1:30 a.m. EDT' or '1:30 a.m. EST'.
+    """
+    clock = _clock(moment, language)
+    if not _repeated(moment):
+        return clock
+    return f"{clock} {_ZONE_LABELS[language][bool(moment.dst())]}"
+
+
 def format_pickup_window(start: datetime, end: datetime, language: str) -> str:
     """The pickup window in Montréal time, in French or English.
 
     'samedi 12 décembre 2026, de 16 h à 18 h', or 'Saturday, December 12, 2026,
-    from 4 p.m. to 6 p.m.'. A window that ends on a later day names both days.
+    from 4 p.m. to 6 p.m.'. A window that ends on a later day names both days,
+    and a time in the hour that repeats when the clocks go back names its zone.
     """
     language = _checked(language)
     first = start.astimezone(MONTREAL)
