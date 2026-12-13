@@ -10,16 +10,24 @@ from typing import Any
 from uuid import UUID
 
 from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import ProtectedError, Q
+from django.db.models import ProtectedError, Q, Value
+from django.db.models.functions import Lower
 from django.dispatch import Signal
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from modules.accounts import queries
-from modules.accounts.models import Invitation, User
+from modules.accounts.models import (
+    PENDING_STORE_INVITATION_CODE,
+    PENDING_STORE_INVITATION_CONSTRAINT,
+    PENDING_STORE_INVITATION_MESSAGE,
+    Invitation,
+    User,
+)
 from modules.accounts.roles import UserRole
+from modules.audit import services as audit_services
 from modules.rules import queries as rule_queries
 
 logger = logging.getLogger("iris.accounts")
@@ -67,12 +75,12 @@ def _email_registered() -> ValidationError:
 
 
 def _require_new_email(email: str) -> None:
-    """An invitation can never reset or reactivate an account someone confirmed.
+    """A new-account invitation cannot claim a confirmed or removed account.
 
     An online sign-up nobody confirmed does not hold its email yet (US-02).
     """
     account = queries.account_for_email(email)
-    if account is not None and account.email_confirmed:
+    if account is not None and (account.email_confirmed or account.store_team_removed):
         raise _email_registered()
 
 
@@ -81,7 +89,7 @@ def _replace_unconfirmed_account(email: str) -> None:
     account = queries.account_for_email(email, lock=True)
     if account is None:
         return
-    if queries.email_confirmed_for_update(account.id):
+    if account.store_team_removed or queries.email_confirmed_for_update(account.id):
         raise _email_registered()
     try:
         with transaction.atomic():
@@ -118,7 +126,44 @@ def _invitation_expiry(now: datetime) -> datetime:
         ) from exc
 
 
-def create_invitation(
+class StoreInvitationPending(ValidationError):
+    def __init__(self) -> None:
+        super().__init__(
+            PENDING_STORE_INVITATION_MESSAGE, code=PENDING_STORE_INVITATION_CODE
+        )
+
+
+def _release_expired_store_slot(store_id: UUID, email: str, now: datetime) -> None:
+    Invitation.objects.alias(email_key=Lower("email")).filter(
+        store_id=store_id,
+        email_key=Lower(Value(email)),
+        accepted_at__isnull=True,
+        store_slot_released_at__isnull=True,
+        expires_at__lte=now,
+    ).update(store_slot_released_at=now)
+
+
+def _save_invitation(invitation: Invitation) -> None:
+    try:
+        invitation.full_clean()
+        invitation.save()
+    except ValidationError as exc:
+        errors = getattr(exc, "error_dict", {}).get(NON_FIELD_ERRORS, ())
+        if any(error.code == PENDING_STORE_INVITATION_CODE for error in errors):
+            raise StoreInvitationPending from exc
+        raise
+    except IntegrityError as exc:
+        diagnostic = getattr(exc.__cause__, "diag", None)
+        if (
+            getattr(diagnostic, "constraint_name", None)
+            == PENDING_STORE_INVITATION_CONSTRAINT
+        ):
+            raise StoreInvitationPending from exc
+        raise
+
+
+def _issue_invitation(
+    *,
     email: str,
     first_name: str,
     last_name: str,
@@ -126,14 +171,10 @@ def create_invitation(
     store: Any = None,
     invited_by: User | None = None,
     household_id: UUID | None = None,
+    restoration: User | None = None,
 ) -> str:
-    """Save a recipient assignment and return the raw token only to the caller.
-
-    `household_id` names the walk-in file the accepted account will hold (US-93).
-    """
-    email = User.objects.normalize_email(_identity_text(email, "email")).lower()
-    _require_new_email(email)
     token = secrets.token_urlsafe(32)
+    now = timezone.now()
     invitation = Invitation(
         email=email,
         first_name=_identity_text(first_name, "first_name"),
@@ -143,14 +184,102 @@ def create_invitation(
         invited_by=invited_by,
         household_id=household_id,
         token_hash=sha256(token.encode("utf-8")).hexdigest(),
-        expires_at=_invitation_expiry(timezone.now()),
+        expires_at=_invitation_expiry(now),
+        restoration_user_id=restoration.pk if restoration else None,
+        restoration_removed_at=restoration.store_team_removed_at
+        if restoration
+        else None,
     )
-    invitation.full_clean()
-    invitation.save()
+    if invitation.store_id is not None:
+        _release_expired_store_slot(invitation.store_id, email, now)
+    _save_invitation(invitation)
     transaction.on_commit(
         lambda: logger.info("invitation_created", extra={"event": "invitation_created"})
     )
     return token
+
+
+def _normalize_invitation_email(email: str) -> str:
+    return User.objects.normalize_email(_identity_text(email, "email")).lower()
+
+
+@transaction.atomic
+def create_invitation(
+    email: str,
+    first_name: str,
+    last_name: str,
+    role: str,
+    store: Any = None,
+    invited_by: User | None = None,
+    household_id: UUID | None = None,
+) -> str:
+    """Save a new account assignment and return its token to the caller.
+
+    `household_id` names the walk-in file the accepted account will hold (US-93).
+    """
+    email = _normalize_invitation_email(email)
+    _require_new_email(email)
+    return _issue_invitation(
+        email=email,
+        first_name=first_name,
+        last_name=last_name,
+        role=role,
+        store=store,
+        invited_by=invited_by,
+        household_id=household_id,
+    )
+
+
+@transaction.atomic
+def create_store_team_invitation(
+    *,
+    email: str,
+    first_name: str,
+    last_name: str,
+    role: str,
+    store: Any,
+    invited_by: User,
+) -> str:
+    """Issue a new team assignment or restore an exact same-store staff account."""
+    store_id = getattr(store, "pk", None)
+    if (
+        not isinstance(store_id, UUID)
+        or queries.store_manager_assignment(invited_by.pk, lock=True) != store_id
+    ):
+        raise PermissionDenied(_("Only a store manager can manage their store team."))
+    if role not in queries.STORE_ROLES:
+        raise ValidationError(_("Choose store staff or store manager."))
+    email = _normalize_invitation_email(email)
+    restoration = (
+        queries.removed_store_staff(email, store_id, lock=True)
+        if role == UserRole.STORE_STAFF
+        else None
+    )
+    if restoration is None:
+        _require_new_email(email)
+    elif not queries.email_confirmed_for_update(restoration.pk):
+        raise _email_registered()
+    if restoration is not None:
+        first_name = restoration.first_name or first_name
+        last_name = restoration.last_name or last_name
+    return _issue_invitation(
+        email=email,
+        first_name=first_name,
+        last_name=last_name,
+        role=role,
+        store=store,
+        invited_by=invited_by,
+        restoration=restoration,
+    )
+
+
+def record_invitation_delivery(token: str, email_log_id: UUID) -> UUID:
+    """Associate the queued message with its exact issued link, without saving the token."""
+    token_hash = sha256(token.encode("utf-8")).hexdigest()
+    invitation = Invitation.objects.only("id").get(token_hash=token_hash)
+    invitation.delivery_log_id = email_log_id
+    invitation.save(update_fields=["delivery_log_id"])
+    return invitation.pk
 
 
 @transaction.atomic
@@ -177,9 +306,10 @@ def reissue_store_manager_invitation(
             _("No unaccepted store-manager invitation exists."),
             code="invitation_not_pending",
         )
-    Invitation.objects.filter(pk__in=[item.pk for item in previous]).update(
-        expires_at=timezone.now()
-    )
+    now = timezone.now()
+    Invitation.objects.filter(
+        pk__in=[item.pk for item in previous], expires_at__gt=now
+    ).update(expires_at=now)
     return create_invitation(
         email, first_name, last_name, UserRole.STORE_MANAGER, store, invited_by
     )
@@ -252,6 +382,17 @@ def _locked_invitation(token: str) -> Invitation:
     return invitation
 
 
+def _validate_invitation_password(password: str, user: User) -> None:
+    if not isinstance(password, str) or not password.strip():
+        raise ValidationError(
+            {"password": ValidationError(_("Enter a password."), code="required")}
+        )
+    try:
+        validate_password(password, user=user)
+    except ValidationError as exc:
+        raise ValidationError({"password": exc.error_list}) from exc
+
+
 def _create_invited_user(invitation: Invitation, password: str) -> User:
     """Validate against recipient attributes, then rely on database email uniqueness."""
     values: dict[str, Any] = {
@@ -262,14 +403,7 @@ def _create_invited_user(invitation: Invitation, password: str) -> User:
         "store_id": invitation.store_id,
         "is_active": True,
     }
-    if not isinstance(password, str) or not password.strip():
-        raise ValidationError(
-            {"password": ValidationError(_("Enter a password."), code="required")}
-        )
-    try:
-        validate_password(password, user=User(**values))
-    except ValidationError as exc:
-        raise ValidationError({"password": exc.error_list}) from exc
+    _validate_invitation_password(password, User(**values))
     try:
         with transaction.atomic():
             return User.objects.create_user(password=password, **values)
@@ -283,9 +417,26 @@ def _create_invited_user(invitation: Invitation, password: str) -> User:
         raise _email_registered() from exc
 
 
+def _restore_invited_user(invitation: Invitation, password: str) -> User:
+    recipient = queries.restoration_recipient(invitation, lock=True)
+    if recipient is None or not queries.email_confirmed_for_update(recipient.pk):
+        raise ValidationError(
+            _("This invitation link is invalid."), code="invitation_invalid"
+        )
+    _validate_invitation_password(password, recipient)
+    recipient.set_password(password)
+    recipient.is_active = True
+    recipient.store_team_removed_at = None
+    recipient.save(
+        update_fields=["password", "is_active", "store_team_removed_at", "updated_at"]
+    )
+    audit_services.record(recipient, "reactivate", "user", recipient.pk, {})
+    return recipient
+
+
 @transaction.atomic
 def accept_invitation(token: str, password: str) -> User:
-    """Create the new account and consume the token in one locked transaction."""
+    """Create or restore the assigned account and consume the token atomically."""
     invitation = _locked_invitation(token)
     if invitation.accepted_at is not None:
         raise ValidationError(
@@ -296,8 +447,11 @@ def accept_invitation(token: str, password: str) -> User:
         raise ValidationError(
             _("This invitation link has expired."), code="invitation_expired"
         )
-    _replace_unconfirmed_account(invitation.email)
-    user = _create_invited_user(invitation, password)
+    if invitation.restoration_user_id is not None:
+        user = _restore_invited_user(invitation, password)
+    else:
+        _replace_unconfirmed_account(invitation.email)
+        user = _create_invited_user(invitation, password)
     invitation.accepted_at = now
     invitation.save(update_fields=["accepted_at"])
     if invitation.household_id is not None:

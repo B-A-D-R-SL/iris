@@ -24,8 +24,8 @@ export interface paths {
   };
   "/api/invitations/accept/": {
     /**
-     * Accept an invitation and create a new account
-     * @description Public token-authorized action. Creates a new account without signing in or replacing an existing browser session.
+     * Accept an invitation and set an account password
+     * @description Public token-authorized action. Creates a new account or restores access for the staff account named by a restoration invitation. Acceptance leaves browser sign-in state alone.
      */
     post: operations["invitations_accept"];
   };
@@ -244,6 +244,19 @@ export interface paths {
     get: operations["store_profile_retrieve"];
     patch: operations["store_profile_partial_update"];
   };
+  "/api/store/team/": {
+    get: operations["store_team_retrieve"];
+    post: operations["store_team_invite"];
+  };
+  "/api/store/team/{member_id}/": {
+    delete: operations["store_team_member_remove"];
+  };
+  "/api/store/team/invitations/{invitation_id}/": {
+    delete: operations["store_team_invitation_cancel"];
+  };
+  "/api/store/team/invitations/{invitation_id}/resend/": {
+    post: operations["store_team_invitation_resend"];
+  };
 }
 
 export type webhooks = Record<string, never>;
@@ -389,6 +402,7 @@ export interface components {
      */
     ChannelEnum: "online" | "walk_in";
     CurrentUser: {
+      can_manage_store_team: boolean;
       /** Format: uuid */
       id: string;
       language: components["schemas"]["LanguageEnum"];
@@ -1207,6 +1221,69 @@ export interface components {
     StoreStatusChange: {
       reason: string;
     };
+    StoreTeam: {
+      invitable_roles: components["schemas"]["StoreTeamRoleEnum"][];
+      members: components["schemas"]["StoreTeamMember"][];
+      pending_invitations: components["schemas"]["StoreTeamPendingInvitation"][];
+      /** Format: uuid */
+      store_id: string;
+    };
+    /**
+     * @description * `pending` - pending
+     * * `sent` - sent
+     * * `failed` - failed
+     * * `unknown` - unknown
+     * @enum {string}
+     */
+    StoreTeamDeliveryEnum: "pending" | "sent" | "failed" | "unknown";
+    /**
+     * @description * `pending` - pending
+     * * `failed` - failed
+     * @enum {string}
+     */
+    StoreTeamInitialDeliveryEnum: "pending" | "failed";
+    /** @description Refuse fields the endpoint does not accept instead of silently ignoring them. */
+    StoreTeamInvitation: {
+      /** Format: email */
+      email: string;
+      first_name: string;
+      language?: components["schemas"]["LanguageEnum"];
+      last_name: string;
+      role: components["schemas"]["StoreTeamRoleEnum"];
+    };
+    StoreTeamInvitationCreated: {
+      created: boolean;
+      delivery: components["schemas"]["StoreTeamInitialDeliveryEnum"];
+    };
+    StoreTeamMember: {
+      can_remove: boolean;
+      /** Format: email */
+      email: string;
+      first_name: string;
+      /** Format: uuid */
+      id: string;
+      last_name: string;
+      role: components["schemas"]["StoreTeamRoleEnum"];
+    };
+    StoreTeamPendingInvitation: {
+      delivery: components["schemas"]["StoreTeamDeliveryEnum"];
+      /** Format: email */
+      email: string;
+      /** Format: date-time */
+      expires_at: string;
+      first_name: string;
+      /** Format: uuid */
+      id: string;
+      language: components["schemas"]["LanguageEnum"];
+      last_name: string;
+      role: components["schemas"]["StoreTeamRoleEnum"];
+    };
+    /**
+     * @description * `store_staff` - store_staff
+     * * `store_manager` - store_manager
+     * @enum {string}
+     */
+    StoreTeamRoleEnum: "store_staff" | "store_manager";
     /** @description What the applicant gets back; no personal data is echoed. */
     SubmittedPartnerApplication: {
       /** Format: date-time */
@@ -1450,8 +1527,8 @@ export interface operations {
     };
   };
   /**
-   * Accept an invitation and create a new account
-   * @description Public token-authorized action. Creates a new account without signing in or replacing an existing browser session.
+   * Accept an invitation and set an account password
+   * @description Public token-authorized action. Creates a new account or restores access for the staff account named by a restoration invitation. Acceptance leaves browser sign-in state alone.
    */
   invitations_accept: {
     requestBody: {
@@ -2800,6 +2877,255 @@ export interface operations {
       409: {
         content: {
           "application/json": components["schemas"]["PartnerApplicationError"];
+        };
+      };
+    };
+  };
+  store_team_retrieve: {
+    parameters: {
+      header?: {
+        /** @description Account captured with the team. Invalid UUID returns 400, mismatch returns 409. */
+        "X-Account-Id"?: string;
+        /** @description Store captured with the team. Invalid UUID returns 400, reassignment returns 409. */
+        "X-Store-Id"?: string;
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": components["schemas"]["StoreTeam"];
+        };
+      };
+      400: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      401: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      403: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      404: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      409: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      503: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+    };
+  };
+  store_team_invite: {
+    parameters: {
+      header?: {
+        /** @description Account captured with the team. Invalid UUID returns 400, mismatch returns 409. */
+        "X-Account-Id"?: string;
+        /** @description Store captured with the team. Invalid UUID returns 400, reassignment returns 409. */
+        "X-Store-Id"?: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StoreTeamInvitation"];
+        "application/x-www-form-urlencoded": components["schemas"]["StoreTeamInvitation"];
+        "multipart/form-data": components["schemas"]["StoreTeamInvitation"];
+      };
+    };
+    responses: {
+      201: {
+        content: {
+          "application/json": components["schemas"]["StoreTeamInvitationCreated"];
+        };
+      };
+      400: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      401: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      403: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      404: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      409: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      503: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+    };
+  };
+  store_team_member_remove: {
+    parameters: {
+      header?: {
+        /** @description Account captured with the team. Invalid UUID returns 400, mismatch returns 409. */
+        "X-Account-Id"?: string;
+        /** @description Store captured with the team. Invalid UUID returns 400, reassignment returns 409. */
+        "X-Store-Id"?: string;
+      };
+      path: {
+        member_id: string;
+      };
+    };
+    responses: {
+      /** @description No response body */
+      204: {
+        content: never;
+      };
+      400: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      401: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      403: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      404: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      409: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      503: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+    };
+  };
+  store_team_invitation_cancel: {
+    parameters: {
+      header?: {
+        /** @description Account captured with the team. Invalid UUID returns 400, mismatch returns 409. */
+        "X-Account-Id"?: string;
+        /** @description Store captured with the team. Invalid UUID returns 400, reassignment returns 409. */
+        "X-Store-Id"?: string;
+      };
+      path: {
+        invitation_id: string;
+      };
+    };
+    responses: {
+      /** @description No response body */
+      204: {
+        content: never;
+      };
+      400: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      401: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      403: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      404: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      409: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      503: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+    };
+  };
+  store_team_invitation_resend: {
+    parameters: {
+      header?: {
+        /** @description Account captured with the team. Invalid UUID returns 400, mismatch returns 409. */
+        "X-Account-Id"?: string;
+        /** @description Store captured with the team. Invalid UUID returns 400, reassignment returns 409. */
+        "X-Store-Id"?: string;
+      };
+      path: {
+        invitation_id: string;
+      };
+    };
+    responses: {
+      201: {
+        content: {
+          "application/json": components["schemas"]["StoreTeamInvitationCreated"];
+        };
+      };
+      400: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      401: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      403: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      404: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      409: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
+        };
+      };
+      503: {
+        content: {
+          "application/json": components["schemas"]["InvitationError"];
         };
       };
     };

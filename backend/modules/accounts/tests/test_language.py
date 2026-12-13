@@ -56,6 +56,7 @@ def test_every_role_saves_its_language_through_the_api_and_database(role: str) -
         "role": role,
         "store": str(user.store_id) if user.store_id else None,
         "language": "en",
+        "can_manage_store_team": role == UserRole.STORE_MANAGER,
     }
     assert saved_language(user) == "en"
 

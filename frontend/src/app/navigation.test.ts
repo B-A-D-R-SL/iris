@@ -30,6 +30,15 @@ describe("navFor follows the permission matrix (business-rules.md)", () => {
       "/store/profile",
     ]);
   });
+
+  it("shows Team according to the API capability", () => {
+    expect(paths(navFor("store", "store_manager", { can_manage_store_team: false }))).not.toContain(
+      "/store/team",
+    );
+    expect(paths(navFor("store", "store_staff", { can_manage_store_team: true }))).toContain(
+      "/store/team",
+    );
+  });
 });
 
 describe("navigation for staff and unsupported screens", () => {

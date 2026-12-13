@@ -11,6 +11,12 @@ from django.utils.translation import gettext_lazy as _
 from modules.accounts.queries import STORE_ROLES
 from modules.accounts.roles import UserRole
 
+PENDING_STORE_INVITATION_CONSTRAINT = "accounts_invitation_pending_store_email"
+PENDING_STORE_INVITATION_CODE = "invitation_pending"
+PENDING_STORE_INVITATION_MESSAGE = _(
+    "An invitation for this email address is already pending for this store."
+)
+
 
 class UserManager(BaseUserManager["User"]):
     def get_by_natural_key(self, email: str | None) -> "User":
@@ -81,6 +87,7 @@ class User(AbstractUser):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    store_team_removed_at = models.DateTimeField(null=True, blank=True)
     # US-02: when an online applicant accepted the terms and privacy policy.
     terms_accepted_at = models.DateTimeField(
         _("Terms accepted at"), null=True, blank=True
@@ -104,7 +111,7 @@ class User(AbstractUser):
 
 
 class Invitation(models.Model):
-    """A hashed, expiring link that can create exactly one new account."""
+    """A single-use link with a fixed new account assignment or restoration."""
 
     id = models.UUIDField(_("ID"), primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(_("Email address"))
@@ -132,6 +139,13 @@ class Invitation(models.Model):
     token_hash = models.CharField(_("Token hash"), max_length=64, unique=True)
     expires_at = models.DateTimeField(_("Expires at"))
     accepted_at = models.DateTimeField(_("Accepted at"), null=True, blank=True)
+    # Expired rows release their reservation when the same store and email are issued again.
+    store_slot_released_at = models.DateTimeField(null=True, blank=True)
+    # Tie restoration to one account and one removal, even if that account is later deleted.
+    restoration_user_id = models.UUIDField(null=True, blank=True)
+    restoration_removed_at = models.DateTimeField(null=True, blank=True)
+    # Notifications owns the delivery record and exposes status by identifier.
+    delivery_log_id = models.UUIDField(null=True, blank=True)
     invited_by = models.ForeignKey(
         "accounts.User",
         verbose_name=_("Invited by"),
@@ -149,5 +163,36 @@ class Invitation(models.Model):
                 condition=models.Q(store__isnull=False)
                 | ~models.Q(role__in=list(STORE_ROLES)),
                 name="accounts_invitation_store_required_for_store_roles",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(store_slot_released_at__isnull=True)
+                | models.Q(expires_at__lte=models.F("store_slot_released_at")),
+                name="accounts_invitation_release_after_expiry",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    restoration_user_id__isnull=True,
+                    restoration_removed_at__isnull=True,
+                )
+                | models.Q(
+                    restoration_user_id__isnull=False,
+                    restoration_removed_at__isnull=False,
+                    store__isnull=False,
+                    household__isnull=True,
+                    role=UserRole.STORE_STAFF,
+                ),
+                name="accounts_invitation_valid_team_restoration",
+            ),
+            models.UniqueConstraint(
+                models.F("store"),
+                Lower("email"),
+                condition=models.Q(
+                    store__isnull=False,
+                    accepted_at__isnull=True,
+                    store_slot_released_at__isnull=True,
+                ),
+                name=PENDING_STORE_INVITATION_CONSTRAINT,
+                violation_error_code=PENDING_STORE_INVITATION_CODE,
+                violation_error_message=PENDING_STORE_INVITATION_MESSAGE,
             ),
         ]

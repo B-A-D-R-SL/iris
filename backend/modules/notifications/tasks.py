@@ -15,6 +15,7 @@ from adapters.mailer.base import Mailer, MailerError
 from adapters.mailer.factory import get_mailer
 from modules.accounts import queries as account_queries
 from modules.notifications.models import EmailLog
+from modules.notifications.outcomes import CONFIGURATION_INVALID
 from modules.notifications.rendering import INVITATION_TEMPLATE_KEYS, render
 from modules.rules import queries as rule_queries
 
@@ -99,7 +100,7 @@ def _deliver(
         except Exception:  # noqa: BLE001 - configuration exceptions may contain context.
             _failure(
                 email_log,
-                "email_configuration_invalid",
+                CONFIGURATION_INVALID,
                 retryable=False,
                 retries=0,
                 job_attempts=job_attempts,
@@ -130,7 +131,7 @@ def _deliver(
             )
             email_log.attempts += 1
     if message is None:
-        raise DeliveryFailure("email_configuration_invalid", retryable=False)
+        raise DeliveryFailure(CONFIGURATION_INVALID, retryable=False)
     try:
         if (
             mailer.send(
@@ -233,7 +234,7 @@ def send_household_status_email(email: str, subject: str, body: str) -> None:
     try:
         delays = rule_queries.notification_policy()["retry_delays_seconds"]
     except Exception:  # noqa: BLE001 - only safe configuration failures reach diagnostics.
-        raise DeliveryFailure("email_configuration_invalid", retryable=False) from None
+        raise DeliveryFailure(CONFIGURATION_INVALID, retryable=False) from None
     try:
         deliver_household_status_email(get_mailer(), email, subject, body)
     except DeliveryFailure as exc:

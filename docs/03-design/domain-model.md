@@ -123,14 +123,20 @@ Approval creates the store and invitation, updates the application, and records 
 
 The invitation email is sent after the transaction commits.
 
-Acceptance creates a new active user with the invited identity, role and optional store assignment. An existing active or inactive account with the same confirmed sign-in email is refused case-insensitively; acceptance never overwrites it or switches the browser session. An online account whose sign-in email nobody confirmed is replaced instead, unless records it holds block its deletion (BR-SIGNUP-005).
+Standard acceptance creates a new active user with the invited identity, role
+and optional store assignment. It refuses a confirmed sign-in email already in
+use. An unconfirmed online sign-up can be replaced under BR-SIGNUP-005.
+Store-team restoration reactivates the exact same-store staff account and sets a
+new password after verifying the prior removal. Acceptance keeps the browser's
+existing sign-in state.
 
 The invitation's expiry is saved when issued, using the active lifetime rule
 (seven days by default). Later rule versions apply only to new invitations.
 US-04's acceptance page (#431), partner approval (US-13), walk-in setup email
-(US-18) and shared queued delivery (US-57) are implemented. Staff/team issuing
-screens remain US-05/US-06. Walk-in household account linking is implemented by
-US-93 (#704).
+(US-18) and shared queued delivery (US-57) are implemented. US-06 adds the
+own-store team invitation screen and removes staff access by deactivating the
+account while retaining its store assignment. US-05 covers admin invitations.
+Walk-in household account linking is implemented by US-93 (#704).
 
 ## Confirmed business rules
 
