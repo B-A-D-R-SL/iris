@@ -41,10 +41,12 @@ server allows it; "–" means it refuses it.
 | Decide partner applications | `/api/staff/partner-applications/` (`IsActiveAdmin`, stores) | Yes | – | – | – | – | – | `/staff/partners`: `RequireRole` admin |
 | Edit, deactivate, reactivate stores | `/api/staff/stores/` (`IsStoreAdmin`, stores) | Yes | – | – | – | – | – | `/staff/stores`, `/staff/stores/:id`: `RequireRole` admin |
 | Read and edit own store profile (US-15, Release 2) | `GET/PATCH /api/store/profile/` (`IsStoreManager`, stores) | – | – | Yes | – | – | – | `/store/profile`: `RequireRole` store manager only |
+| Manage own store team (US-06, Release 2) | `/api/store/team/` and its member and invitation routes (accounts) | – | – | Yes | – | – | – | `/store/team`: `can_manage_store_team` from `/api/me/` |
 | Create and edit categories | `/api/staff/categories/` (`IsActiveAdmin`, categories) | Yes | – | – | – | – | – | `/staff/categories`: `RequireRole` admin |
 | Search the audit log | `/api/staff/audit/` (`IsAuditAdmin`) | Yes | – | – | – | – | – | `/staff/audit`: `RequireRole` admin |
 | Post a listing (own store only) | `/api/store/listings/`, `/api/store/listings/categories/` (`IsStorePoster`) | – | – | Yes | Yes | – | – | `/store/listings/new`: `RequireRole` store (SM, SS) |
 | Look up and confirm a pickup (own store only) | `/api/store/pickups/` (`IsPickupStaff`) | – | – | Yes | Yes | – | – | `/store/confirm`: `RequireRole` store |
+| See my file status and expiry | `GET /api/households/me/` (`IsActiveBeneficiary`; the household the account holds) | – | – | – | – | Yes | – | `/home`: `RequireRole` household (B) |
 | Browse listings | `GET /api/listings/` (`IsBeneficiary` + linked approved, unexpired household) | – | – | – | – | Yes | – | `/listings`, `/listings/:id`: `RequireRole` household (B) |
 | Reserve | `POST /api/reservations/` (`IsBeneficiary` + linked approved, unexpired household) | – | – | – | – | Yes | – | from `/listings/:id` |
 | See my reservations and pickup history | `GET /api/reservations/me/` (`IsBeneficiary`; the household the account holds, any file status) | – | – | – | – | Yes | – | `/reservations`: `RequireRole` household (B) |
@@ -73,8 +75,8 @@ Notes:
   `frontend/src/app/routes/*.tsx`, `frontend/src/app/RequireRole.tsx` and
   `frontend/src/app/RequireHouseholdSearch.tsx`, and the menus in
   `frontend/src/app/navigation.ts`.
-- Planned, not built: admin invites staff (US-05), manager invites store staff
-  (US-06), today's pickups (US-38), reserve on someone's behalf (US-47), rule
+- Planned, not built: admin invites staff (US-05), today's pickups (US-38),
+  reserve on someone's behalf (US-47), rule
   settings screens (US-69), staff two-factor sign-in (US-09).
 
 ## Shared household access (US-63)
@@ -101,7 +103,7 @@ logging belong to an agreed audit/privacy policy.
 | --- | --- |
 | BR-INV-001 | Set an invitation's expiry from the active `invitations.expires_after_days` RuleSet, initially **7 days** *(setting)*. The saved expiry is exclusive and later rule versions affect only newly created invitations. Missing or unusable configuration prevents invitation creation. |
 | BR-INV-002 | A valid invitation can be accepted once. Create the user and record acceptance atomically; failed validation does not consume the token. Concurrent acceptance cannot create or overwrite multiple accounts. |
-| BR-INV-003 | Invitations create new active accounts only. Refuse an email already registered to any active or inactive account whose sign-in email is confirmed, case-insensitively, both when issuing and when accepting. An online account whose sign-in email nobody confirmed is replaced on acceptance instead, unless records it holds block its deletion (BR-SIGNUP-005). The invitation supplies the new account's identity, role and optional store. |
+| BR-INV-003 | Standard invitations create new active accounts. Refuse an email already registered to any active or inactive account whose sign-in email is confirmed, case-insensitively, both when issuing and when accepting. An online account whose sign-in email nobody confirmed is replaced on acceptance, unless records it holds block its deletion (BR-SIGNUP-005). The invitation supplies the new account's identity, role and optional store. A store-team restoration invitation follows BR-TEAM-002. |
 
 Sources: [US-04 #428](https://github.com/B-A-D-R-SL/iris/issues/428),
 [task #430](https://github.com/B-A-D-R-SL/iris/issues/430), and Leon's
@@ -260,6 +262,13 @@ Open statuses: `submitted`, `review_required`, `awaiting_visit`,
 `approved`, `renewal_needed`, and `suspended`. A missing or future expiry does not
 exclude a file.
 
+## Household home (US-27)
+
+| Rule ID | Business rule |
+| --- | --- |
+| BR-HH-HOME-001 | Only an active beneficiary can see the status and expiry of their own linked, non-anonymized file. The signed-in session identifies the holder. The response contains only status, expiry, days left, the banner flag and refresh timing. |
+| BR-HH-HOME-002 | Days left are Montréal calendar days, never below zero. A current approval shows a renewal banner once days left is at or below the active `file_validity.renewal_banner_days` value (default 30). A file with no expiry has no countdown. A missing or invalid banner setting leaves the file summary visible and hides the banner. An approval that reaches its expiry displays `renewal_needed` without changing its stored status. When visible, Home refreshes at the next countdown day. For a current approval it refreshes sooner if the approval expires or a scheduled `file_validity` rule takes effect. |
+
 ## Household suspension (US-32)
 
 | Rule ID | Business rule |
@@ -291,6 +300,18 @@ contact-only PATCH preserves existing unset or notes-only hours; the profile
 screen requires a valid weekly schedule for its first save. See the
 [store form](forms-and-fields.md#manager-store-profile-us-15) and
 [profile API](../03-design/api.md#own-store-profile-us-15).
+
+## Own store team (US-06, Release 2)
+
+| Rule ID | Business rule |
+| --- | --- |
+| BR-TEAM-001 | An active manager with an assigned store can see its active team and invite `store_staff` and `store_manager` accounts for it. The server resolves the store from the account and supplies team availability and allowed invitation roles. A request with stale account or store preconditions is refused. Store activation is separate from team access. |
+| BR-TEAM-002 | A manager can remove `store_staff` accounts from the same store. Removal disables sign-in and existing sessions. Repeating it creates no extra audit event. A manager at the same store can restore a removed staff account by inviting its confirmed email as `store_staff`. Acceptance checks the account and the specific removal, sets a new password, and preserves the identity, role, store assignment and history. Previous sessions stay invalid. Managers cannot remove an active manager. |
+| BR-TEAM-003 | The database reserves one unaccepted invitation per store and case-insensitive email. Managers can see, resend or cancel unaccepted, unexpired invitations issued through their team's workflow. Resend invalidates the earlier link and issues a new one. Cancel invalidates the link without issuing a replacement. Partner onboarding links remain operator-managed. Expiry frees the slot on the next issuance. A recorded terminal failure before transport also permits a fresh submission for that email. |
+| BR-TEAM-004 | Issuing, resending and cancelling a team invitation records its ID and invited role in the audit log. Removing or restoring staff records an audit event. The manager can choose the invitation language, which defaults to their saved preference. The shared delivery service schedules mail after commit and supplies delivery status to the team screen (BR-NOTIF-002 and BR-NOTIF-003). Audit metadata and operational logs contain no recipient address, token or invitation URL. |
+
+See [US-06 #433](https://github.com/B-A-D-R-SL/iris/issues/433) and the
+[team API](../03-design/api.md#own-store-team-us-06).
 
 ## Notifications (US-57)
 

@@ -160,7 +160,8 @@ Admins list, add and edit categories through
 - Admin screen: every category, active or not, with add, edit,
   deactivate and reactivate.
 - `useCategoryActions.ts` holds the dialog state and the
-  deactivate/reactivate request; `CategoryTable.tsx`,
+  deactivate/reactivate request; `useCategorySave.ts` holds the
+  add/edit form and its save request; `CategoryTable.tsx`,
   `CategoryDialog.tsx` and `DeactivateCategoryModal.tsx` draw the
   table and the dialogs.
 - Handles loading, empty results, and errors.

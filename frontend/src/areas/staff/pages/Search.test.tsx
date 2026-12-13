@@ -290,7 +290,7 @@ describe("staff household search permissions", () => {
       await screen.findByRole("heading", {
         name:
           role === "beneficiary"
-            ? "Offres"
+            ? "Accueil"
             : role === "signed-out"
               ? "Connexion"
               : "Publier une offre",

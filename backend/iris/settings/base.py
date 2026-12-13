@@ -174,6 +174,11 @@ SPECTACULAR_SETTINGS = {
         "AccountLinkReasonEnum": "modules.households.account_link_queries.REASONS",
         # US-48: one reservation status type for the pickup and history screens.
         "ReservationStatusEnum": "modules.reservations.models.ReservationStatus",
+        # US-06: team roles are a subset of the account roles.
+        "RoleEnum": "modules.accounts.roles.UserRole",
+        "StoreTeamRoleEnum": "modules.accounts.team_services.TEAM_ROLES",
+        "StoreTeamDeliveryEnum": "modules.accounts.team_services.DELIVERY_STATES",
+        "StoreTeamInitialDeliveryEnum": "modules.accounts.team_services.INITIAL_DELIVERY_STATES",
     },
     # Document the Django health view without changing its authentication or behavior.
     "APPEND_PATHS": {

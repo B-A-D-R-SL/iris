@@ -39,6 +39,8 @@
       "unit": "Apartment / unit",
       "city": "City",
       "province": "Province",
+      "provinceCode": "QC",
+      "cityLine": "{{city}} ({{province}}) {{postalCode}}",
       "postalCode": "Postal code"
     },
     "registrationMembers": {
@@ -154,6 +156,20 @@
       "resendHelp": "Use it if the email didn't arrive or the link expired. The previous link will stop working.",
       "resent": "A new invitation was sent. The previous link no longer works.",
       "failed": "The request failed. Try again."
+    },
+    "home": {
+      "file": "My household file",
+      "status": "File status",
+      "expiry": "Expiry date: {{date}}",
+      "daysLeftOne": "{{count}} day left",
+      "daysLeftOther": "{{count}} days left",
+      "noExpiry": "No expiry date has been set.",
+      "noApprovedExpiry": "No expiry date is on file. Contact B.A.D.R. to check whether your file is current.",
+      "noFile": "No household file linked",
+      "noFileDescription": "If you registered in person, contact B.A.D.R. to link your file.",
+      "renewalTitle": "Your file expires soon",
+      "renewalUnavailable": "Online renewal is coming later.",
+      "renew": "Renew"
     },
     "browse": {
       "filters": "Filters",

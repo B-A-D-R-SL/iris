@@ -68,6 +68,17 @@ function sent(fetchMock: ReturnType<typeof mockApi>, method: string) {
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
+/** Opens "Ajouter une catégorie" and fills every field with values the form accepts. */
+async function openFilledAddDialog() {
+  await userEvent.click(button("Ajouter une catégorie"));
+  const dialog = await screen.findByRole("dialog", { name: "Ajouter une catégorie" });
+  await userEvent.type(within(dialog).getByLabelText("Code"), "pet_food");
+  await userEvent.type(within(dialog).getByLabelText("Nom en français"), "Animaux");
+  await userEvent.type(within(dialog).getByLabelText("Nom en anglais"), "Pets");
+  await userEvent.type(within(dialog).getByLabelText(/Valeur par défaut/), "6");
+  return dialog;
+}
+
 describe("CategoriesPage", () => {
   it("lists active and inactive categories in French by default", async () => {
     mockApi();
@@ -202,6 +213,75 @@ describe("CategoriesPage", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
 
     expect(await within(dialog).findByText("Entrez une valeur de 0 à 100000 cents.")).toBeVisible();
+  });
+
+  it("shows a refusal that no field can hold at the top of the dialog, keeping what was typed", async () => {
+    mockApi({
+      create: () =>
+        Response.json(
+          {
+            code: "validation_error",
+            message: "Vérifiez les champs indiqués.",
+            fields: { non_field_errors: ["Ce code est réservé."] },
+          },
+          { status: 400 },
+        ),
+    });
+    renderWithProviders(<CategoriesPage />);
+    await screen.findByText("Boulangerie");
+
+    const dialog = await openFilledAddDialog();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+
+    expect(await within(dialog).findByText("Ce code est réservé.")).toBeVisible();
+    expect(within(dialog).getByText("La modification n'a pas été enregistrée")).toBeVisible();
+    expect(within(dialog).getByLabelText("Code")).toHaveValue("pet_food");
+  });
+
+  it.each([
+    {
+      reply: () =>
+        Response.json(
+          { code: "conflict", message: "Ce code existe déjà.", fields: {} },
+          { status: 409 },
+        ),
+      shown: "Ce code existe déjà.",
+    },
+    {
+      reply: () => new Response("", { status: 500 }),
+      shown: "Le serveur a refusé la modification. Réessayez.",
+    },
+  ])(
+    "shows a non-400 refusal in the dialog: the server's message, or $shown",
+    async ({ reply, shown }) => {
+      mockApi({ create: reply });
+      renderWithProviders(<CategoriesPage />);
+      await screen.findByText("Boulangerie");
+
+      const dialog = await openFilledAddDialog();
+      await userEvent.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+
+      expect(await within(dialog).findByText(shown)).toBeVisible();
+      expect(within(dialog).getByText("La modification n'a pas été enregistrée")).toBeVisible();
+      expect(within(dialog).getByLabelText("Code")).toHaveValue("pet_food");
+    },
+  );
+
+  it("explains in the dialog when a save cannot reach the server", async () => {
+    const fetchMock = mockApi();
+    renderWithProviders(<CategoriesPage />);
+    await screen.findByText("Boulangerie");
+
+    const dialog = await openFilledAddDialog();
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+
+    expect(
+      await within(dialog).findByText(
+        "Impossible de joindre le serveur. Vérifiez la connexion, puis réessayez.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("dialog", { name: "Ajouter une catégorie" })).toBeVisible();
   });
 
   it("edits a category without changing its code", async () => {

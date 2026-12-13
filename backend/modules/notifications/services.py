@@ -2,9 +2,9 @@
 """Public, transaction-aware interface to the email delivery queue."""
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from functools import partial
-from typing import Any, cast
+from typing import Any, Literal, cast
 from uuid import UUID
 
 from django.conf import settings
@@ -15,11 +15,20 @@ from django.utils import timezone
 from procrastinate.types import JSONDict
 
 from modules.notifications.models import EmailLog
+from modules.notifications.outcomes import (
+    CONFIGURATION_INVALID,
+    DELIVERY_OUTCOME_UNKNOWN,
+    PRE_TRANSPORT_ERRORS,
+    QUEUE_UNAVAILABLE,
+    RECIPIENT_INVALID,
+    RULES_UNAVAILABLE,
+)
 from modules.notifications.rendering import TEMPLATE_KEYS, validate_context
 from modules.notifications.tasks import send_email
 from modules.rules import queries as rule_queries
 
 logger = logging.getLogger("iris.notifications")
+type DeliveryStatus = Literal["pending", "sent", "failed", "unknown"]
 
 
 def fail_interrupted_delivery(email_log_id: object) -> None:
@@ -36,7 +45,7 @@ def fail_interrupted_delivery(email_log_id: object) -> None:
         raise ValueError("invalid_email_log_id") from None
     changed = EmailLog.objects.filter(pk=log_id, status=EmailLog.Status.SENDING).update(
         status=EmailLog.Status.FAILED,
-        error="delivery_outcome_unknown",
+        error=DELIVERY_OUTCOME_UNKNOWN,
         updated_at=timezone.now(),
     )
     if changed:
@@ -44,6 +53,36 @@ def fail_interrupted_delivery(email_log_id: object) -> None:
             "email_delivery_outcome_unknown",
             extra={"event": "email_delivery_outcome_unknown"},
         )
+
+
+def delivery_failed_before_transport(email_log_id: UUID) -> bool:
+    """Report a terminal failure that permits replacing the undelivered link."""
+    return EmailLog.objects.filter(
+        pk=email_log_id,
+        status=EmailLog.Status.FAILED,
+        attempts=0,
+        error__in=PRE_TRANSPORT_ERRORS,
+    ).exists()
+
+
+def _delivery_status(status: str, error: str) -> DeliveryStatus:
+    if error == DELIVERY_OUTCOME_UNKNOWN:
+        return "unknown"
+    if status == EmailLog.Status.FAILED:
+        return "failed"
+    if status == EmailLog.Status.SENT:
+        return "sent"
+    return "pending"
+
+
+def delivery_details(ids: Iterable[UUID]) -> dict[UUID, tuple[DeliveryStatus, str]]:
+    """Return only delivery state and language for a caller's message IDs."""
+    return {
+        log_id: (_delivery_status(status, error), language)
+        for log_id, status, error, language in EmailLog.objects.filter(pk__in=ids)
+        .order_by()
+        .values_list("id", "status", "error", "language")
+    }
 
 
 def _enqueue(
@@ -59,9 +98,13 @@ def _enqueue(
         send_email.configure(lock=f"email:{email_log_id}").defer(**arguments)
     except Exception:  # noqa: BLE001 - contain queue details after commit.
         try:
-            EmailLog.objects.filter(pk=email_log_id).update(
+            # A lost queue response can arrive after the worker claimed the job.
+            # Change only a log whose worker has yet to attempt transport.
+            EmailLog.objects.filter(
+                pk=email_log_id, status=EmailLog.Status.PENDING, attempts=0
+            ).update(
                 status=EmailLog.Status.FAILED,
-                error="queue_unavailable",
+                error=QUEUE_UNAVAILABLE,
                 updated_at=timezone.now(),
             )
         except DatabaseError:
@@ -101,15 +144,15 @@ def _message_values(
 ) -> tuple[dict[str, str], str]:
     """Operational input/configuration failures are notification outcomes, not raises."""
     if not isinstance(email, str) or email != snapshot:
-        return {}, "email_recipient_invalid"
+        return {}, RECIPIENT_INVALID
     try:
         validate_email(email)
     except ValidationError:
-        return {}, "email_recipient_invalid"
+        return {}, RECIPIENT_INVALID
     try:
         return validate_context(template_key, context), ""
     except (ValidationError, ValueError, TypeError, ImproperlyConfigured):
-        return {}, "email_configuration_invalid"
+        return {}, CONFIGURATION_INVALID
 
 
 def _failed(email_log: EmailLog, code: str) -> EmailLog:
@@ -149,7 +192,7 @@ def send(
         try:
             policy = rule_queries.notification_policy()
         except ValidationError:
-            return _failed(email_log, "notification_rules_unavailable")
+            return _failed(email_log, RULES_UNAVAILABLE)
         transaction.on_commit(
             partial(_enqueue, str(email_log.pk), values, policy["retry_delays_seconds"])
         )

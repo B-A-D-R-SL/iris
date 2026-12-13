@@ -23,17 +23,25 @@ function parseCurrentUser(data: unknown): CurrentUser {
   if (typeof data !== "object" || data === null) {
     throw new Error("Invalid current user response");
   }
-  const { id, name, role, store, language } = data as Record<string, unknown>;
+  const {
+    id,
+    name,
+    role,
+    store,
+    language,
+    can_manage_store_team = false,
+  } = data as Record<string, unknown>;
   if (
     typeof id !== "string" ||
     typeof name !== "string" ||
     !isRole(role) ||
     (store !== null && typeof store !== "string") ||
-    !isLanguage(language)
+    !isLanguage(language) ||
+    typeof can_manage_store_team !== "boolean"
   ) {
     throw new Error("Invalid current user response");
   }
-  return { id, name, role, store, language };
+  return { id, name, role, store, language, can_manage_store_team };
 }
 
 /** Returns the signed-in user, or null when nobody is signed in. */

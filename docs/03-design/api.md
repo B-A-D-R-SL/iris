@@ -119,12 +119,49 @@ queue progress or provider email delivery; those require live verification.
 | *               | `/api/auth/...`                     | Anyone              | django-allauth headless: browser sign-in, sign-out, password reset, sign-up and email confirmation; see below | Implemented (US-01, US-03, US-02); MFA future (US-09) |
 | POST            | `/api/auth/browser/v1/auth/signup`  | Not signed in       | Create a beneficiary account (`email`, `password`, `preferred_language`, `accept_terms`) and send the confirmation link | Implemented (US-02) |
 | POST            | `/api/auth/browser/v1/auth/email/verify` | Anyone with a key | Confirm the email the key was sent to; signs in only the browser that signed up | Implemented (US-02) |
-| GET             | `/api/me/`                          | Signed in           | Current user's id, name, role, store, and language                                                 | Implemented |
+| GET             | `/api/me/`                          | Signed in           | Current user's id, name, role, store, language and `can_manage_store_team`                         | Implemented |
 | PATCH           | `/api/me/`                          | Signed in           | Change the account's language (`fr` or `en`); changing the phone is not built                      | Implemented (US-08) |
 | GET/POST        | `/api/staff/invitations/`           | Admin               | Invite intake workers and admins                                                                    | Planned — future/non-R1 |
-| POST            | `/api/invitations/accept/`          | Anyone with a token | Accept an invitation and create a new active account with a password                               | Implemented (US-04 backend) |
-| GET/POST/DELETE | `/api/store/team/`                  | Store manager       | Store staff of own store                                                                            | Planned — future/non-R1 |
+| POST            | `/api/invitations/accept/`          | Anyone with a token | Set a password for a new account or restore a removed same-store staff account                      | Implemented (US-04, US-06) |
+| GET/POST        | `/api/store/team/`                  | Store manager       | List the active team or invite staff and managers for the assigned store                            | Implemented (US-06, Release 2) |
+| DELETE          | `/api/store/team/{member_id}/`      | Store manager       | Remove a store staff member from the assigned store                                                 | Implemented (US-06, Release 2) |
+| DELETE          | `/api/store/team/invitations/{invitation_id}/` | Store manager | Cancel a pending team invitation                                                                    | Implemented (US-06, Release 2) |
+| POST            | `/api/store/team/invitations/{invitation_id}/resend/` | Store manager | Replace a pending team invitation and queue a new email                                        | Implemented (US-06, Release 2) |
 | POST            | `/api/staff/users/{id}/deactivate/` | Admin               | Deactivate an account                                                                               | Planned — future/non-R1 |
+
+#### Own store team (US-06)
+
+An active store manager with an assigned store can use the following routes.
+The `can_manage_store_team` flag from `/api/me/` controls the Team tab and route.
+The server uses the current assignment for every request.
+
+| Method and path | Request and result |
+| --- | --- |
+| `GET /api/store/team/` | `200` with `store_id`, `invitable_roles`, `members` and `pending_invitations`. Members have `id`, `first_name`, `last_name`, `email`, `role` and `can_remove`. Pending invitations have `id`, `first_name`, `last_name`, `email`, `role`, `expires_at`, `language` and `delivery` (`pending`, `sent`, `failed` or `unknown`). |
+| `POST /api/store/team/` | Accepts trimmed `first_name` and `last_name` (1–100 characters), `email` (valid address, at most 254 characters), `role` (`store_staff` or `store_manager`) and optional `language` (`fr` or `en`). The language defaults to the manager's saved preference. Returns `201` with `{"created": true, "delivery": "pending"}` or `delivery: "failed"` for an immediate failure. |
+| `DELETE /api/store/team/{member_id}/` | Accepts a member UUID in the path. Deactivates the same-store staff account and returns `204`. Repeating the removal returns `204`. An unknown or foreign member returns `404`. Removing a manager returns `403`. |
+| `DELETE /api/store/team/invitations/{invitation_id}/` | Invalidates the pending team link and returns `204`. |
+| `POST /api/store/team/invitations/{invitation_id}/resend/` | Replaces the pending team link in the same transaction, retaining the invited identity and role. Uses the original invitation language when known. Returns the same `201` delivery response as issuance. |
+
+Browser team requests send the current account and store in `X-Account-Id`
+and `X-Store-Id`. Writes use the identity captured with the form and include
+the CSRF token. UUIDs are parsed case-insensitively. A malformed header returns
+`400`. A supplied mismatch returns `409` with
+`account_changed` or `store_changed`. The headers express preconditions and the
+server selects the store from the current assignment. Unauthenticated requests
+receive `401`. Other roles receive `403`.
+
+Invitation errors use the `code`/`message`/`fields` envelope. A live invitation
+for the same store and email returns `409` `invitation_pending`, except when
+the linked delivery is known to have failed before any attempt. Cancel and resend
+apply to pending invitations from the manager's own team workflow. A foreign,
+expired, accepted, cancelled or operator-managed invitation returns `404`.
+The invitation response confirms that a link was recorded. The shared worker handles
+delivery after commit. Refetch the team to see the known delivery state. A
+`sent` state means the transport accepted the message. The recipient accepts at
+`/invitation/:token`. A restoration invitation binds the removed same-store staff
+account and its removal event. The recipient chooses a new password on acceptance.
+See BR-TEAM-001 to BR-TEAM-004.
 
 #### `PATCH /api/me/` (US-08)
 
@@ -174,12 +211,15 @@ with the same pending `verify_email` flow and queues a new link, at most one eve
 Public: anonymous visitors and every signed-in role may accept a valid invitation.
 The invitation token authorizes the operation; callers cannot choose the email,
 name, role or store in the request. Signed-in sessions must send `X-CSRFToken`.
-Acceptance creates a new active user from the invitation and sets a password using
+Standard acceptance creates a new active user from the invitation and sets a password using
 the configured sign-up validators. An email already registered to an active or
 inactive user whose sign-in email is confirmed is refused case-insensitively and never
 overwritten. An online sign-up nobody confirmed (US-02, BR-SIGNUP-005) is replaced:
 the invitation link proves the email. If records it holds block its deletion,
 acceptance is refused with `email_already_registered` and the invitation stays unused.
+A restoration invitation reactivates the existing staff account captured at issuance
+after rechecking its store, role, confirmed sign-in email and removal. The recipient
+sets a new password and keeps the same account and history.
 
 Request (JSON): `{"token": "<invitation token>", "password": "<new password>"}`.
 Success is HTTP 200 with `{"accepted": true}`. Acceptance does not sign in the
@@ -205,10 +245,9 @@ The public `/invitation/:token` page (#431) submits the token and password;
 password confirmation remains in the form. Anonymous success opens `/sign-in`.
 Signed-in visitors see completion guidance and keep their session until they
 explicitly sign out using the existing public header control.
-US-13 partner approval/reissue now calls account issuance and the US-57 queued
-notification service. Other staff/store-team issuing endpoints and household
-linking remain with US-05, US-06 and US-18. Invitation acceptance does not send
-another invitation.
+US-13 partner approval/reissue and US-06 store-team issuance use account issuance
+and the US-57 notification queue. US-93 links walk-in household accounts on
+acceptance of an invitation from US-18. US-05 covers admin staff invitations.
 
 ### Stores and partners
 

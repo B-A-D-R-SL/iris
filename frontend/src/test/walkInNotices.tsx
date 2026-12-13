@@ -16,6 +16,24 @@ export const APPROVE_URL = `/api/staff/households/${ID}/approve/`;
 export const SUBMIT_URL = `/api/staff/households/${ID}/submit/`;
 export const SUMMARY_URL = `/api/staff/households/${ID}/decision-summary/`;
 
+/** The holder and one child (generated data only). */
+const MEMBERS: WalkInDraft["members"] = [
+  {
+    id: "m1",
+    first_name: "Nadia",
+    last_name: "Démo",
+    date_of_birth: "1990-04-12",
+    relation: "holder",
+  },
+  {
+    id: "m2",
+    first_name: "Léo",
+    last_name: "Démo",
+    date_of_birth: "2015-06-01",
+    relation: "child",
+  },
+];
+
 /** A walk-in draft with one adult holder and one child (generated data only). */
 export function draft(status = "draft", statusReason = ""): WalkInDraft {
   return {
@@ -27,6 +45,7 @@ export function draft(status = "draft", statusReason = ""): WalkInDraft {
     expires_at: null,
     allowed_actions: [],
     reason_max_length: 500,
+    max_people: 15,
     account: {
       status: "not_applicable",
       reason: "",
@@ -44,22 +63,7 @@ export function draft(status = "draft", statusReason = ""): WalkInDraft {
     identity_checked_in_person: true,
     consent_data_processing_at: "2026-11-02T14:05:00Z",
     consent_text_version: "2026-11-v1",
-    members: [
-      {
-        id: "m1",
-        first_name: "Nadia",
-        last_name: "Démo",
-        date_of_birth: "1990-04-12",
-        relation: "holder",
-      },
-      {
-        id: "m2",
-        first_name: "Léo",
-        last_name: "Démo",
-        date_of_birth: "2015-06-01",
-        relation: "child",
-      },
-    ],
+    members: MEMBERS,
     created_by_email: "sophie@example.org",
     created_at: "2026-11-02T14:05:00Z",
     updated_at: "2026-11-02T14:05:00Z",

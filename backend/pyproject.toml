@@ -165,6 +165,15 @@ ignore_imports = [
     "modules.accounts.tests.signup.** -> modules.notifications.models",
     "modules.accounts.tests.signup.** -> modules.stores.tests.factories",
     "modules.accounts.tests.signup.test_fields -> modules.households.account_link_queries",
+    # US-06 team workflows lock a store through its public boundary; tests follow
+    # queued invitation delivery and atomic audit outcomes.
+    "modules.accounts.team_services -> modules.stores.queries",
+    "modules.accounts.tests.store_team.** -> modules.stores.tests.factories",
+    "modules.accounts.tests.store_team.helpers -> modules.stores.models",
+    "modules.accounts.tests.store_team.** -> modules.notifications.models",
+    "modules.accounts.tests.store_team.** -> modules.notifications.tasks",
+    "modules.accounts.tests.store_team.** -> modules.audit.models",
+    "modules.accounts.tests.store_team.** -> modules.audit.services",
     "modules.stores.tests.test_partner_application_service -> modules.notifications.models",
     "modules.stores.tests.test_partner_application_service -> modules.notifications.tasks",
     "modules.stores.tests.test_partner_application_api -> modules.notifications.models",

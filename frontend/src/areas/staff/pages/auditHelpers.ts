@@ -38,6 +38,8 @@ export function useAuditLabels(): Record<string, string> {
     household: t("audit.search.targetHousehold"),
     rule_set_version: t("audit.search.targetRuleSetVersion"),
     store: t("audit.search.targetStore"),
+    invitation: t("audit.search.targetInvitation"),
+    user: t("audit.search.targetUser"),
   };
 }
 

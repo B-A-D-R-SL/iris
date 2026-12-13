@@ -87,7 +87,13 @@ function WalkInForm({ draft }: { draft: WalkInDraft | null }) {
           problem={problem}
           errorCount={tried ? Object.values(form.errors).filter(Boolean).length : 0}
         />
-        <WalkInSteps form={form} step={step} index={index} onStepChange={setStep} />
+        <WalkInSteps
+          form={form}
+          step={step}
+          index={index}
+          maxPeople={current?.max_people ?? null}
+          onStepChange={setStep}
+        />
         <WalkInActions
           reviewing={step === "review"}
           saving={saving}
@@ -127,10 +133,11 @@ interface StepProps {
   form: UseFormReturnType<WalkInFormValues>;
   step: Step;
   index: number;
+  maxPeople: number | null;
   onStepChange: (step: Step) => void;
 }
 
-function WalkInSteps({ form, step, index, onStepChange }: StepProps) {
+function WalkInSteps({ form, step, index, maxPeople, onStepChange }: StepProps) {
   const { t } = useTranslation();
   return (
     <>
@@ -150,7 +157,7 @@ function WalkInSteps({ form, step, index, onStepChange }: StepProps) {
         </Title>
         {step === "holder" && <HolderStep form={form} />}
         {step === "address" && <AddressStep form={form} />}
-        {step === "members" && <MembersStep form={form} />}
+        {step === "members" && <MembersStep form={form} maxPeople={maxPeople} />}
         {step === "review" && <ReviewStep values={form.values} onEdit={onStepChange} />}
       </section>
     </>

@@ -43,16 +43,9 @@ function layerRule(layer) {
 
 /**
  * Functions still over the size limits, held at today's size so they cannot grow.
- * The pull request that splits a file removes its line (design-system.md, "Size").
+ * Empty since FIX-28 split the last ones; do not add to it (design-system.md, "Size").
  */
-const OVER_THE_LIMIT = {
-  // No issue yet: listed in the FIX-13 pull request.
-  "src/areas/household/pages/ListingDetail.tsx": { lines: 70 },
-  "src/areas/staff/pages/WalkIn/HolderStep.tsx": { lines: 71 },
-  "src/areas/staff/pages/WalkIn/MembersStep.tsx": { lines: 87 },
-  "src/areas/staff/pages/WalkIn/ReviewStep.tsx": { lines: 57 },
-  "src/features/categories/CategoryDialog.tsx": { lines: 111 },
-};
+const OVER_THE_LIMIT = {};
 
 function sizeRules({ lines = 50, complexity = 15 } = {}) {
   return {

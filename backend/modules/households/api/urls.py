@@ -1,5 +1,5 @@
 # AI contribution: 50% or more AI-generated
-"""Walk-in staff endpoints, mounted at the project /api/ prefix."""
+"""Household endpoints, mounted at the project /api/ prefix."""
 
 from django.urls import path
 
@@ -11,6 +11,7 @@ from modules.households.api.approval_views import (
     WalkInApproveView,
     WalkInDecisionSummaryView,
 )
+from modules.households.api.home_views import HouseholdHomeView
 from modules.households.api.notice_views import WalkInNoticeView
 from modules.households.api.views import (
     HouseholdReactivationView,
@@ -21,6 +22,7 @@ from modules.households.api.views import (
 )
 
 urlpatterns = [
+    path("households/me/", HouseholdHomeView.as_view(), name="households-me"),
     path(
         "staff/households/<uuid:id>/suspend/",
         HouseholdSuspensionView.as_view(),

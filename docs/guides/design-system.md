@@ -33,9 +33,10 @@ on an upward import. Tests are exempt, because they render the whole app.
 ## Size
 
 ESLint also fails a function in `src/` that is longer than 50 lines or has a complexity above
-15, as the code review rule asks. Tests are exempt. Files that were already over the limits are
-listed in `OVER_THE_LIMIT` in `frontend/eslint.config.js` with their size today, so they cannot
-grow. The pull request that splits a file removes its line; do not add a new file to the list.
+15, as the code review rule asks. Tests are exempt. `OVER_THE_LIMIT` in
+`frontend/eslint.config.js` listed the files that were already over the limits when the rule was
+turned on; FIX-28 split the last of them, so the list is empty. Do not add a file to it: split the
+function instead, for example into smaller components or a hook, as FIX-28 did.
 
 ## Add your screen
 
@@ -54,7 +55,7 @@ Menus and guards already exist. `src/app/navigation.ts` decides which roles see 
 role groups come from `src/shared/auth/roles.ts`, built from the generated API `Role` type: a
 role added to the API must be given an area there before the app compiles. `RequireRole` sends
 signed-out visitors to `/sign-in` and other roles to their own home (`homePathFor`), which is
-the first built screen of their area: `/listings`, `/store/listings/new` or `/staff/households`.
+the first screen of their area: `/home`, `/store/listings/new` or `/staff/households`.
 The story that builds an area's home screen changes it there.
 After sign-in, it returns a visitor to the requested protected path when the role permits it.
 These only shape the interface: **every endpoint must still check permissions on the server.**
