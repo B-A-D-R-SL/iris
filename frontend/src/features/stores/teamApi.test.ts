@@ -1,6 +1,7 @@
 // AI contribution: 50% or more AI-generated
 import { expect, it, vi } from "vitest";
 
+import { logger } from "../../shared/logger";
 import { managerTeam } from "../../test/storeTeam";
 import {
   getStoreTeam,
@@ -105,9 +106,53 @@ it.each([401, 403, 404, 409, 500])(
       status,
       code: "store_changed",
       message: "Refused",
+      responseLanguage: "fr",
     });
   },
 );
+
+it.each([200, 409])("logs malformed JSON once and preserves HTTP %i", async (status) => {
+  const warning = vi.spyOn(logger, "warning").mockImplementation(() => {});
+  try {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<html>private response text</html>", { status })),
+    );
+
+    await expect(getStoreTeam("en", undefined, expected)).rejects.toMatchObject({
+      name: "StoreTeamFailed",
+      status,
+      message: "",
+    });
+    expect(warning.mock.calls).toEqual([["store_team_response_invalid", { statusCode: status }]]);
+  } finally {
+    warning.mockRestore();
+  }
+});
+
+it("keeps JSON read cancellation as a request failure without warning about the response", async () => {
+  const caller = new AbortController();
+  const response = Response.json(managerTeam);
+  const warning = vi.spyOn(logger, "warning").mockImplementation(() => {});
+  vi.spyOn(response, "json").mockImplementation(async () => {
+    caller.abort();
+    throw caller.signal.reason;
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => response),
+  );
+
+  try {
+    await expect(getStoreTeam("en", caller.signal)).rejects.toMatchObject({
+      status: null,
+      message: "",
+    });
+    expect(warning).not.toHaveBeenCalled();
+  } finally {
+    warning.mockRestore();
+  }
+});
 
 it("keeps valid field errors and rejects malformed field entries exactly", async () => {
   vi.stubGlobal(

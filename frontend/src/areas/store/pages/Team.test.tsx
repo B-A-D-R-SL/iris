@@ -275,8 +275,8 @@ it.each([401, 403, 404, 409])(
   },
 );
 
-it("renders the API's stale-session refusal without showing the roster or form", async () => {
-  mockStoreTeamApi({
+it("renders the API's stale-session refusal only in the language of that request", async () => {
+  const fetchMock = mockStoreTeamApi({
     read: () =>
       Response.json(
         { code: "store_changed", message: "Votre commerce a changé." },
@@ -287,6 +287,12 @@ it("renders the API's stale-session refusal without showing the roster or form",
   expect(await screen.findByText("Votre commerce a changé.")).toBeVisible();
   expect(screen.queryByText("alex@example.test")).toBeNull();
   expect(screen.queryByLabelText("Prénom")).toBeNull();
+  const reads = fetchMock.mock.calls.length;
+  await act(() => i18n.changeLanguage("en"));
+  expect(screen.getByText("Your store’s team is unavailable")).toBeVisible();
+  expect(screen.getByText("Check your Internet connection, then try again.")).toBeVisible();
+  expect(screen.queryByText("Votre commerce a changé.")).toBeNull();
+  expect(fetchMock.mock.calls).toHaveLength(reads);
 });
 
 it("shows a retry when refreshing the roster fails and restores the team after a successful read", async () => {

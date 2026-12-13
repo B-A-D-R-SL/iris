@@ -2,6 +2,7 @@
 /** Own-store team requests; the API authorizes membership and every removal. */
 import { csrfToken } from "../../shared/api/csrf";
 import type { components } from "../../shared/api/generated";
+import { logger } from "../../shared/logger";
 
 export type StoreTeam = components["schemas"]["StoreTeam"];
 export type StoreTeamMember = components["schemas"]["StoreTeamMember"];
@@ -28,17 +29,20 @@ export class StoreTeamFailed extends Error {
   readonly status: number | null;
   readonly fields: Record<string, string[]>;
   readonly code: string;
+  readonly responseLanguage?: TeamLanguage;
   constructor(
     status: number | null,
     message = "",
     fields: Record<string, string[]> = {},
     code = "",
+    responseLanguage?: TeamLanguage,
   ) {
     super(message);
     this.name = "StoreTeamFailed";
     this.status = status;
     this.fields = fields;
     this.code = code;
+    this.responseLanguage = responseLanguage;
   }
 }
 
@@ -58,7 +62,7 @@ function isMember(value: unknown): value is StoreTeamMember {
   );
 }
 
-function refusal(status: number, body: unknown): StoreTeamFailed {
+function refusal(status: number, body: unknown, language: TeamLanguage): StoreTeamFailed {
   const fields: Record<string, string[]> = {};
   if (record(body) && record(body.fields)) {
     for (const [field, messages] of Object.entries(body.fields)) {
@@ -72,6 +76,7 @@ function refusal(status: number, body: unknown): StoreTeamFailed {
     record(body) && typeof body.message === "string" ? body.message : "",
     fields,
     record(body) && typeof body.code === "string" ? body.code : "",
+    language,
   );
 }
 
@@ -116,12 +121,13 @@ async function requestTeam(
         ? null
         : await response.json().catch((error: unknown) => {
             if (combined.aborted) throw error;
+            logger.warning("store_team_response_invalid", { statusCode: response.status });
             return null;
           });
   } catch {
     throw new StoreTeamFailed(null);
   }
-  if (!response.ok) throw refusal(response.status, body);
+  if (!response.ok) throw refusal(response.status, body, language);
   return { status: response.status, body };
 }
 

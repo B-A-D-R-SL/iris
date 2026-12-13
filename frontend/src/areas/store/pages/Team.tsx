@@ -53,7 +53,9 @@ function TeamContent({ state }: { state: ReturnType<typeof useTeamQuery> }) {
   return (
     <ErrorState
       title={t("store.team.unavailable")}
-      description={refusal?.message || undefined}
+      description={
+        refusal?.responseLanguage === language ? refusal.message || undefined : undefined
+      }
       onRetry={retry}
     />
   );
