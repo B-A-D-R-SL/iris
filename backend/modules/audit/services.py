@@ -139,9 +139,7 @@ def _validate_account_link(target_type: str, metadata: dict[str, str | int]) -> 
 def _validate_store_deactivation(
     target_type: str, metadata: dict[str, str | int]
 ) -> None:
-    """Store cancellation counts, or a staff account removal without personal data."""
-    if target_type == "user" and not metadata:
-        return
+    """A store deactivation requires a reason and cancellation counts."""
     if target_type != "store" or set(metadata) != {
         "reason",
         "listings_cancelled",
@@ -153,6 +151,26 @@ def _validate_store_deactivation(
         if type(count) is not int or count < 0:
             raise ValidationError({"metadata": "Counts must be zero or more."})
     _validate_reason(metadata["reason"], STORE_REASON_MAX_LENGTH)
+
+
+def _validate_user_access_change(metadata: dict[str, str | int]) -> None:
+    """Team removals and restorations identify the account only by its audit target."""
+    if metadata:
+        raise ValidationError(
+            {"metadata": "User access changes do not accept metadata."}
+        )
+
+
+def _validate_team_invitation(action: str, metadata: dict[str, str | int]) -> None:
+    """Record only an allowlisted role and the cancellation operation, when present."""
+    role = metadata.get("role")
+    fields = {"role"}
+    if action == AuditEvent.Action.UPDATE:
+        fields.add("operation")
+        if metadata.get("operation") != "cancel":
+            raise ValidationError({"metadata": "Unsupported invitation operation."})
+    if role not in ("store_staff", "store_manager") or set(metadata) != fields:
+        raise ValidationError({"metadata": "Unsupported invitation metadata."})
 
 
 def _validate_eligibility_decision(
@@ -203,7 +221,17 @@ def _validate_metadata(
     """Accept only the fields defined for each audit action."""
     if not isinstance(metadata, dict):
         raise ValidationError({"metadata": "Audit metadata must be an object."})
-    if action == AuditEvent.Action.RULE_PUBLISHED:
+    if target_type == "invitation" and action in (
+        AuditEvent.Action.INVITE,
+        AuditEvent.Action.UPDATE,
+    ):
+        _validate_team_invitation(action, metadata)
+    elif target_type == "user" and action in (
+        AuditEvent.Action.DEACTIVATE,
+        AuditEvent.Action.REACTIVATE,
+    ):
+        _validate_user_access_change(metadata)
+    elif action == AuditEvent.Action.RULE_PUBLISHED:
         _validate_rule_publication(target_type, metadata)
     elif action == AuditEvent.Action.DECISION:
         _validate_decision_metadata(target_type, metadata)

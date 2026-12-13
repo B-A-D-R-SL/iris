@@ -215,13 +215,15 @@ def test_matching_store_and_account_headers_allow_staff_removal(team: Any) -> No
     assert not staff.is_active
 
 
-@pytest.mark.parametrize("header", ["HTTP_X_ACCOUNT_ID", "HTTP_X_STORE_ID"])
-def test_malformed_precondition_is_a_conflict_not_a_server_error(
-    team: Any, header: str
+@pytest.mark.parametrize(
+    ("header", "field"),
+    [("HTTP_X_ACCOUNT_ID", "X-Account-Id"), ("HTTP_X_STORE_ID", "X-Store-Id")],
+)
+def test_malformed_precondition_is_refused_as_invalid_input(
+    team: Any, header: str, field: str
 ) -> None:
     response = team.client.post(URL, INVITE, format="json", **{header: "not-a-uuid"})
-    assert response.status_code == 409
-    assert response.json()["code"] == (
-        "account_changed" if header == "HTTP_X_ACCOUNT_ID" else "store_changed"
-    )
+    assert response.status_code == 400
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["fields"] == {field: ["Must be a valid UUID."]}
     assert not Invitation.objects.exists() and not AuditEvent.objects.exists()

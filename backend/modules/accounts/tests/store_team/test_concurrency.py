@@ -60,7 +60,7 @@ def test_concurrent_managers_create_one_invitation_for_the_normalized_email(
     invitation = Invitation.objects.get()
     assert invitation.email == INVITE["email"] and invitation.store_id == team.store.pk
     assert EmailLog.objects.count() == 1 and len(email_jobs) == 1
-    assert (
-        AuditEvent.objects.filter(action="invite", target_id=str(team.store.pk)).count()
-        == 1
-    )
+    event = AuditEvent.objects.get(action="invite", target_type="invitation")
+    assert event.target_id == str(invitation.pk) and event.metadata == {
+        "role": "store_staff"
+    }

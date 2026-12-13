@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import {
   StoreTeamFailed,
   type StoreTeamInvitation,
+  type StoreTeamInvitationCreated,
   type StoreTeamRole,
 } from "../../../features/stores/teamApi";
 import {
@@ -28,6 +29,7 @@ type Options = Pick<TeamMutationOptions, "expected" | "queryKey" | "language"> &
   invitableRoles: readonly StoreTeamRole[];
 };
 type InvitationDraft = Omit<StoreTeamInvitation, "role"> & { role: string | null };
+type InvitationOutcome = { email: string; delivery: StoreTeamInvitationCreated["delivery"] };
 const KEY = "store.team";
 const roleLabels = { store_staff: "staffRole", store_manager: "managerRole" } as const;
 
@@ -41,19 +43,22 @@ function hasInvitableRole(
 function invitationErrors(error: Error) {
   const errors: Record<string, string> = {};
   if (error instanceof StoreTeamFailed) {
-    for (const field of ["first_name", "last_name", "email", "role"]) {
+    for (const field of ["first_name", "last_name", "email", "role", "language"]) {
       if (error.fields[field]?.[0]) errors[field] = error.fields[field][0];
     }
   }
   return errors;
 }
 
-function useInvitationDraft(invitableRoles: Options["invitableRoles"]) {
-  const [sent, setSent] = useState<string | null>(null);
+function useInvitationDraft(invitableRoles: Options["invitableRoles"], onEdit: () => void) {
+  const [outcome, setOutcome] = useState<InvitationOutcome | null>(null);
   const [fieldLanguage, setFieldLanguage] = useState<Options["language"] | null>(null);
   const form = useForm<InvitationDraft>({
     initialValues: { first_name: "", last_name: "", email: "", role: null },
-    onValuesChange: () => setSent(null),
+    onValuesChange: () => {
+      setOutcome(null);
+      onEdit();
+    },
     validate: {
       first_name: allOf(isRequired(), hasLength({ max: 100 })),
       last_name: allOf(isRequired(), hasLength({ max: 100 })),
@@ -61,45 +66,36 @@ function useInvitationDraft(invitableRoles: Options["invitableRoles"]) {
       role: (role) => isRequired()(invitableRoles.find((available) => available === role)),
     },
   });
-  return { form, sent, setSent, fieldLanguage, setFieldLanguage };
+  return { form, outcome, setOutcome, fieldLanguage, setFieldLanguage };
 }
 
 function useInvitation(options: Options) {
-  const draft = useInvitationDraft(options.invitableRoles);
+  const action = useStoreTeamMutation(options);
+  const { mutation } = action;
+  const draft = useInvitationDraft(options.invitableRoles, () => {
+    if (mutation.isError) mutation.reset();
+  });
   const { form } = draft;
   const [attempt, setAttempt] = useState(0);
-  const action = useStoreTeamMutation({
-    ...options,
-    onSuccess: (operation) => {
-      if (operation.kind !== "invite") return;
-      form.reset();
-      draft.setSent(operation.values.email.trim());
-      draft.setFieldLanguage(null);
-    },
-    onError: (error, language) => {
-      form.setErrors(invitationErrors(error));
-      draft.setFieldLanguage(language);
-    },
-  });
-  useEffect(() => {
-    const submitted = action.mutation.variables;
-    if (
-      action.mutation.isError &&
-      submitted?.kind === "invite" &&
-      submitted.values !== form.values
-    ) {
-      action.mutation.reset();
-    }
-  }, [form.values, action.mutation]);
   const submit = form.onSubmit(
     (values) => {
-      if (
-        !action.blocked &&
-        !action.mutation.isPending &&
-        hasInvitableRole(values, options.invitableRoles)
-      ) {
-        action.mutation.mutate({ kind: "invite", values });
-      }
+      if (action.blocked || mutation.isPending || !hasInvitableRole(values, options.invitableRoles))
+        return;
+      mutation.mutate(
+        { kind: "invite", values },
+        {
+          onSuccess: (result) => {
+            if (!result) return;
+            form.reset();
+            draft.setOutcome({ email: values.email.trim(), delivery: result.delivery });
+            draft.setFieldLanguage(null);
+          },
+          onError: (error, _operation, context) => {
+            form.setErrors(invitationErrors(error));
+            draft.setFieldLanguage(context?.language ?? options.language);
+          },
+        },
+      );
     },
     () => setAttempt((value) => value + 1),
   );
@@ -182,6 +178,29 @@ function RoleField({ flow }: { flow: Flow }) {
   );
 }
 
+function InvitationLanguageField({ flow }: { flow: Flow }) {
+  const { t } = useTranslation();
+  const wrapper = useFieldWrapper({
+    label: t(`${KEY}.emailLanguage`),
+    optional: true,
+    error: fieldProps(flow, "language").error,
+  });
+  return (
+    <Select
+      {...wrapper}
+      value={flow.form.values.language ?? null}
+      placeholder={t(`${KEY}.emailLanguageDefault`)}
+      data={[
+        { value: "fr", label: t(`${KEY}.languageFr`) },
+        { value: "en", label: t(`${KEY}.languageEn`) },
+      ]}
+      onChange={(value) =>
+        flow.form.setFieldValue("language", value === "fr" || value === "en" ? value : undefined)
+      }
+    />
+  );
+}
+
 function InvitationFields({ flow }: { flow: Flow }) {
   const { t } = useTranslation();
   return (
@@ -210,9 +229,20 @@ function InvitationFields({ flow }: { flow: Flow }) {
         <Text size="sm" c="dimmed">
           {t(`${KEY}.roleHelp`)}
         </Text>
+        <InvitationLanguageField flow={flow} />
       </Stack>
     </fieldset>
   );
+}
+
+function InvitationOutcomeNotice({ outcome }: { outcome: InvitationOutcome }) {
+  const { t } = useTranslation();
+  if (outcome.delivery === "failed") {
+    return (
+      <Notice type="error">{t(`${KEY}.createdDeliveryFailed`, { email: outcome.email })}</Notice>
+    );
+  }
+  return <Notice type="success">{t(`${KEY}.created`, { email: outcome.email })}</Notice>;
 }
 
 export function TeamInviteForm(props: Options) {
@@ -227,7 +257,7 @@ export function TeamInviteForm(props: Options) {
           </Title>
           <Text size="sm">{t("shared.form.requiredNotice")}</Text>
           <Text size="sm">{t(`${KEY}.inviteHelp`)}</Text>
-          {flow.sent && <Notice type="success">{t(`${KEY}.created`, { email: flow.sent })}</Notice>}
+          {flow.outcome && <InvitationOutcomeNotice outcome={flow.outcome} />}
           <InvitationSummary flow={flow} />
           <InvitationFields flow={flow} />
           <Button type="submit" loading={flow.mutation.isPending} disabled={flow.blocked}>

@@ -148,3 +148,9 @@ msgstr "Seuls les employés de magasin peuvent être retirés de l'équipe."
 
 msgid "This team member does not exist."
 msgstr "Ce membre de l'équipe n'existe pas."
+
+msgid "Must be a valid UUID."
+msgstr "Ce champ doit contenir un UUID valide."
+
+msgid "This invitation is no longer pending."
+msgstr "Cette invitation n'est plus en attente."

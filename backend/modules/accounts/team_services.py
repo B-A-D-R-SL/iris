@@ -2,14 +2,15 @@
 """US-06: managers invite colleagues and remove staff from their own store."""
 
 import logging
-from typing import Any
+from datetime import datetime
+from typing import Any, Literal
 from uuid import UUID
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
-from django.db.models import Value
+from django.db.models import QuerySet, Value
 from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -22,6 +23,9 @@ from modules.notifications import services as notification_services
 from modules.stores import queries as store_queries
 
 TEAM_ROLES = (UserRole.STORE_STAFF, UserRole.STORE_MANAGER)
+DELIVERY_STATES = ("pending", "sent", "failed", "unknown")
+INITIAL_DELIVERY_STATES = ("pending", "failed")
+InitialDelivery = Literal["pending", "failed"]
 MANAGER_REQUIRED = _("Only a store manager can manage their store team.")
 logger = logging.getLogger("iris.accounts")
 
@@ -60,9 +64,7 @@ def _manager(manager: Any, *, lock: bool = False) -> tuple[User, UUID]:
     return account, account.store_id
 
 
-def _locked_scope(
-    manager: Any, expected_store_id: UUID | str | None
-) -> tuple[User, Any]:
+def _locked_scope(manager: Any, expected_store_id: UUID | None) -> tuple[User, Any]:
     account, store_id = _manager(manager, lock=True)
     _check_store(store_id, expected_store_id)
     store = store_queries.for_team_management(store_id)
@@ -71,16 +73,60 @@ def _locked_scope(
     return account, store
 
 
-def _check_store(store_id: UUID, expected_store_id: UUID | str | None) -> None:
-    if expected_store_id is not None and str(expected_store_id) != str(store_id):
+def _check_store(store_id: UUID, expected_store_id: UUID | None) -> None:
+    if expected_store_id is not None and expected_store_id != store_id:
         raise StoreTeamChanged
 
 
+def _live_invitations(store_id: UUID, now: datetime) -> QuerySet[Invitation]:
+    return Invitation.objects.filter(
+        store_id=store_id,
+        role__in=TEAM_ROLES,
+        accepted_at__isnull=True,
+        expires_at__gt=now,
+        store_slot_released_at__isnull=True,
+    )
+
+
+def _team_invitations(store_id: UUID, now: datetime) -> QuerySet[Invitation]:
+    """Team issuance links its delivery. US-13 links are operator-managed."""
+    return _live_invitations(store_id, now).filter(delivery_log_id__isnull=False)
+
+
+def _pending_invitations(store_id: UUID, default_language: str) -> list[dict[str, Any]]:
+    invitations = list(
+        _team_invitations(store_id, timezone.now()).order_by("expires_at", "id")
+    )
+    delivery_details = notification_services.delivery_details(
+        invitation.delivery_log_id
+        for invitation in invitations
+        if invitation.delivery_log_id is not None
+    )
+    pending = []
+    for invitation in invitations:
+        delivery_id = invitation.delivery_log_id
+        details = delivery_details.get(delivery_id) if delivery_id is not None else None
+        delivery, language = details or ("unknown", default_language)
+        pending.append(
+            {
+                "id": invitation.pk,
+                "first_name": invitation.first_name,
+                "last_name": invitation.last_name,
+                "email": invitation.email,
+                "role": invitation.role,
+                "expires_at": invitation.expires_at,
+                "delivery": delivery,
+                "language": language,
+            }
+        )
+    return pending
+
+
 def get_store_team(
-    manager: Any, *, expected_store_id: UUID | str | None = None
+    manager: Any, *, expected_store_id: UUID | None = None
 ) -> dict[str, Any]:
     """List active colleagues in a stable order; managers are never removable."""
-    _, store_id = _manager(manager)
+    account, store_id = _manager(manager)
     _check_store(store_id, expected_store_id)
     members = (
         User.objects.filter(store_id=store_id, is_active=True, role__in=TEAM_ROLES)
@@ -90,6 +136,9 @@ def get_store_team(
     return {
         "store_id": store_id,
         "invitable_roles": TEAM_ROLES,
+        "pending_invitations": _pending_invitations(
+            store_id, account.preferred_language
+        ),
         "members": [
             {**member, "can_remove": member["role"] == UserRole.STORE_STAFF}
             for member in members
@@ -133,7 +182,7 @@ def _invitation_identity(
     }
 
 
-def _notify(email: str, token: str, language: str) -> None:
+def _notify(email: str, token: str, language: str) -> tuple[UUID, InitialDelivery]:
     origin = getattr(settings, "PUBLIC_APP_ORIGIN", None)
     url = (
         f"{origin.rstrip('/')}/invitation/{token}" if isinstance(origin, str) else None
@@ -141,21 +190,24 @@ def _notify(email: str, token: str, language: str) -> None:
     delivery = notification_services.send(
         email, "invitation", {"language": language, "invitation_url": url}
     )
-    services.record_invitation_delivery(token, delivery.pk)
+    invitation_id = services.record_invitation_delivery(token, delivery.pk)
+    # A pending delivery is scheduled after commit, so it is not yet confirmed sent.
+    return invitation_id, "failed" if delivery.status == "failed" else "pending"
+
+
+def _expire_invitation(invitation: Invitation, now: datetime) -> None:
+    invitation.expires_at = now
+    invitation.store_slot_released_at = now
+    invitation.save(update_fields=["expires_at", "store_slot_released_at"])
 
 
 def _expire_failed_invitation(store_id: UUID, email: str) -> None:
     now = timezone.now()
     pending = (
-        Invitation.objects.select_for_update()
+        _live_invitations(store_id, now)
+        .select_for_update()
         .alias(normalized_email=Lower("email"))
-        .filter(
-            store_id=store_id,
-            normalized_email=Lower(Value(email)),
-            accepted_at__isnull=True,
-            expires_at__gt=now,
-            store_slot_released_at__isnull=True,
-        )
+        .filter(normalized_email=Lower(Value(email)))
         .first()
     )
     if pending is None:
@@ -167,8 +219,25 @@ def _expire_failed_invitation(store_id: UUID, email: str) -> None:
         )
     ):
         raise services.StoreInvitationPending
-    pending.expires_at = now
-    pending.save(update_fields=["expires_at"])
+    _expire_invitation(pending, now)
+
+
+def _issue_invitation(
+    account: User, store: Any, identity: dict[str, str], language: str
+) -> InitialDelivery:
+    token = services.create_store_team_invitation(
+        first_name=identity["first_name"],
+        last_name=identity["last_name"],
+        email=identity["email"],
+        role=identity["role"],
+        store=store,
+        invited_by=account,
+    )
+    invitation_id, delivery = _notify(identity["email"], token, language)
+    audit_services.record(
+        account, "invite", "invitation", invitation_id, {"role": identity["role"]}
+    )
+    return delivery
 
 
 @transaction.atomic
@@ -179,22 +248,70 @@ def invite_store_team_member(
     last_name: str,
     email: str,
     role: str,
-    expected_store_id: UUID | str | None = None,
-) -> None:
+    language: str | None = None,
+    expected_store_id: UUID | None = None,
+) -> InitialDelivery:
     """Authorize and serialize issuance; raw tokens stay in queued email context."""
     account, store = _locked_scope(manager, expected_store_id)
     identity = _invitation_identity(first_name, last_name, email, role)
+    if language is not None and language not in services.LANGUAGES:
+        raise ValidationError({"language": services.INVALID_LANGUAGE})
     _expire_failed_invitation(store.pk, identity["email"])
-    token = services.create_invitation(
-        first_name=identity["first_name"],
-        last_name=identity["last_name"],
-        email=identity["email"],
-        role=identity["role"],
-        store=store,
-        invited_by=account,
+    return _issue_invitation(
+        account, store, identity, language or account.preferred_language
     )
-    audit_services.record(account, "invite", "store", store.pk, {})
-    _notify(identity["email"], token, account.preferred_language)
+
+
+@transaction.atomic
+def resend_store_team_invitation(
+    *, manager: Any, invitation_id: UUID, expected_store_id: UUID | None = None
+) -> InitialDelivery:
+    """Replace a live link while preserving its original recipient, role and language."""
+    account, store = _locked_scope(manager, expected_store_id)
+    now = timezone.now()
+    invitation = (
+        _team_invitations(store.pk, now).select_for_update().get(pk=invitation_id)
+    )
+    identity = {
+        "first_name": invitation.first_name,
+        "last_name": invitation.last_name,
+        "email": invitation.email,
+        "role": invitation.role,
+    }
+    delivery_id = invitation.delivery_log_id
+    language = account.preferred_language
+    if delivery_id is not None:
+        details = notification_services.delivery_details([delivery_id]).get(delivery_id)
+        if details is not None:
+            _, language = details
+    _expire_invitation(invitation, now)
+    return _issue_invitation(account, store, identity, language)
+
+
+@transaction.atomic
+def cancel_store_team_invitation(
+    *, manager: Any, invitation_id: UUID, expected_store_id: UUID | None = None
+) -> None:
+    """Expire only a still-pending invitation issued by the store's team."""
+    account, store = _locked_scope(manager, expected_store_id)
+    now = timezone.now()
+    invitation = (
+        _team_invitations(store.pk, now).select_for_update().get(pk=invitation_id)
+    )
+    _expire_invitation(invitation, now)
+    audit_services.record(
+        account,
+        "update",
+        "invitation",
+        invitation.pk,
+        {"operation": "cancel", "role": invitation.role},
+    )
+    transaction.on_commit(
+        lambda: logger.info(
+            "store_team_invitation_cancelled",
+            extra={"event": "store_team_invitation_cancelled"},
+        )
+    )
 
 
 @transaction.atomic
@@ -202,7 +319,7 @@ def remove_store_team_member(
     *,
     manager: Any,
     member_id: UUID,
-    expected_store_id: UUID | str | None = None,
+    expected_store_id: UUID | None = None,
 ) -> None:
     """Deactivate same-store staff without changing their role or historical links."""
     account, store = _locked_scope(manager, expected_store_id)
@@ -219,7 +336,8 @@ def remove_store_team_member(
         raise User.DoesNotExist
     if member.is_active:
         member.is_active = False
-        member.save(update_fields=["is_active", "updated_at"])
+        member.store_team_removed_at = timezone.now()
+        member.save(update_fields=["is_active", "store_team_removed_at", "updated_at"])
         audit_services.record(account, "deactivate", "user", member.pk, {})
         transaction.on_commit(
             lambda: logger.info(

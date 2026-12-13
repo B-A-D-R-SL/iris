@@ -30,6 +30,9 @@ it("confirms the named removal and sends no request when cancelled", async () =>
   await openRemoval();
   const dialog = await screen.findByRole("dialog", { name: "Retirer l’accès au commerce" });
   expect(within(dialog).getByText(/Alex Collaborateur \(alex@example.test\)/)).toBeVisible();
+  expect(
+    within(dialog).getByText(/Son compte sera désactivé.*Pour rétablir son accès/),
+  ).toBeVisible();
   await userEvent.click(within(dialog).getByRole("button", { name: "Annuler" }));
   expect(teamWrites(fetchMock, "DELETE")).toEqual([]);
   expect(screen.getByText("alex@example.test")).toBeVisible();
@@ -185,7 +188,7 @@ it("keeps a new account's draft and cache isolated from an old invitation comple
   await screen.findByText("Aucun membre à afficher");
   fireEvent.change(screen.getByLabelText("Prénom"), { target: { value: "New draft" } });
   await act(async () => {
-    release(Response.json({ created: true }, { status: 201 }));
+    release(Response.json({ created: true, delivery: "pending" }, { status: 201 }));
   });
   await waitFor(() => expect(queryClient.isMutating()).toBe(0));
   expect(screen.getByLabelText("Prénom")).toHaveValue("New draft");

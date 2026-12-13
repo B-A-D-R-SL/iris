@@ -13,6 +13,7 @@ import {
 import { CURRENT_USER_QUERY_KEY, useCurrentUser } from "../../../shared/auth/currentUser";
 import { AppBar, ErrorState, LoadingState } from "../../../shared/ui";
 import { TeamInviteForm } from "../components/TeamInviteForm";
+import { TeamPendingInvitations } from "../components/TeamPendingInvitations";
 import { TeamRoster } from "../components/TeamRoster";
 
 function useTeamQuery() {
@@ -46,6 +47,7 @@ function TeamContent({ state }: { state: ReturnType<typeof useTeamQuery> }) {
     return (
       <Stack key={`${user.id}:${query.data.store_id}`} p="md" gap="lg">
         <TeamInviteForm {...options} invitableRoles={query.data.invitable_roles} />
+        <TeamPendingInvitations {...options} invitations={query.data.pending_invitations} />
         <TeamRoster {...options} members={query.data.members} />
       </Stack>
     );

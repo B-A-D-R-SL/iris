@@ -11,6 +11,7 @@ import { inCurrentLanguage, testUser } from "./render";
 export const managerTeam: StoreTeam = {
   store_id: "00000000-0000-4000-8000-0000000000aa",
   invitable_roles: ["store_staff", "store_manager"],
+  pending_invitations: [],
   members: [
     {
       id: "00000000-0000-4000-8000-000000000001",
@@ -37,7 +38,11 @@ interface TeamFake {
   read?: () => Response | Promise<Response>;
   invite?: (body: Record<string, unknown>) => Response | Promise<Response>;
   remove?: (id: string) => Response | Promise<Response>;
+  resend?: (id: string) => Response | Promise<Response>;
+  cancel?: (id: string) => Response | Promise<Response>;
 }
+
+const INVITATION_PATH = "/api/store/team/invitations/";
 
 function sessionResponse(path: string, init: RequestInit | undefined, user: CurrentUser | null) {
   if (path === "/api/me/") return user ? Response.json(user) : new Response(null, { status: 401 });
@@ -58,10 +63,31 @@ export function mockStoreTeamApi(options: TeamFake = {}) {
     const session = sessionResponse(path, init, user);
     if (session) return session;
     if (!path.startsWith("/api/store/team/")) return new Response(null, { status: 404 });
+    if (path.startsWith(INVITATION_PATH)) {
+      const id = decodeURIComponent(path.slice(INVITATION_PATH.length).split("/")[0]);
+      if (init?.method === "POST") {
+        if (options.resend) return options.resend(id);
+        team = {
+          ...team,
+          pending_invitations: team.pending_invitations.map((item) =>
+            item.id === id ? { ...item, id: `${id}-new`, delivery: "pending" } : item,
+          ),
+        };
+        return Response.json({ created: true, delivery: "pending" }, { status: 201 });
+      }
+      if (init?.method === "DELETE") {
+        if (options.cancel) return options.cancel(id);
+        team = {
+          ...team,
+          pending_invitations: team.pending_invitations.filter((item) => item.id !== id),
+        };
+        return new Response(null, { status: 204 });
+      }
+    }
     if (init?.method === "POST")
       return options.invite
         ? options.invite(JSON.parse(String(init.body)))
-        : Response.json({ created: true }, { status: 201 });
+        : Response.json({ created: true, delivery: "pending" }, { status: 201 });
     if (init?.method === "DELETE") {
       const id = decodeURIComponent(path.split("/").filter(Boolean).at(-1) ?? "");
       if (options.remove) return options.remove(id);

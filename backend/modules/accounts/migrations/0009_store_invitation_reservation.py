@@ -15,16 +15,24 @@ def release_expired_store_slots(apps: Any, schema_editor: Any) -> None:
     unused = invitation.objects.using(schema_editor.connection.alias).filter(
         store__isnull=False, accepted_at__isnull=True
     )
-    duplicates = (
-        unused.filter(expires_at__gt=now)
-        .annotate(email_key=Lower("email"))
-        .values("store_id", "email_key")
+    live = unused.filter(expires_at__gt=now).annotate(email_key=Lower("email"))
+    conflict = (
+        live.values("store_id", "email_key")
         .annotate(total=models.Count("pk"))
         .filter(total__gt=1)
+        .order_by("store_id", "email_key")
+        .first()
     )
-    if duplicates.exists():
+    if conflict:
+        invitation_ids = (
+            live.filter(store_id=conflict["store_id"], email_key=conflict["email_key"])
+            .order_by("pk")
+            .values_list("pk", flat=True)[:20]
+        )
         raise RuntimeError(
-            "Resolve duplicate live store invitations before adding the reservation constraint."
+            f"Resolve duplicate live invitations for store {conflict['store_id']} before "
+            "adding the reservation constraint. Conflicting invitation IDs: "
+            + ", ".join(map(str, invitation_ids))
         )
     unused.filter(expires_at__lte=now).update(store_slot_released_at=now)
 

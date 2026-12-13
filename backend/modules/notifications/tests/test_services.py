@@ -5,6 +5,7 @@ import json
 import logging
 from collections.abc import Iterator
 from typing import Any, cast
+from uuid import uuid4
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -19,6 +20,26 @@ from modules.notifications.models import EmailLog
 from modules.notifications.tasks import send_email
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("notification_rules")]
+
+
+def test_delivery_details_reports_only_requested_states_and_languages() -> None:
+    pending = EmailLog.objects.create(language="fr", to_email="pending@example.test")
+    failed = EmailLog.objects.create(
+        language="en", status=EmailLog.Status.FAILED, to_email="failed@example.test"
+    )
+    unknown = EmailLog.objects.create(
+        language="fr",
+        status=EmailLog.Status.FAILED,
+        error="delivery_outcome_unknown",
+        to_email="unknown@example.test",
+    )
+    EmailLog.objects.create(language="en", to_email="other@example.test")
+
+    assert services.delivery_details([pending.pk, failed.pk, unknown.pk, uuid4()]) == {
+        pending.pk: ("pending", "fr"),
+        failed.pk: ("failed", "en"),
+        unknown.pk: ("unknown", "fr"),
+    }
 
 
 @pytest.fixture

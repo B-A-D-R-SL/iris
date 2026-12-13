@@ -152,8 +152,9 @@ See BR-STORE-007 and the [profile API](../03-design/api.md#own-store-profile-us-
 ### Store team (US-06)
 
 The **Équipe / Team** screen at `/store/team` is for active managers with an
-assigned store. It lists the active staff and managers for that store and
-shows a removal action for eligible staff members.
+assigned store. It lists active staff and managers and pending team invitations
+for that store. Managers can resend or cancel a pending invitation, including
+one for a manager role, and remove eligible staff members.
 
 | Field | Français | English | Validation |
 | --- | --- | --- | --- |
@@ -161,13 +162,16 @@ shows a removal action for eligible staff members.
 | `last_name` | Nom de famille | Last name | Required, trimmed, at most 100 characters |
 | `email` | Courriel | Email address | Required, valid address, at most 254 characters |
 | `role` | Rôle | Role | Required, chosen from the roles returned by the team API |
+| `language` | Langue du courriel d’invitation | Invitation email language | Optional, French or English. Defaults to the manager's saved language. |
 
 The invitation form keeps the values on refusal and shows translated validation
-errors. The manager can submit the same email again if delivery failed before
-transport started. Success confirms that the invitation was created. The recipient appears
-in the team after accepting it. The removal confirmation names the staff member
-and explains the loss of access. After confirmation, a successful removal
-refreshes the team. See [BR-TEAM-001 to BR-TEAM-004](business-rules.md#own-store-team-us-06-release-2)
+errors. The pending list shows the address, invited role, expiry and known
+delivery state. An immediate failure shows that the link was created and the
+email failed, with a path to retry. The recipient appears in the active team
+after accepting the link. The removal confirmation explains that sign-in is
+disabled. To restore a staff account, invite its confirmed email again as staff
+at the same store. The recipient sets a new password with the new link.
+See [BR-TEAM-001 to BR-TEAM-004](business-rules.md#own-store-team-us-06-release-2)
 and the [team API](../03-design/api.md#own-store-team-us-06).
 
 ## Listing form

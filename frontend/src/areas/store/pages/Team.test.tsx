@@ -114,6 +114,29 @@ it("requires an explicit choice and offers only roles returned by the API", asyn
   expect(JSON.parse(String(teamWrites(fetchMock)[0][1]?.body)).role).toBe("store_manager");
 });
 
+it("sends the chosen email language and reports an immediate delivery failure", async () => {
+  const fetchMock = mockStoreTeamApi({
+    invite: () => Response.json({ created: true, delivery: "failed" }, { status: 201 }),
+  });
+  renderTeam();
+  await loaded();
+  fillInvitation();
+  await selectInvitationRole();
+  await userEvent.click(
+    screen.getByRole("combobox", { name: "Langue du courriel d’invitation (facultatif)" }),
+  );
+  await userEvent.click(screen.getByRole("option", { name: "Anglais" }));
+  await invite();
+
+  expect(
+    await screen.findByText(/L’invitation a été créée pour sam@example\.test, mais le courriel/),
+  ).toBeVisible();
+  expect(screen.queryByText("Invitation créée pour sam@example.test.")).toBeNull();
+  const request = teamWrites(fetchMock)[0][1];
+  expect(JSON.parse(String(request?.body))).toMatchObject({ language: "en" });
+  expect(request?.headers).toMatchObject({ "Accept-Language": "fr" });
+});
+
 it.each(["store_staff", "beneficiary", "intake_worker", "admin", "signed-out"] as const)(
   "does not load the team for %s",
   async (role) => {
@@ -199,7 +222,7 @@ it("keeps a failed invitation draft and retries without duplicate submission", a
   const fetchMock = mockStoreTeamApi({
     invite: () => {
       if (calls++ === 0) throw new TypeError("offline");
-      return Response.json({ created: true }, { status: 201 });
+      return Response.json({ created: true, delivery: "pending" }, { status: 201 });
     },
   });
   renderTeam();
@@ -235,7 +258,7 @@ it("keeps the draft and disables all invitation controls while pending", async (
   await invite();
   expect(teamWrites(fetchMock)).toHaveLength(1);
   await act(async () => {
-    release(Response.json({ created: true }, { status: 201 }));
+    release(Response.json({ created: true, delivery: "pending" }, { status: 201 }));
   });
   expect(await screen.findByText("Invitation créée pour sam@example.test.")).toBeVisible();
   expect(screen.getByLabelText("Prénom")).toBeEnabled();

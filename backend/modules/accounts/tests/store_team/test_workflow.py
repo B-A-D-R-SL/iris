@@ -36,9 +36,6 @@ def assert_membership(team: Any, user: Any, role: str) -> None:
     assert user.role == role and user.store_id == team.store.pk and user.is_active
     assert user.check_password(PASSWORD)
     assert EmailAddress.objects.get(user=user, email=user.email).verified
-    event = AuditEvent.objects.get(action="invite", target_type="store")
-    assert event.actor_id == team.manager.pk and event.target_id == str(team.store.pk)
-    assert event.metadata == {}
     member = next(
         row
         for row in team.client.get(URL).json()["members"]
@@ -63,7 +60,8 @@ def test_invite_email_and_acceptance_create_the_assigned_store_account(
     team.manager.save(update_fields=["preferred_language"])
     with django_capture_on_commit_callbacks(execute=True):
         response = team.client.post(URL, INVITE | {"role": role}, format="json")
-        assert response.status_code == 201 and response.json() == {"created": True}
+        assert response.status_code == 201
+        assert response.json() == {"created": True, "delivery": "pending"}
         assert email_jobs == [] and get_fake_mailer().sent == []
     [job] = email_jobs
     log = EmailLog.objects.get()
@@ -71,6 +69,9 @@ def test_invite_email_and_acceptance_create_the_assigned_store_account(
     assert log.to_email == INVITE["email"] and log.user_id is None
     token = delivered_token(job)
     invitation = Invitation.objects.get()
+    event = AuditEvent.objects.get(action="invite", target_type="invitation")
+    assert event.actor_id == team.manager.pk and event.target_id == str(invitation.pk)
+    assert event.metadata == {"role": role}
     assert invitation.token_hash == sha256(token.encode()).hexdigest()
     assert token not in str(response.json())
     assert token not in str(EmailLog.objects.values().get())
@@ -132,13 +133,16 @@ def test_queue_failure_keeps_the_invitation_and_reports_failed_delivery(
         failure.setattr(send_email, "defer", unavailable)
         with django_capture_on_commit_callbacks(execute=True):
             response = team.client.post(URL, INVITE, format="json")
-    assert response.status_code == 201 and response.json() == {"created": True}
+    assert response.status_code == 201
+    assert response.json() == {"created": True, "delivery": "pending"}
     original = Invitation.objects.get(email=INVITE["email"])
     log = EmailLog.objects.get()
     assert original.delivery_log_id == log.pk
     assert log.status == EmailLog.Status.FAILED and log.error == "queue_unavailable"
     assert log.attempts == 0 and email_jobs == [] and get_fake_mailer().sent == []
     assert AuditEvent.objects.get(action="invite").actor_id == team.manager.pk
+    [pending] = team.client.get(URL).json()["pending_invitations"]
+    assert pending["delivery"] == "failed"
 
     with django_capture_on_commit_callbacks(execute=True):
         retry = team.client.post(URL, INVITE, format="json")

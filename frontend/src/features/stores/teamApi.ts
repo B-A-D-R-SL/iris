@@ -7,6 +7,8 @@ import { logger } from "../../shared/logger";
 export type StoreTeam = components["schemas"]["StoreTeam"];
 export type StoreTeamMember = components["schemas"]["StoreTeamMember"];
 export type StoreTeamInvitation = components["schemas"]["StoreTeamInvitation"];
+export type StoreTeamInvitationCreated = components["schemas"]["StoreTeamInvitationCreated"];
+export type StoreTeamPendingInvitation = StoreTeam["pending_invitations"][number];
 export type StoreTeamRole = StoreTeamInvitation["role"];
 export type TeamLanguage = "fr" | "en";
 export interface TeamIdentity {
@@ -53,12 +55,25 @@ function isStoreTeamRole(value: unknown): value is StoreTeamRole {
   return value === "store_staff" || value === "store_manager";
 }
 
-function isMember(value: unknown): value is StoreTeamMember {
+function hasTeamIdentity(value: unknown): value is Record<string, unknown> {
   return (
     record(value) &&
     ["id", "first_name", "last_name", "email"].every((key) => typeof value[key] === "string") &&
-    isStoreTeamRole(value.role) &&
-    typeof value.can_remove === "boolean"
+    isStoreTeamRole(value.role)
+  );
+}
+
+function isMember(value: unknown): value is StoreTeamMember {
+  return hasTeamIdentity(value) && typeof value.can_remove === "boolean";
+}
+
+function isPendingInvitation(value: unknown): value is StoreTeamPendingInvitation {
+  return (
+    hasTeamIdentity(value) &&
+    typeof value.expires_at === "string" &&
+    Number.isFinite(Date.parse(value.expires_at)) &&
+    (value.language === "en" || value.language === "fr") &&
+    ["pending", "sent", "failed", "unknown"].some((status) => status === value.delivery)
   );
 }
 
@@ -144,7 +159,9 @@ export async function getStoreTeam(
     !Array.isArray(body.invitable_roles) ||
     !body.invitable_roles.every(isStoreTeamRole) ||
     !Array.isArray(body.members) ||
-    !body.members.every(isMember)
+    !body.members.every(isMember) ||
+    !Array.isArray(body.pending_invitations) ||
+    !body.pending_invitations.every(isPendingInvitation)
   )
     throw new StoreTeamFailed(status);
   return body as StoreTeam;
@@ -154,17 +171,51 @@ export async function inviteStoreTeam(
   values: StoreTeamInvitation,
   language: TeamLanguage,
   expected: TeamIdentity,
-) {
+): Promise<StoreTeamInvitationCreated> {
   const body: StoreTeamInvitation = {
     first_name: values.first_name.trim(),
     last_name: values.last_name.trim(),
     email: values.email.trim(),
     role: values.role,
+    language: values.language,
   };
   const result = await requestTeam(TEAM, language, undefined, { method: "POST", expected, body });
-  if (result.status !== 201 || !record(result.body) || result.body.created !== true) {
-    throw new StoreTeamFailed(result.status);
+  return invitationCreated(result);
+}
+
+function invitationCreated(
+  result: Awaited<ReturnType<typeof requestTeam>>,
+): StoreTeamInvitationCreated {
+  const { status, body } = result;
+  if (
+    status !== 201 ||
+    !record(body) ||
+    body.created !== true ||
+    (body.delivery !== "pending" && body.delivery !== "failed")
+  ) {
+    throw new StoreTeamFailed(status);
   }
+  return { created: true, delivery: body.delivery };
+}
+
+export async function resendStoreTeamInvitation(
+  invitationId: string,
+  language: TeamLanguage,
+  expected: TeamIdentity,
+): Promise<StoreTeamInvitationCreated> {
+  const path = `${TEAM}invitations/${encodeURIComponent(invitationId)}/resend/`;
+  const result = await requestTeam(path, language, undefined, { method: "POST", expected });
+  return invitationCreated(result);
+}
+
+export async function cancelStoreTeamInvitation(
+  invitationId: string,
+  language: TeamLanguage,
+  expected: TeamIdentity,
+) {
+  const path = `${TEAM}invitations/${encodeURIComponent(invitationId)}/`;
+  const { status } = await requestTeam(path, language, undefined, { method: "DELETE", expected });
+  if (status !== 204) throw new StoreTeamFailed(status);
 }
 
 export async function removeStoreTeam(

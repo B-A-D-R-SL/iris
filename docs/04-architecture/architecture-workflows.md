@@ -364,11 +364,12 @@ sequenceDiagram
     end
 ```
 
-The US-04 backend creates new accounts. An active or inactive account with the
-same confirmed sign-in email is refused case-insensitively. An unconfirmed
-online signup can be replaced under BR-SIGNUP-005. Acceptance commits
-user creation and invitation consumption together and does not sign the user in
-or change an existing browser session. Issuance stores only the unique SHA-256
+Standard US-04 invitations create new accounts. They refuse an existing
+confirmed sign-in email case-insensitively. An unconfirmed online signup can
+be replaced under BR-SIGNUP-005. A US-06 restoration invitation can reactivate
+the same-store staff account bound to its prior removal. Acceptance commits
+the account change and invitation consumption together and keeps the browser's
+existing sign-in state. Issuance stores only the unique SHA-256
 hash of a token generated from 32 random bytes and saves an expiry from the active
 `invitations.expires_after_days` rule (default seven days); later rule versions
 affect only new invitations. The raw token is returned for the calling workflow's
@@ -376,7 +377,8 @@ email. US-13 partner approval, rejection and operator invitation reissue now use
 US-57's shared queue/templates/EmailLog; links use `PUBLIC_APP_ORIGIN`. Reissue
 invalidates previous unaccepted links atomically, and the worker checks stale
 invitation jobs before transport without claiming recall of in-flight messages.
-US-06 adds own-store team issuance. US-05 covers admin staff invitations.
+US-06 adds own-store team issuance, pending-invitation cancellation and resend.
+US-05 covers admin staff invitations.
 Household linking is US-93 (#704, Release 2). The acceptance page (#431) is at
 `/invitation/:token`. Manager reissue is an operator management command
 (`resend_partner_invitation`), not a staff resend screen. Partner submission,

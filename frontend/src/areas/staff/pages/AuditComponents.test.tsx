@@ -1,5 +1,5 @@
 // AI contribution: 50% or more AI-generated
-/** Store events in the audit log table (US-14). */
+/** Store and invitation events in the audit log table. */
 import { act, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -60,4 +60,22 @@ describe("AuditResultsTable store events", () => {
     renderWithProviders(<AuditResultsTable events={events} labels={{}} locale="fr-CA" />);
     expect(screen.getByText(/2 offres et 3 réservations annulées/)).toBeInTheDocument();
   });
+});
+
+it("shows the invited role and cancellation in the current language", async () => {
+  const events = [
+    { ...storeEvent("invite", { role: "store_manager" }), target_type: "invitation" },
+    {
+      ...storeEvent("update", { role: "store_staff", operation: "cancel" }),
+      id: 2,
+      target_type: "invitation",
+    },
+  ];
+  renderWithProviders(<AuditResultsTable events={events} labels={{}} locale="fr-CA" />);
+
+  expect(screen.getByText(/rôle invité : Responsable du commerce/i)).toBeVisible();
+  expect(screen.getByText(/invitation annulée pour le rôle Personnel du commerce/i)).toBeVisible();
+  await act(() => i18n.changeLanguage("en"));
+  expect(screen.getByText(/invited role: Store manager/)).toBeVisible();
+  expect(screen.getByText(/cancelled invitation for Store staff/)).toBeVisible();
 });

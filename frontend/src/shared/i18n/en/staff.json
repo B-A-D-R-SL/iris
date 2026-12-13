@@ -202,8 +202,12 @@
       "ruleVersion": "version {{version}}",
       "actionDeactivate": "Deactivate",
       "actionLinkAccount": "Account linked",
-      "actionInvite": "Invitation sent",
+      "actionInvite": "Invitation issued",
       "targetStore": "Store",
+      "targetInvitation": "Invitation",
+      "targetUser": "Account",
+      "invitationRole": "invited role: {{role}}",
+      "invitationCancelled": "cancelled invitation for {{role}}",
       "storeFields": "fields: {{fields}}",
       "storeCancelled": "{{listings}} listings and {{reservations}} reservations cancelled"
     },

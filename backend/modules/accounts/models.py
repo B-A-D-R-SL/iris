@@ -87,6 +87,7 @@ class User(AbstractUser):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    store_team_removed_at = models.DateTimeField(null=True, blank=True)
     # US-02: when an online applicant accepted the terms and privacy policy.
     terms_accepted_at = models.DateTimeField(
         _("Terms accepted at"), null=True, blank=True
@@ -110,7 +111,7 @@ class User(AbstractUser):
 
 
 class Invitation(models.Model):
-    """A hashed, expiring link that can create exactly one new account."""
+    """A single-use link with a fixed new account assignment or restoration."""
 
     id = models.UUIDField(_("ID"), primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(_("Email address"))
@@ -140,13 +141,11 @@ class Invitation(models.Model):
     accepted_at = models.DateTimeField(_("Accepted at"), null=True, blank=True)
     # Expired rows release their reservation when the same store and email are issued again.
     store_slot_released_at = models.DateTimeField(null=True, blank=True)
-    delivery_log = models.ForeignKey(
-        "notifications.EmailLog",
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="+",
-    )
+    # Tie restoration to one account and one removal, even if that account is later deleted.
+    restoration_user_id = models.UUIDField(null=True, blank=True)
+    restoration_removed_at = models.DateTimeField(null=True, blank=True)
+    # Notifications owns the delivery record and exposes status by identifier.
+    delivery_log_id = models.UUIDField(null=True, blank=True)
     invited_by = models.ForeignKey(
         "accounts.User",
         verbose_name=_("Invited by"),
@@ -169,6 +168,20 @@ class Invitation(models.Model):
                 condition=models.Q(store_slot_released_at__isnull=True)
                 | models.Q(expires_at__lte=models.F("store_slot_released_at")),
                 name="accounts_invitation_release_after_expiry",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    restoration_user_id__isnull=True,
+                    restoration_removed_at__isnull=True,
+                )
+                | models.Q(
+                    restoration_user_id__isnull=False,
+                    restoration_removed_at__isnull=False,
+                    store__isnull=False,
+                    household__isnull=True,
+                    role=UserRole.STORE_STAFF,
+                ),
+                name="accounts_invitation_valid_team_restoration",
             ),
             models.UniqueConstraint(
                 models.F("store"),

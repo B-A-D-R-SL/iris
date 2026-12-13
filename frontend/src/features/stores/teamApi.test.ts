@@ -20,7 +20,9 @@ const values = {
 };
 
 it("sends only invite fields with CSRF, locale and captured account/store preconditions", async () => {
-  const fetchMock = vi.fn(async () => Response.json({ created: true }, { status: 201 }));
+  const fetchMock = vi.fn(async () =>
+    Response.json({ created: true, delivery: "pending" }, { status: 201 }),
+  );
   vi.stubGlobal("fetch", fetchMock);
   document.cookie = "csrftoken=team-csrf; path=/";
   await inviteStoreTeam(

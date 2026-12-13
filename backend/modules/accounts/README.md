@@ -52,7 +52,7 @@ Invitation services:
   versions affect only future invitations. This service does not send email.
   Missing or invalid lifetime configuration raises `invitation_unavailable`.
 - `accept_invitation(token, password)` validates the saved expiry, one-use token
-  and configured sign-up password rules. It atomically creates a new active user
+  and configured sign-up password rules. Standard acceptance creates an active user
   from the invitation and records `accepted_at`. Existing active or inactive
   accounts whose confirmed sign-in email is the same are refused
   case-insensitively, without changes to them. An online account whose sign-in
@@ -61,6 +61,10 @@ Invitation services:
   invitation stays unused (US-02, BR-SIGNUP-005). If another account had verified
   the invited email as an extra address, that copy is set unverified, as in
   migration 0007. Acceptance does not sign in or switch the browser session.
+- `create_store_team_invitation(...)` also supports inviting a staff member
+  previously removed through the same store's Team screen. Acceptance rechecks
+  the bound account and removal event, sets a new password and restores access
+  to the same account. Previous sessions stay invalid.
 - `create_invitation(..., household_id=...)` (US-93) names the walk-in file the
   account will hold (`Invitation.household`, no reverse accessor). Accepting such
   an invitation sends `invitation_accepted(user=..., household_id=...)` inside the
@@ -74,7 +78,7 @@ Invitation services:
 
 `queries.invitation_is_usable(token, email)` exposes a public boolean for the
 notification worker's invitation preflight. Accounts checks the recipient,
-token, expiry, acceptance and that no confirmed account uses the email. A token valid at
+token, expiry, acceptance and account eligibility. A token valid at
 preflight can still change state before an in-flight email reaches its recipient;
 expired/reissued links remain invalid in Iris.
 
@@ -153,13 +157,13 @@ build `/invitation/<token>` links from the token returned by
 or send a fresh invitation.
 
 The [store team API](../../../docs/03-design/api.md#own-store-team-us-06)
-scopes the roster and writes to the active manager's assigned store. The
-database reserves one pending invitation per store and case-insensitive email.
-The invitation's delivery record permits replacement after a terminal failure
-before transport. Removal
-deactivates a same-store staff account and retains its role and store link.
-Invitation issuance and removal each record an audit event in the same
-transaction. Successful removal emits `store_team_member_removed` after commit.
+scopes the roster and writes to the active manager's assigned store. Managers
+can resend or cancel pending invitations issued through their team workflow.
+The database reserves one pending invitation per store and case-insensitive
+email. Notifications supplies delivery state from the invitation's saved
+delivery UUID. Issuance and cancellation audit the invitation ID and role.
+Removal deactivates a same-store staff account and retains its role and store
+link. Successful removal emits `store_team_member_removed` after commit.
 
 ## Audit events
 

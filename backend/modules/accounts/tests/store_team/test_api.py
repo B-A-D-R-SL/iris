@@ -67,7 +67,13 @@ def test_get_lists_only_active_own_store_members_with_safe_fields(team: Any) -> 
     assert reverse("store-team") == URL
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"store_id", "members", "invitable_roles"}
+    assert set(body) == {
+        "store_id",
+        "members",
+        "invitable_roles",
+        "pending_invitations",
+    }
+    assert body["pending_invitations"] == []
     assert body["invitable_roles"] == ["store_staff", "store_manager"]
     assert body["store_id"] == str(team.store.pk)
     expected = [team.manager, staff, colleague]
@@ -102,7 +108,8 @@ def test_invitation_normalizes_identity_and_assigns_only_callers_store(
         },
         format="json",
     )
-    assert response.status_code == 201 and response.json() == {"created": True}
+    assert response.status_code == 201
+    assert response.json() == {"created": True, "delivery": "pending"}
     invitation = Invitation.objects.get()
     assert invitation.email == "new@example.test"
     assert invitation.first_name == "Generated" and invitation.last_name == "Example"
@@ -137,6 +144,7 @@ def test_invitation_requires_every_field(team: Any, field: str) -> None:
         ("role", "intake_worker"),
         ("role", "beneficiary"),
         ("role", "other"),
+        ("language", "other"),
     ],
 )
 def test_invalid_invitation_cannot_create_partial_business_records(
@@ -277,8 +285,8 @@ def test_matching_browser_preconditions_allow_the_invitation(team: Any) -> None:
         URL,
         INVITE,
         format="json",
-        HTTP_X_ACCOUNT_ID=str(team.manager.pk),
-        HTTP_X_STORE_ID=str(team.store.pk),
+        HTTP_X_ACCOUNT_ID=str(team.manager.pk).upper(),
+        HTTP_X_STORE_ID=str(team.store.pk).upper(),
     )
     assert response.status_code == 201
     assert Invitation.objects.get().store_id == team.store.pk
