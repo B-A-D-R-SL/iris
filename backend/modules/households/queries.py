@@ -1,6 +1,7 @@
 # AI contribution: 50% or more AI-generated
 """Household files, verified income evidence, staff search and duplicate previews."""
 
+import logging
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -18,6 +19,7 @@ from django.utils.translation import gettext_lazy as _
 
 from modules.documents import queries as document_queries
 from modules.households.domain.address import normalize_postal_code
+from modules.households.domain.expiry import expiry_days_left, expiry_refresh_delay_ms
 from modules.households.domain.names import short_full_name, short_name
 from modules.households.domain.notice_name import notice_name_matches
 from modules.households.domain.person import is_adult
@@ -25,6 +27,8 @@ from modules.households.models import Household, Member
 from modules.households.policies import StaffActor, can_manage_walk_ins
 from modules.households.search_expressions import SearchKey
 from modules.rules import queries as rule_queries
+
+logger = logging.getLogger("iris.households")
 
 DUPLICATE_CANDIDATE_STATUSES = (
     Household.Status.SUBMITTED,
@@ -294,6 +298,10 @@ def approved_household_id(user_id: UUID, *, at: datetime) -> UUID | None:
     )
 
 
+def _held_household(user_id: UUID) -> QuerySet[Household]:
+    return Household.objects.filter(holder_id=user_id, anonymized_at__isnull=True)
+
+
 def held_household_id(user_id: UUID) -> UUID | None:
     """The ID of the household this user holds, whatever its status (US-48).
 
@@ -302,10 +310,63 @@ def held_household_id(user_id: UUID) -> UUID | None:
     gives None. Only the ID leaves this module.
     """
     # rule: BR-RES-011 any status; anonymized files are no longer shown.
-    return (
-        Household.objects.filter(holder_id=user_id, anonymized_at__isnull=True)
-        .values_list("id", flat=True)
-        .first()
+    return _held_household(user_id).values_list("id", flat=True).first()
+
+
+@dataclass(frozen=True)
+class HeldFileStatus:
+    status: str
+    expires_at: datetime | None
+    days_left: int | None = None
+    show_renewal: bool = False
+    refresh_after_ms: int | None = None
+
+
+def _show_renewal_banner(days_left: int, *, at: datetime) -> bool:
+    rule = rule_queries.active("file_validity", at=at)
+    limit = (
+        rule.values.get("renewal_banner_days")
+        if rule and isinstance(rule.values, dict)
+        else None
+    )
+    if type(limit) is not int or limit < 0:
+        logger.warning(
+            "household_renewal_rule_unavailable",
+            extra={"event": "household_renewal_rule_unavailable"},
+        )
+        return False
+    return days_left <= limit
+
+
+def held_file_status(user_id: UUID, *, at: datetime) -> HeldFileStatus | None:
+    """Read only what the holder needs on their own home screen (BR-HH-HOME-001)."""
+    row = _held_household(user_id).values_list("status", "expires_at").first()
+    if row is None:
+        return None
+    status, expires_at = row
+    if expires_at is None:
+        return HeldFileStatus(status, None)
+
+    local_now = at.astimezone(ZoneInfo("America/Montreal"))
+    days_left = expiry_days_left(expires_at, local_now)
+    if status != Household.Status.APPROVED:
+        refresh_after_ms = expiry_refresh_delay_ms(local_now) if days_left else None
+        return HeldFileStatus(
+            status, expires_at, days_left, refresh_after_ms=refresh_after_ms
+        )
+    if expires_at <= at:
+        return HeldFileStatus(Household.Status.RENEWAL_NEEDED, expires_at, days_left)
+
+    rule_change_at = rule_queries.next_effective_from("file_validity", at=at)
+    next_change_at = min(expires_at, rule_change_at) if rule_change_at else expires_at
+    return HeldFileStatus(
+        status,
+        expires_at,
+        days_left,
+        show_renewal=_show_renewal_banner(days_left, at=at),
+        refresh_after_ms=expiry_refresh_delay_ms(
+            local_now, next_change_at=next_change_at
+        ),
     )
 
 

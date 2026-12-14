@@ -4,8 +4,8 @@
  * H1.5 "Reserved" (108:1304): check mark, title, how to use the code, the
  * 6-character pickup code, what was reserved, then "Voir mes réservations".
  * The page passes what was reserved (item, store, address, window) as
- * `children`. The "Afficher le code QR" button and the "confirmation sent by
- * email" line are US-42; "Voir mes réservations" leads to the US-48 page.
+ * `children`. « Afficher le code QR » and the line saying a confirmation was
+ * also emailed are US-42; "Voir mes réservations" leads to the US-48 page.
  */
 import { Button, Stack, Text, Title } from "@mantine/core";
 import { IconCircleCheck } from "@tabler/icons-react";
@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import type { Reservation } from "./api";
-import { PickupCode } from "./PickupCode";
+import { ReservationCode } from "./ReservationCode";
 import classes from "./ReservationConfirmation.module.css";
 
 export interface ReservationConfirmationProps {
@@ -32,8 +32,9 @@ export function ReservationConfirmation({ reservation, children }: ReservationCo
         {t("reservation.reserve.done")}
       </Title>
       <Text className={classes.muted}>{t("reservation.reserve.showCode")}</Text>
-      <PickupCode code={reservation.pickup_code} />
+      <ReservationCode reservationId={reservation.id} code={reservation.pickup_code} />
       {children}
+      <Text className={classes.caption}>{t("reservation.reserve.emailSent")}</Text>
       <Button component={Link} to="/reservations" fullWidth>
         {t("reservation.reserve.myReservations")}
       </Button>

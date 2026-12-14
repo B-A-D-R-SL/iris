@@ -390,7 +390,7 @@ it("Accept an invitation (US-04) keeps an existing session until the visitor exp
   await user.click(screen.getByRole("button", { name: SUBMIT }));
 
   expect(await within(screen.getByRole("main")).findByRole("status")).toHaveTextContent(
-    /compte.*prêt/i,
+    "Votre mot de passe est défini.",
   );
   expect(screen.getByTestId("current-path")).toHaveTextContent(`/invitation/${TOKEN}`);
   expect(signedIn).toBe(true);

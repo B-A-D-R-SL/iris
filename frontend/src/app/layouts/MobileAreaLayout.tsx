@@ -13,7 +13,7 @@ import classes from "./layouts.module.css";
  */
 export function MobileAreaLayout({ area }: { area: "household" | "store" }) {
   const { data: user } = useCurrentUser();
-  const items = user ? navFor(area, user.role) : [];
+  const items = user ? navFor(area, user.role, user) : [];
 
   return (
     <AppShell footer={{ height: 64 }}>

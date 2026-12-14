@@ -375,6 +375,7 @@ def test_current_user_has_exact_response(client, user, role, assigned_store):
         "role": role,
         "store": str(user.store_id) if user.store_id else None,
         "language": "en",
+        "can_manage_store_team": role == UserRole.STORE_MANAGER,
     }
     assert client.put("/api/me/", {}).status_code == 405
     assert client.post("/api/me/", {}).status_code == 405

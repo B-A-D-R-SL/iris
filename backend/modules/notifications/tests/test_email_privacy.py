@@ -37,6 +37,19 @@ ACTION_CONTEXT = {
         "listing_title": "Bread",
         "quantity": "2",
     },
+    # US-42: the confirmation carries the reservation's pickup details.
+    "reservation_confirmed": {
+        "listing_title": "Bread",
+        "quantity": "2",
+        "store_name": "Example shop",
+        "store_street_number": "1234",
+        "store_street_name": "Example Street",
+        "store_city": "Montréal",
+        "store_postal_code": "H2X 1Y4",
+        "pickup_start": "2026-12-12T21:00:00+00:00",
+        "pickup_end": "2026-12-12T23:00:00+00:00",
+        "pickup_code": "K7M2QX",
+    },
 }
 TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "templates" / "notifications"
 EXPRESSION_PARTS = re.compile(
@@ -135,6 +148,7 @@ def test_account_notices_direct_recipients_to_sign_in(
         "household_reactivated",
         "reservation_cancelled_by_store",
         "pickup_window_open",
+        "reservation_confirmed",
     ],
 )
 @pytest.mark.parametrize(

@@ -45,6 +45,7 @@
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
     "@vitest/coverage-v8": "^5.0.4",
+    "@zxing/library": "^0.23.0",
     "axe-core": "^4.14.0",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",

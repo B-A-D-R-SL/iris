@@ -131,6 +131,7 @@ def test_acceptance_then_sign_in_uses_the_new_account_and_database(
         "role": invitation.role,
         "store": None,
         "language": "fr",
+        "can_manage_store_team": False,
     }
 
 

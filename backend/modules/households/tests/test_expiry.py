@@ -14,6 +14,7 @@ from modules.households.domain.expiry import (
     add_months,
     approved_expiry,
     expiry_for_status,
+    expiry_refresh_delay_ms,
 )
 from modules.households.models import Household
 
@@ -92,6 +93,14 @@ def test_renewal_needed_file_is_already_overdue() -> None:
 
 def test_suspended_file_lasts_the_suspension_term() -> None:
     assert expiry(STATUS_SUSPENDED) == datetime(2026, 3, 2, 15, 30, tzinfo=UTC)
+
+
+# rule: BR-HH-HOME-002
+@pytest.mark.parametrize(("month", "day", "hours"), [(3, 8, 23), (11, 1, 25)])
+def test_countdown_refresh_reaches_midnight_across_the_clock_change(month, day, hours):
+    midnight = datetime(2026, month, day, tzinfo=MONTREAL)
+
+    assert expiry_refresh_delay_ms(midnight) == hours * 60 * 60 * 1000
 
 
 @pytest.mark.parametrize(

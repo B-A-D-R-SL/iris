@@ -245,6 +245,6 @@ it("keeps the language the visitor picked when the page language changes", async
 it("sends a signed-in beneficiary to their home", async () => {
   mockServer([], true);
   renderWithProviders(<App />, { route: "/sign-up" });
-  expect(await screen.findByRole("heading", { name: "Offres" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Accueil" })).toBeVisible();
   expect(screen.queryByRole("heading", { name: "Créez votre compte" })).not.toBeInTheDocument();
 });

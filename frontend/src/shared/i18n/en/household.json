@@ -157,6 +157,20 @@
       "resent": "A new invitation was sent. The previous link no longer works.",
       "failed": "The request failed. Try again."
     },
+    "home": {
+      "file": "My household file",
+      "status": "File status",
+      "expiry": "Expiry date: {{date}}",
+      "daysLeftOne": "{{count}} day left",
+      "daysLeftOther": "{{count}} days left",
+      "noExpiry": "No expiry date has been set.",
+      "noApprovedExpiry": "No expiry date is on file. Contact B.A.D.R. to check whether your file is current.",
+      "noFile": "No household file linked",
+      "noFileDescription": "If you registered in person, contact B.A.D.R. to link your file.",
+      "renewalTitle": "Your file expires soon",
+      "renewalUnavailable": "Online renewal is coming later.",
+      "renew": "Renew"
+    },
     "browse": {
       "filters": "Filters",
       "today": "Today",
@@ -213,6 +227,11 @@
       "title": "Reservation",
       "pickupWindow": "Pickup window"
     },
+    "qr": {
+      "show": "Show the QR code",
+      "hide": "Hide the QR code",
+      "label": "QR code of your reservation, to show at the store"
+    },
     "reserve": {
       "button": "Reserve",
       "quantity": "Quantity",
@@ -222,6 +241,7 @@
       "codeSpelled": "Pickup code: {{code}}",
       "summary": "{{title}} × {{quantity}}",
       "myReservations": "See my reservations",
+      "emailSent": "A confirmation was also sent by email.",
       "otherListings": "See other listings",
       "soldOutButton": "Sold out",
       "soldOutTitle": "This listing was just fully reserved",

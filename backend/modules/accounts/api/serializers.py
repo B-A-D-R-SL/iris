@@ -7,12 +7,13 @@ from typing import Any
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
-from modules.accounts import services
+from modules.accounts import services, team_services
 from modules.accounts.models import User
 
 
 class CurrentUserSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source="get_full_name", read_only=True)
+    can_manage_store_team = serializers.SerializerMethodField()
     language = serializers.ChoiceField(
         choices=services.LANGUAGE_CHOICES,
         source="preferred_language",
@@ -21,8 +22,11 @@ class CurrentUserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ("id", "name", "role", "store", "language")
+        fields = ("id", "name", "role", "store", "language", "can_manage_store_team")
         read_only_fields = fields
+
+    def get_can_manage_store_team(self, user: User) -> bool:
+        return team_services.can_manage_store_team(user)
 
 
 class StrictSerializer(serializers.Serializer):

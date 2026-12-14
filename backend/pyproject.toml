@@ -165,6 +165,15 @@ ignore_imports = [
     "modules.accounts.tests.signup.** -> modules.notifications.models",
     "modules.accounts.tests.signup.** -> modules.stores.tests.factories",
     "modules.accounts.tests.signup.test_fields -> modules.households.account_link_queries",
+    # US-06 team workflows lock a store through its public boundary; tests follow
+    # queued invitation delivery and atomic audit outcomes.
+    "modules.accounts.team_services -> modules.stores.queries",
+    "modules.accounts.tests.store_team.** -> modules.stores.tests.factories",
+    "modules.accounts.tests.store_team.helpers -> modules.stores.models",
+    "modules.accounts.tests.store_team.** -> modules.notifications.models",
+    "modules.accounts.tests.store_team.** -> modules.notifications.tasks",
+    "modules.accounts.tests.store_team.** -> modules.audit.models",
+    "modules.accounts.tests.store_team.** -> modules.audit.services",
     "modules.stores.tests.test_partner_application_service -> modules.notifications.models",
     "modules.stores.tests.test_partner_application_service -> modules.notifications.tasks",
     "modules.stores.tests.test_partner_application_api -> modules.notifications.models",
@@ -329,6 +338,11 @@ ignore_imports = [
     "modules.reservations.tests.** -> modules.categories.tests.factories",
     # US-93: a walk-in holder linked by accepting a real invitation can browse.
     "modules.reservations.tests.browse.test_linked_holder -> modules.accounts.services",
+    # US-42 tests follow the confirmation email into the email log and the queued
+    # delivery; production reservations code uses only the notifications service.
+    "modules.reservations.tests.test_reserve_confirmation -> modules.notifications.models",
+    "modules.reservations.tests.test_confirmation_email_api -> modules.notifications.models",
+    "modules.reservations.tests.test_confirmation_email_api -> modules.notifications.tasks",
 
     # priority -> households, eligibility, review
     "modules.priority.** -> modules.households.services",

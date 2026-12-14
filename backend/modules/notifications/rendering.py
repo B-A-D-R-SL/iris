@@ -6,13 +6,18 @@ import re
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
 from urllib.parse import SplitResult, urlsplit
-from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.template.loader import render_to_string
-from django.utils import formats, timezone, translation
+from django.utils import formats, translation
+
+from modules.notifications.domain.pickup_details import (
+    MONTREAL,
+    format_pickup_window,
+    format_store_address,
+    parse_moment,
+)
 
 
 @dataclass(frozen=True)
@@ -28,11 +33,29 @@ class _Template:
     action_field: str = "sign_in_url"
     default_path: str = "/sign-in"
     reason_max_length: int = 500
+    optional: frozenset[str] = frozenset()
 
 
 # Store cancellation context (US-14), bounded by the Store and Listing fields.
 CANCELLATION_TEXT_LIMITS = {"store_name": 150, "listing_title": 80}
 QUANTITY_PATTERN = re.compile(r"[1-9]\d{0,3}")
+# Reservation confirmation context (US-42): the cancellation fields above, the
+# store's address bounded by the Store fields, the pickup window as ISO 8601
+# moments, and the pickup code in its alphabet (BR-RES-010).
+ADDRESS_TEXT_LIMITS = {
+    "store_street_number": 10,
+    "store_street_name": 120,
+    "store_unit": 10,
+    "store_city": 80,
+    "store_postal_code": 7,
+}
+PICKUP_MOMENTS = ("pickup_start", "pickup_end")
+PICKUP_CODE_PATTERN = re.compile(r"[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}")
+RESERVATION_CONFIRMED_FIELDS = (
+    frozenset(CANCELLATION_TEXT_LIMITS)
+    | frozenset(ADDRESS_TEXT_LIMITS) - {"store_unit"}
+    | {"quantity", "pickup_code", *PICKUP_MOMENTS}
+)
 
 _TEMPLATES = {
     "account_confirmation": _Template(
@@ -55,7 +78,10 @@ _TEMPLATES = {
     "file_invited_in_person": _Template(),
     "file_rejected": _Template(),
     "expiry_reminder": _Template(),
-    "reservation_confirmed": _Template(),
+    # US-42: what was reserved, where, when and the code; no personal details.
+    "reservation_confirmed": _Template(
+        RESERVATION_CONFIRMED_FIELDS, optional=frozenset({"store_unit"})
+    ),
     "pickup_window_open": _Template(
         frozenset(CANCELLATION_TEXT_LIMITS) | {"pickup_end"}
     ),
@@ -151,54 +177,60 @@ def _action_link(value: str, field: str, origin: SplitResult) -> None:
         raise ValueError("Invalid email sign-in link")
 
 
+INVALID_VALUE = "Invalid email context value"
+
+
 def _bounded_text(value: str, limit: int) -> None:
     if len(value) > limit or any(
         character == "\x00" or unicodedata.category(character) == "Cs"
         for character in value
     ):
-        raise ValueError("Invalid email context value")
+        raise ValueError(INVALID_VALUE)
+
+
+# The business name keeps the form's contract stable across queueing; display
+# cleanup happens only while rendering.
+_TEXT_LIMITS = {
+    "business_name": 150,
+    **CANCELLATION_TEXT_LIMITS,
+    **ADDRESS_TEXT_LIMITS,
+}
+_PATTERNS = {"quantity": QUANTITY_PATTERN, "pickup_code": PICKUP_CODE_PATTERN}
+
+
+def _moment(value: str) -> None:
+    # Reject non-storable text before the ISO parser can accept it.
+    _bounded_text(value, 64)
+    try:
+        parse_moment(value)
+    except ValueError:
+        raise ValueError(INVALID_VALUE) from None
 
 
 def _context_value(
     key: str, value: object, template: _Template, origin: SplitResult
 ) -> str:
     if not isinstance(value, str) or not value.strip():
-        raise ValueError("Invalid email context value")
-    if key == "business_name":
-        # Keep the form's name contract stable across queueing; display cleanup
-        # happens only while rendering.
-        _bounded_text(value, 150)
-    elif key in CANCELLATION_TEXT_LIMITS:
-        _bounded_text(value, CANCELLATION_TEXT_LIMITS[key])
-    elif key == "quantity":
-        if QUANTITY_PATTERN.fullmatch(value) is None:
-            raise ValueError("Invalid email context value")
-    elif key == "pickup_end":
-        _pickup_deadline(value)
+        raise ValueError(INVALID_VALUE)
+    if key in _TEXT_LIMITS:
+        _bounded_text(value, _TEXT_LIMITS[key])
+    elif key in _PATTERNS:
+        if _PATTERNS[key].fullmatch(value) is None:
+            raise ValueError(INVALID_VALUE)
+    elif key in PICKUP_MOMENTS:
+        _moment(value)
     elif key == "reason":
         value = value.strip()
         _bounded_text(value, template.reason_max_length)
     else:
         if len(value) > 2048:
-            raise ValueError("Invalid email context value")
+            raise ValueError(INVALID_VALUE)
         _action_link(value, key, origin)
     return value
 
 
-def _pickup_deadline(value: str) -> datetime:
-    """Only a bounded aware ISO datetime may enter the pickup email payload."""
-    _bounded_text(value, 64)
-    try:
-        moment = datetime.fromisoformat(value)
-    except ValueError:
-        raise ValueError("Invalid email context value") from None
-    if timezone.is_naive(moment):
-        raise ValueError("Invalid email context value")
-    return moment
-
-
 def _display_pickup_deadline(value: str, language: str) -> str:
-    moment = timezone.localtime(_pickup_deadline(value), ZoneInfo("America/Montreal"))
+    moment = parse_moment(value).astimezone(MONTREAL)
     with translation.override(language):
         shown = formats.date_format(moment, "j F Y, H:i")
     return f"{shown} (America/Montreal)"
@@ -222,7 +254,9 @@ def validate_context(
     if not isinstance(context, Mapping):
         # Keep one safe validation exception for the notification service.
         raise ValueError("Invalid email context")  # noqa: TRY004
-    allowed = template.required | {template.action_field, "language"}
+    allowed = (
+        template.required | template.optional | {template.action_field, "language"}
+    )
     if set(context) - allowed or not template.required <= context.keys():
         raise ValueError("Invalid email context fields")
     if "language" in context and (
@@ -236,7 +270,31 @@ def validate_context(
         if key == "language":
             continue
         cleaned[key] = _context_value(key, value, template, origin)
+    # A pickup must end after it starts.
+    if template_key == "reservation_confirmed" and parse_moment(
+        cleaned["pickup_end"]
+    ) <= parse_moment(cleaned["pickup_start"]):
+        raise ValueError(INVALID_VALUE)
     return cleaned
+
+
+def _pickup_details(cleaned: Mapping[str, str], language: str) -> dict[str, str]:
+    """A reservation's pickup window and store address, in the recipient's language."""
+    return {
+        "pickup_window": format_pickup_window(
+            parse_moment(cleaned["pickup_start"]),
+            parse_moment(cleaned["pickup_end"]),
+            language,
+        ),
+        "store_address": format_store_address(
+            street_number=cleaned["store_street_number"],
+            street_name=cleaned["store_street_name"],
+            unit=cleaned.get("store_unit"),
+            city=cleaned["store_city"],
+            postal_code=cleaned["store_postal_code"],
+            language=language,
+        ),
+    }
 
 
 def render(
@@ -247,7 +305,7 @@ def render(
     if not isinstance(language, str) or language not in {"fr", "en"}:
         raise ValueError("Invalid email language")
     cleaned = validate_context(template_key, context)
-    if "pickup_end" in cleaned:
+    if template_key == "pickup_window_open":
         cleaned["pickup_end"] = _display_pickup_deadline(
             cleaned["pickup_end"], language
         )
@@ -256,6 +314,8 @@ def render(
         cleaned["business_name"] = "".join(
             character for character in name if character.isprintable()
         ).strip()
+    if template_key == "reservation_confirmed":
+        cleaned |= _pickup_details(cleaned, language)
     action_url = cleaned.get(template.action_field)
     if action_url is None:
         action_url = _origin().geturl().rstrip("/") + template.default_path

@@ -155,7 +155,7 @@ def test_invalid_recipient_records_failed_metadata_without_a_job(
         "email_recipient_invalid",
         0,
     )
-    assert app.job_manager.list_jobs() == []
+    assert app.job_manager.list_jobs(lock=f"email:{log.pk}") == []
     assert get_fake_mailer().sent == []
     assert "pickup_reminder_recorded" in caplog.text
 
@@ -170,11 +170,12 @@ def test_outer_rollback_removes_the_log_marker_and_job(
         transaction.atomic(),
     ):
         assert services.queue_pickup_reminders(now=NOW) == 1
+        log_id = EmailLog.objects.get().pk
         raise ValueError("rollback")
     reservation.refresh_from_db()
     assert reservation.pickup_reminder_queued_at is None
     assert EmailLog.objects.count() == 0
-    assert app.job_manager.list_jobs() == []
+    assert app.job_manager.list_jobs(lock=f"email:{log_id}") == []
 
 
 # rule: BR-NOTIF-003
@@ -191,14 +192,15 @@ def test_reminder_delivers_in_the_households_saved_language(
     reservation.household.save(update_fields=["preferred_language"])
     with django_capture_on_commit_callbacks(execute=True):
         assert services.queue_pickup_reminders(now=NOW) == 1
-    [job] = app.job_manager.list_jobs()
+    log = EmailLog.objects.get()
+    [job] = app.job_manager.list_jobs(lock=f"email:{log.pk}")
     _deliver_job(job)
     [message] = get_fake_mailer().sent
     assert message["to"] == ["pickup-contact@example.test"]
     assert subject_word in message["subject"].lower()
     assert "https://iris.example.test/sign-in" in message["text"]
     assert reservation.pickup_code not in message["text"]
-    log = EmailLog.objects.get()
+    log.refresh_from_db()
     assert (log.language, log.status, log.attempts) == (language, "sent", 1)
 
 
@@ -273,25 +275,30 @@ def test_api_created_reservation_is_reminded_when_its_window_opens(
     listing = open_listing(NOW)
     client = APIClient()
     client.force_login(household.holder)
-    response = client.post(
-        "/api/reservations/", {"listing_id": str(listing.pk)}, format="json"
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.post(
+            "/api/reservations/", {"listing_id": str(listing.pk)}, format="json"
+        )
     assert response.status_code == 201
     saved = household.reservations.get(pk=response.json()["id"])
     assert saved.status == "reserved"
+    confirmation = EmailLog.objects.get(template_key="reservation_confirmed")
+    assert len(app.job_manager.list_jobs(lock=f"email:{confirmation.pk}")) == 1
     assert services.queue_pickup_reminders() == 0
     monkeypatch.setattr(timezone, "now", lambda: listing.pickup_start)
     task = app.tasks.get("reservations.send_pickup_reminders")
     assert task is not None, "The pickup reminder worker must be registered"
     with django_capture_on_commit_callbacks(execute=True):
         task(timestamp=int(listing.pickup_start.timestamp()))
-    [job] = app.job_manager.list_jobs()
+    reminder = EmailLog.objects.get(template_key="pickup_window_open")
+    [job] = app.job_manager.list_jobs(lock=f"email:{reminder.pk}")
     assert job.task_name == "notifications.send_email"
     _deliver_job(job)
     saved.refresh_from_db()
     assert saved.pickup_reminder_queued_at == listing.pickup_start
     assert get_fake_mailer().sent[0]["to"] == ["api-pickup@example.test"]
-    assert EmailLog.objects.get().status == "sent"
+    reminder.refresh_from_db()
+    assert reminder.status == "sent"
 
 
 # rule: BR-NOTIF-002
@@ -313,7 +320,7 @@ def test_queue_failure_is_observable_without_repeated_issuance(
     reservation.refresh_from_db()
     assert reservation.status == "reserved"
     assert reservation.pickup_reminder_queued_at == NOW
-    assert app.job_manager.list_jobs() == []
+    assert app.job_manager.list_jobs(lock=f"email:{log.pk}") == []
 
 
 # rule: BR-NOTIF-001
@@ -324,11 +331,12 @@ def test_provider_failure_retries_the_same_reminder_without_reissuing(
 
     with django_capture_on_commit_callbacks(execute=True):
         assert services.queue_pickup_reminders(now=NOW) == 1
-    [job] = app.job_manager.list_jobs()
+    log = EmailLog.objects.get()
+    [job] = app.job_manager.list_jobs(lock=f"email:{log.pk}")
     get_fake_mailer().error = MailerError("transport_unavailable")
     with pytest.raises(DeliveryFailure, match="^transport_unavailable$"):
         _deliver_job(job)
-    log = EmailLog.objects.get()
+    log.refresh_from_db()
     assert (log.status, log.attempts) == ("retrying", 1)
     assert services.queue_pickup_reminders(now=NOW) == 0
     get_fake_mailer().error = None

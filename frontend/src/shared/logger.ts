@@ -22,6 +22,7 @@ type FrontendEvent =
   | "invitation_request_failed"
   | "partner_application_response_invalid"
   | "partner_application_request_failed"
+  | "store_team_response_invalid"
   | "household_status_response_invalid"
   | "listing_post_failed"
   | "pickup_lookup_failed"
@@ -35,7 +36,7 @@ interface StatusContext {
 }
 
 /** Events about a failed request: they carry its HTTP status code and nothing else. */
-type HttpEvent = "listing_post_failed" | "language_save_failed";
+type HttpEvent = "listing_post_failed" | "language_save_failed" | "store_team_response_invalid";
 interface HttpContext {
   /** The response's status code, or null when no response arrived (connection lost). */
   statusCode: number | null;

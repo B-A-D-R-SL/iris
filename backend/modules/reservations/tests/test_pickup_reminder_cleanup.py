@@ -3,6 +3,7 @@
 
 import json
 import logging
+from collections.abc import Callable, Iterator
 from datetime import timedelta
 from typing import Any
 from uuid import uuid4
@@ -24,12 +25,27 @@ def _cleanup() -> None:
     task(timestamp=0)
 
 
-def _enqueue(queue: str = "pickup-reminders") -> int:
-    return (
-        app.tasks["reservations.send_pickup_reminders"]
-        .configure(queue=queue, queueing_lock=f"test-reminder:{uuid4()}")
-        .defer(timestamp=0)
-    )
+@pytest.fixture
+def enqueue() -> Iterator[Callable[..., int]]:
+    job_ids: list[int] = []
+
+    def enqueue_job(queue: str = "pickup-reminders") -> int:
+        job_id = (
+            app.tasks["reservations.send_pickup_reminders"]
+            .configure(queue=queue, queueing_lock=f"test-reminder:{uuid4()}")
+            .defer(timestamp=0)
+        )
+        job_ids.append(job_id)
+        return job_id
+
+    try:
+        yield enqueue_job
+    finally:
+        # Django's transaction-test flush does not clear unmanaged job tables.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM procrastinate_jobs WHERE id = ANY(%s)", [job_ids]
+            )
 
 
 def _finish(job_id: int, status: Status) -> None:
@@ -50,19 +66,20 @@ def _age(job_ids: list[int]) -> None:
 @pytest.mark.django_db(transaction=True)
 def test_reminder_cleanup_removes_only_old_terminal_jobs_in_its_queue(
     notification_rules: Any,
+    enqueue: Callable[..., int],
 ) -> None:
     expired = []
     for status in (Status.SUCCEEDED, Status.FAILED, Status.ABORTED):
-        job_id = _enqueue()
+        job_id = enqueue()
         _finish(job_id, status)
         expired.append(job_id)
-    cancelled = _enqueue()
+    cancelled = enqueue()
     app.job_manager.cancel_job_by_id(cancelled)
     expired.append(cancelled)
-    pending, other = _enqueue(), _enqueue("email")
+    pending, other = enqueue(), enqueue("email")
     _finish(other, Status.SUCCEEDED)
     _age([*expired, pending, other])
-    recent = _enqueue()
+    recent = enqueue()
     _finish(recent, Status.FAILED)
     _cleanup()
     remaining = {job.id for job in app.job_manager.list_jobs()}
@@ -75,8 +92,9 @@ def test_reminder_cleanup_removes_only_old_terminal_jobs_in_its_queue(
 def test_email_cleanup_failure_does_not_stop_reminder_cleanup(
     notification_rules: Any,
     monkeypatch: pytest.MonkeyPatch,
+    enqueue: Callable[..., int],
 ) -> None:
-    reminder_job, email_job = _enqueue(), _enqueue("email")
+    reminder_job, email_job = enqueue(), enqueue("email")
     _finish(reminder_job, Status.SUCCEEDED)
     _finish(email_job, Status.SUCCEEDED)
     _age([reminder_job, email_job])

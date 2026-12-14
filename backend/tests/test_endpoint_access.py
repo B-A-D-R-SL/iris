@@ -39,6 +39,7 @@ STORE_ROLES = frozenset({STORE_STAFF, STORE_MANAGER})
 ACCESS: dict[str, frozenset[str]] = {
     "current-user": EVERY_ROLE,
     "invitation-accept": EVERY_ROLE,
+    "households-me": frozenset({BENEFICIARY}),
     "staff-households-approve": frozenset({INTAKE_WORKER, ADMIN}),
     "staff-households-create": frozenset({INTAKE_WORKER, ADMIN}),
     "staff-households-decision-summary": frozenset({INTAKE_WORKER, ADMIN}),
@@ -66,6 +67,10 @@ ACCESS: dict[str, frozenset[str]] = {
     "store-listing-create": STORE_ROLES,
     "store-listing-categories": STORE_ROLES,
     "store-profile": frozenset({STORE_MANAGER}),
+    "store-team": frozenset({STORE_MANAGER}),
+    "store-team-member": frozenset({STORE_MANAGER}),
+    "store-team-invitation": frozenset({STORE_MANAGER}),
+    "store-team-invitation-resend": frozenset({STORE_MANAGER}),
     "store-pickup-lookup": STORE_ROLES,
     "store-pickup-confirm": STORE_ROLES,
     "listings-browse": frozenset({BENEFICIARY}),
