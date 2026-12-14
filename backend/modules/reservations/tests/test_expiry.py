@@ -87,7 +87,7 @@ def test_consecutive_periodic_ticks_keep_one_expiry_sweep_waiting(
             if job.id is not None:
                 track_queue_job(job.id)
 
-    assert [Status(job.status) for job in jobs] == [Status.TODO]
+    assert [job.status for job in jobs] == ["todo"]
 
 
 @pytest.mark.django_db(transaction=True)
