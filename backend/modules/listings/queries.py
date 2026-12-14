@@ -200,6 +200,13 @@ def open_listing_ids(store_id: UUID, now: datetime) -> list[UUID]:
     )
 
 
+def closed_pickup_listing_ids(now: datetime) -> QuerySet[Listing, UUID]:
+    """Past pickup windows on closed listings, as a subquery of listing IDs."""
+    return Listing.objects.filter(
+        status=ListingStatus.CLOSED, pickup_end__lt=now
+    ).values_list("pk", flat=True)
+
+
 def cancellation_details(listing_ids: list[UUID]) -> dict[UUID, str]:
     """Listing titles for the store cancellation emails (US-14)."""
     rows = Listing.objects.filter(pk__in=listing_ids).values_list("pk", "title")
