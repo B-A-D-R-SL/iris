@@ -17,7 +17,7 @@ EXPIRY_JOB_RETENTION_HOURS = 7 * 24
 
 
 @app.periodic(cron="*/15 * * * *")
-@app.task(name=TASK_NAME, queue=EXPIRY_QUEUE, lock=TASK_NAME)
+@app.task(name=TASK_NAME, queue=EXPIRY_QUEUE, lock=TASK_NAME, queueing_lock=TASK_NAME)
 def close_pickup_windows(timestamp: int) -> None:
     """Sweep through the time the worker runs, including any missed intervals."""
     no_shows, closed = close_expired_pickups(now=timezone.now())

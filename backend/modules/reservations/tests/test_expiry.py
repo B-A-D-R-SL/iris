@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, cast
+from uuid import uuid4
 
 import pytest
 from asgiref.sync import async_to_sync
@@ -14,6 +15,7 @@ from django.db import OperationalError, connection, transaction
 from django.utils import timezone
 from procrastinate.contrib.django import app
 from procrastinate.jobs import Status
+from procrastinate.periodic import PeriodicDeferrer, PeriodicRegistry
 from rest_framework.test import APIClient
 
 from modules.listings.models import Listing, ListingStatus
@@ -59,10 +61,43 @@ def test_worker_discovers_expiry_jobs_on_their_schedules(
 
 
 @pytest.mark.django_db(transaction=True)
+def test_consecutive_periodic_ticks_keep_one_expiry_sweep_waiting(
+    track_queue_job: Callable[[int], int],
+) -> None:
+    registered = app.periodic_registry.periodic_tasks[TASK_NAME, ""]
+    queue = f"expiry-test-{uuid4().hex[:16]}"
+    registry = PeriodicRegistry()
+    registry.register_task(
+        task=registered.task,
+        cron=registered.cron,
+        periodic_id=queue,
+        configure_kwargs={**registered.configure_kwargs, "queue": queue},
+    )
+    schedule = registry.periodic_tasks[TASK_NAME, queue]
+    first_tick = int(NOW.timestamp())
+    deferrer = PeriodicDeferrer(registry=registry)
+
+    try:
+        async_to_sync(deferrer.defer_jobs)(
+            [(schedule, first_tick), (schedule, first_tick + 900)]
+        )
+    finally:
+        jobs = list(app.job_manager.list_jobs(queue=queue))
+        for job in jobs:
+            if job.id is not None:
+                track_queue_job(job.id)
+
+    assert [Status(job.status) for job in jobs] == [Status.TODO]
+
+
+@pytest.mark.django_db(transaction=True)
 def test_worker_closes_expired_pickups_and_history_shows_no_show(
     monkeypatch: pytest.MonkeyPatch,
+    track_queue_job: Callable[[int], int],
 ) -> None:
     monkeypatch.setattr(timezone, "now", lambda: NOW)
+    # This test owns one explicitly deferred job. Exercise periodic deferral separately.
+    monkeypatch.setattr(app.periodic_registry, "periodic_tasks", {})
     household = approved_household(NOW)
     listing = _listing_ending_at(PAST, quantity_reserved=1)
     empty_listing = _listing_ending_at(PAST)
@@ -74,7 +109,7 @@ def test_worker_closes_expired_pickups_and_history_shows_no_show(
     )
 
     # A late worker sweeps through its current time, even for an older tick.
-    job_id = (
+    job_id = track_queue_job(
         app.tasks[TASK_NAME]
         .configure(queue=TEST_QUEUE)
         .defer(timestamp=int((NOW - timedelta(hours=1)).timestamp()))
@@ -276,13 +311,20 @@ def test_expiry_preserves_confirmation_that_commits_while_sweep_is_running(
 
 
 @pytest.mark.django_db(transaction=True)
-def test_expiry_cleanup_keeps_recent_active_and_other_queue_jobs() -> None:
+def test_expiry_cleanup_keeps_recent_active_and_other_queue_jobs(
+    track_queue_job: Callable[[int], int],
+) -> None:
     task = app.tasks[TASK_NAME]
-    old_expiry_job = task.defer(timestamp=0)
-    old_failed_job = task.defer(timestamp=0)
-    old_pending_job = task.defer(timestamp=0)
-    recent_expiry_job = task.defer(timestamp=0)
-    other_queue_job = task.configure(queue="maintenance").defer(timestamp=0)
+
+    def defer(label: str, *, queue: str = EXPIRY_QUEUE) -> int:
+        job = task.configure(queue=queue, queueing_lock=f"{TEST_QUEUE}/{label}")
+        return track_queue_job(job.defer(timestamp=0))
+
+    old_expiry_job = defer("old-succeeded")
+    old_failed_job = defer("old-failed")
+    old_pending_job = defer("old-pending")
+    recent_expiry_job = defer("recent-failed")
+    other_queue_job = defer("other-queue", queue="maintenance")
 
     finish = async_to_sync(app.job_manager.finish_job_by_id_async)
     finish(job_id=old_expiry_job, status=Status.SUCCEEDED, delete_job=False)
