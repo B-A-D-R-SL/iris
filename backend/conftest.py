@@ -1,9 +1,10 @@
 # AI contribution: 50% or more AI-generated
+from collections.abc import Callable, Iterator
 from contextlib import ExitStack
 from datetime import UTC, datetime
 
 import pytest
-from django.db import connections, transaction
+from django.db import connection, connections, transaction
 from django.test import TransactionTestCase
 
 from adapters.file_store.memory import InMemoryFileStore
@@ -68,6 +69,28 @@ def _reset_test_mailer():
     reset_fake_mailer()
     yield
     reset_fake_mailer()
+
+
+@pytest.fixture
+def track_queue_job(transactional_db: None) -> Iterator[Callable[[int], int]]:
+    """Remove only the jobs created by the test from unmanaged queue tables."""
+    job_ids: list[int] = []
+
+    def track(job_id: int) -> int:
+        job_ids.append(job_id)
+        return job_id
+
+    yield track
+
+    if job_ids:
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM procrastinate_periodic_defers WHERE job_id = ANY(%s)",
+                [job_ids],
+            )
+            cursor.execute(
+                "DELETE FROM procrastinate_jobs WHERE id = ANY(%s)", [job_ids]
+            )
 
 
 @pytest.fixture

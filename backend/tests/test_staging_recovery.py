@@ -1,6 +1,7 @@
 # AI contribution: 50% or more AI-generated
 """SET-17: abandoned jobs recover without automatically resending ambiguous mail."""
 
+from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -190,6 +191,23 @@ def test_other_stalled_maintenance_jobs_can_retry_without_email_changes():
     _recover()
     assert async_to_sync(app.job_manager.get_job_status_async)(job_id) == Status.TODO
     assert EmailLog.objects.count() == 0
+
+
+@pytest.mark.parametrize("newer_pending", [False, True])
+def test_stalled_expiry_sweep_retries_unless_a_successor_is_waiting(
+    newer_pending: bool, track_queue_job: Callable[[int], int]
+) -> None:
+    task = app.tasks["reservations.close_expired_pickups"]
+    stalled_id = track_queue_job(task.defer(timestamp=0))
+    _abandon(stalled_id)
+    successor_id = track_queue_job(task.defer(timestamp=900)) if newer_pending else None
+
+    _recover()
+
+    status = async_to_sync(app.job_manager.get_job_status_async)
+    assert status(stalled_id) == (Status.FAILED if newer_pending else Status.TODO)
+    if successor_id is not None:
+        assert status(successor_id) == Status.TODO
 
 
 @pytest.mark.parametrize("value", [None, 123, "not-a-uuid"])

@@ -4,6 +4,7 @@
 Reserving a unit (US-41) with its confirmation email (US-42), pickup
 confirmation (US-44) and cancellation when a household is suspended (US-32) or
 its store is deactivated (US-14).
+Expired pickup windows are closed by the US-46 maintenance job.
 """
 
 import logging
@@ -38,6 +39,44 @@ from modules.reservations.queries import Pickup, confirmable_pickup
 from modules.rules import queries as rule_queries
 
 logger = logging.getLogger(__name__)
+
+# Bound both types of row locks held by a single expiry transaction.
+PICKUP_EXPIRY_BATCH_SIZE = 100
+
+
+def close_expired_pickups(*, now: datetime) -> tuple[int, int]:
+    """Return counts of new no-shows and newly closed listings across batches."""
+    no_shows = closed = 0
+    while True:
+        batch_no_shows, batch_closed = _close_expired_pickup_batch(now=now)
+        no_shows += batch_no_shows
+        closed += batch_closed
+        if max(batch_no_shows, batch_closed) < PICKUP_EXPIRY_BATCH_SIZE:
+            return no_shows, closed
+
+
+@transaction.atomic
+def _close_expired_pickup_batch(*, now: datetime) -> tuple[int, int]:
+    """Process available rows, leaving busy listings and claims for another sweep."""
+    # Follow cancellation's listing-first lock order. A reservation in flight
+    # keeps its listing locked, so the sweep can process other listings first.
+    closed = listing_services.close_expired_listings(
+        now=now, limit=PICKUP_EXPIRY_BATCH_SIZE
+    )
+    reservation_ids = list(
+        Reservation.objects.select_for_update(skip_locked=True)
+        .filter(
+            status=ReservationStatus.RESERVED,
+            listing_id__in=listing_queries.closed_pickup_listing_ids(now),
+        )
+        .order_by("pk")
+        .values_list("pk", flat=True)[:PICKUP_EXPIRY_BATCH_SIZE]
+    )
+    no_shows = Reservation.objects.filter(pk__in=reservation_ids).update(
+        status=ReservationStatus.NO_SHOW, updated_at=now
+    )
+    # US-54 (#534) will record strikes through the priority service for new no-shows.
+    return no_shows, closed
 
 
 @transaction.atomic
