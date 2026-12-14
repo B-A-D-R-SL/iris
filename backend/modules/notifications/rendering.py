@@ -10,8 +10,10 @@ from urllib.parse import SplitResult, urlsplit
 
 from django.conf import settings
 from django.template.loader import render_to_string
+from django.utils import formats, translation
 
 from modules.notifications.domain.pickup_details import (
+    MONTREAL,
     format_pickup_window,
     format_store_address,
     parse_moment,
@@ -80,7 +82,9 @@ _TEMPLATES = {
     "reservation_confirmed": _Template(
         RESERVATION_CONFIRMED_FIELDS, optional=frozenset({"store_unit"})
     ),
-    "pickup_window_open": _Template(),
+    "pickup_window_open": _Template(
+        frozenset(CANCELLATION_TEXT_LIMITS) | {"pickup_end"}
+    ),
     # US-14: the household sees what was cancelled, where, and how many units.
     "reservation_cancelled_by_store": _Template(
         frozenset(CANCELLATION_TEXT_LIMITS) | {"quantity"}
@@ -195,6 +199,8 @@ _PATTERNS = {"quantity": QUANTITY_PATTERN, "pickup_code": PICKUP_CODE_PATTERN}
 
 
 def _moment(value: str) -> None:
+    # Reject non-storable text before the ISO parser can accept it.
+    _bounded_text(value, 64)
     try:
         parse_moment(value)
     except ValueError:
@@ -221,6 +227,13 @@ def _context_value(
             raise ValueError(INVALID_VALUE)
         _action_link(value, key, origin)
     return value
+
+
+def _display_pickup_deadline(value: str, language: str) -> str:
+    moment = parse_moment(value).astimezone(MONTREAL)
+    with translation.override(language):
+        shown = formats.date_format(moment, "j F Y, H:i")
+    return f"{shown} (America/Montreal)"
 
 
 def validate_context(
@@ -292,6 +305,10 @@ def render(
     if not isinstance(language, str) or language not in {"fr", "en"}:
         raise ValueError("Invalid email language")
     cleaned = validate_context(template_key, context)
+    if template_key == "pickup_window_open":
+        cleaned["pickup_end"] = _display_pickup_deadline(
+            cleaned["pickup_end"], language
+        )
     if "business_name" in cleaned:
         name = " ".join(cleaned["business_name"].split())
         cleaned["business_name"] = "".join(

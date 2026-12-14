@@ -83,13 +83,19 @@ Final French/English wording remains subject to the sponsor review recorded in
 | `file_rejected` | None | Sign-in |
 | `expiry_reminder` | None | Sign-in |
 | `reservation_confirmed` | `listing_title` (80), `quantity`, `store_name` (150), `store_street_number` (10), `store_street_name` (120), `store_city` (80), `store_postal_code` (7), `pickup_start` and `pickup_end` (ISO 8601 with offset, end after start), `pickup_code` (6 characters of the pickup alphabet); optional `store_unit` (10) | Sign-in |
-| `pickup_window_open` | None | Sign-in |
+| `pickup_window_open` | `store_name` (150), `listing_title` (80), `pickup_end` (ISO 8601 with offset) | Sign-in |
 | `reservation_cancelled_by_store` | `store_name` (150), `listing_title` (80), `quantity` (1 to 4 digits) | Sign-in |
 | `strike` | None | Sign-in |
 | `digest` | None | Sign-in |
 | `need_match` | None | Sign-in |
 | `household_suspended` | `reason` | Sign-in |
 | `household_reactivated` | `reason` | Sign-in |
+
+Pickup reminders name the store and item and show the closing date/time in the
+recipient's saved French/English language, always in `America/Montreal` with its
+daylight-saving offset. Their queue payload captures only the reviewed listing
+details and an aware ISO closing time; HTML escapes names once. Reservations
+owns household/listing/window grouping and reminder-queue retention.
 
 Generic templates optionally accept `sign_in_url`, restricted to the configured
 origin's `/` or `/sign-in`, without query or fragment. All URLs must use
