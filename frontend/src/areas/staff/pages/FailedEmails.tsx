@@ -39,23 +39,23 @@ export function FailedEmails() {
   return (
     <Stack>
       <Title order={1}>{t("app.staffNav.failedEmails")}</Title>
-      <Text c="dimmed">{t("failedEmails.description")}</Text>
+      <Text c="dimmed">{t("staff.failedEmails.description")}</Text>
       {isPending ? (
         <LoadingState />
       ) : isError ? (
         <ErrorState onRetry={() => void refetch()} />
       ) : !data || data.results.length === 0 ? (
-        <EmptyState title={t("failedEmails.empty")} />
+        <EmptyState title={t("staff.failedEmails.empty")} />
       ) : (
         <>
           <FailedEmailTable emails={data.results} locale={locale} />
           <Group>
             <Button disabled={!data.previous} onClick={() => setPage(page - 1)}>
-              {t("failedEmails.previous")}
+              {t("staff.failedEmails.previous")}
             </Button>
-            <Text>{t("failedEmails.page", { page })}</Text>
+            <Text>{t("staff.failedEmails.page", { page })}</Text>
             <Button disabled={!data.next} onClick={() => setPage(page + 1)}>
-              {t("failedEmails.next")}
+              {t("staff.failedEmails.next")}
             </Button>
           </Group>
         </>
@@ -71,9 +71,9 @@ function FailedEmailTable({ emails, locale }: { emails: FailedEmail[]; locale: s
       <Table>
         <Table.Thead>
           <Table.Tr>
-            <Table.Th>{t("failedEmails.recipient")}</Table.Th>
-            <Table.Th>{t("failedEmails.template")}</Table.Th>
-            <Table.Th>{t("failedEmails.date")}</Table.Th>
+            <Table.Th>{t("staff.failedEmails.recipient")}</Table.Th>
+            <Table.Th>{t("staff.failedEmails.template")}</Table.Th>
+            <Table.Th>{t("staff.failedEmails.date")}</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>

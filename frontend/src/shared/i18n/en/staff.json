@@ -1,16 +1,16 @@
 {
   "_meta": "AI contribution: 50% or more AI-generated",
-  "failedEmails": {
-    "description": "Contact recipients another way when an email fails.",
-    "empty": "No failed emails",
-    "recipient": "Recipient",
-    "template": "Template",
-    "date": "Date",
-    "previous": "Previous",
-    "next": "Next",
-    "page": "Page {{page}}"
-  },
   "staff": {
+    "failedEmails": {
+      "description": "Contact recipients another way when an email fails.",
+      "empty": "No failed emails",
+      "recipient": "Recipient",
+      "template": "Template",
+      "date": "Date",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {{page}}"
+    },
     "priority": {
       "priority": "Priority",
       "priorityScore": "Priority score",
