@@ -1,5 +1,15 @@
 {
   "_meta": "AI contribution: 50% or more AI-generated",
+  "failedEmails": {
+    "description": "Communiquez autrement avec les destinataires lorsque l’envoi échoue.",
+    "empty": "Aucun courriel non envoyé",
+    "recipient": "Destinataire",
+    "template": "Modèle",
+    "date": "Date",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "page": "Page {{page}}"
+  },
   "staff": {
     "priority": {
       "priority": "Priorité",

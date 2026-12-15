@@ -1,0 +1,37 @@
+# AI contribution: 50% or more AI-generated
+"""Admin-only access to failed email metadata."""
+
+from rest_framework import generics, serializers
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.permissions import BasePermission
+
+from modules.accounts.queries import is_admin
+from modules.notifications.models import EmailLog
+
+
+class IsAdmin(BasePermission):
+    def has_permission(self, request, view):
+        return is_admin(request.user)
+
+
+class FailedEmailSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EmailLog
+        fields = ("id", "to_email", "template_key", "created_at")
+        read_only_fields = fields
+
+
+class FailedEmailPagination(PageNumberPagination):
+    page_size = 20
+
+
+class FailedEmailListView(generics.ListAPIView):
+    serializer_class = FailedEmailSerializer
+    permission_classes = (IsAdmin,)
+    pagination_class = FailedEmailPagination
+    http_method_names = ("get", "head", "options")
+
+    def get_queryset(self):
+        return EmailLog.objects.filter(status=EmailLog.Status.FAILED).order_by(
+            "-created_at", "-id"
+        )

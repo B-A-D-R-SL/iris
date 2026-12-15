@@ -140,8 +140,9 @@ transport attempts started by the worker. `sent`/`sent_at` mean provider
 acceptance, rather than inbox delivery. Subject, bodies, context and tokens are
 absent from this table.
 Recipient addresses are permitted in this protected table, never stdout logs.
-The staff failure/bounce interface is US-61. Provider delivery/bounce events are
-not implemented here.
+Administrators can view failed records at `/staff/failed-emails`; the paginated
+API exposes only recipient, template key and creation time. Provider delivery and
+bounce events are not implemented here (follow-up #810).
 
 Missing/invalid notification rules produce a failed log with
 `notification_rules_unavailable`; there is no runtime policy fallback. Queue

@@ -14,6 +14,7 @@ import {
   IconClipboardList,
   IconHome,
   IconMapPin,
+  IconMailOff,
   IconShoppingBag,
   IconTicket,
   IconUser,
@@ -95,6 +96,12 @@ export const NAVIGATION: Record<Area, readonly NavItem[]> = {
       path: "/staff/categories",
       labelKey: "app.staffNav.categories",
       icon: IconCategory,
+      roles: ADMIN,
+    },
+    {
+      path: "/staff/failed-emails",
+      labelKey: "app.staffNav.failedEmails",
+      icon: IconMailOff,
       roles: ADMIN,
     },
     {

@@ -34,6 +34,7 @@
       "closeMenu": "Close menu"
     },
     "staffNav": {
+      "failedEmails": "Failed emails",
       "workspace": "Your workspace",
       "households": "Households",
       "reviews": "Reviews",

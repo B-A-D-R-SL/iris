@@ -199,6 +199,7 @@ describe("staff area", () => {
       "Partenaires",
       "Commerces",
       "Catégories",
+      "Courriels non envoyés",
       "Journal d'audit",
     ]);
     expect(within(staffNav()).getByRole("link", { name: "Partenaires" })).toHaveAttribute(

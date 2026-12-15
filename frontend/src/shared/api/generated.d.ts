@@ -82,6 +82,9 @@ export interface paths {
     /** Rename, change, deactivate or reactivate a category (admin) */
     patch: operations["staff_categories_update"];
   };
+  "/api/staff/failed-emails/": {
+    get: operations["staff_failed_emails_list"];
+  };
   "/api/staff/households/": {
     /**
      * Find a household (intake workers and administrators)
@@ -403,6 +406,15 @@ export interface components {
      * @enum {string}
      */
     ExpectedFrequencyEnum: "daily" | "weekly" | "monthly" | "occasional";
+    FailedEmail: {
+      /** Format: date-time */
+      created_at: string;
+      /** Format: uuid */
+      id: string;
+      template_key: string;
+      /** Format: email */
+      to_email: string;
+    };
     /** @description One reservation of the household, from ``queries.history_entries``. */
     HistoryEntry: {
       /** Format: uuid */
@@ -690,6 +702,21 @@ export interface components {
        */
       previous?: string | null;
       results: components["schemas"]["AuditEvent"][];
+    };
+    PaginatedFailedEmailList: {
+      /** @example 123 */
+      count: number;
+      /**
+       * Format: uri
+       * @example http://api.example.org/accounts/?page=4
+       */
+      next?: string | null;
+      /**
+       * Format: uri
+       * @example http://api.example.org/accounts/?page=2
+       */
+      previous?: string | null;
+      results: components["schemas"]["FailedEmail"][];
     };
     PaginatedHistoryEntryList: {
       /** @example 123 */
@@ -1818,6 +1845,21 @@ export interface operations {
       503: {
         content: {
           "application/json": components["schemas"]["CategoryError"];
+        };
+      };
+    };
+  };
+  staff_failed_emails_list: {
+    parameters: {
+      query?: {
+        /** @description Un numéro de page de l'ensemble des résultats. */
+        page?: number;
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": components["schemas"]["PaginatedFailedEmailList"];
         };
       };
     };
