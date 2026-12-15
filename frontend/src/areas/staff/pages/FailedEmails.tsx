@@ -66,6 +66,11 @@ export function FailedEmails() {
 
 function FailedEmailTable({ emails, locale }: { emails: FailedEmail[]; locale: string }) {
   const { t } = useTranslation();
+  const formatter = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "America/Montreal",
+  });
   return (
     <Table.ScrollContainer minWidth={500}>
       <Table>
@@ -80,8 +85,13 @@ function FailedEmailTable({ emails, locale }: { emails: FailedEmail[]; locale: s
           {emails.map((email) => (
             <Table.Tr key={email.id}>
               <Table.Td>{email.to_email}</Table.Td>
-              <Table.Td>{email.template_key}</Table.Td>
-              <Table.Td>{new Date(email.created_at).toLocaleString(locale)}</Table.Td>
+              <Table.Td>
+                {t(
+                  `staff.emailTemplates.${email.template_key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,
+                  { defaultValue: email.template_key },
+                )}
+              </Table.Td>
+              <Table.Td>{formatter.format(new Date(email.created_at))}</Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>

@@ -11,7 +11,8 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from django.urls import reverse
 
-from adapters.mailer.base import DeliveryReceipt
+from adapters.entra_keys import EntraSigningKeys
+from adapters.mailer.fake import get_fake_mailer
 from modules.notifications.api.event_grid import DELIVERY_EVENT, VALIDATION_EVENT
 from modules.notifications.api.event_grid_auth import EVENT_GRID_ROLE
 from modules.notifications.models import EmailLog
@@ -36,7 +37,11 @@ def token_factory(settings, monkeypatch):
         private_key.public_key(), as_dict=True
     )
     key = jwt.PyJWK.from_dict({**key_data, "kid": "test-key"})
-    monkeypatch.setattr(jwt.PyJWKClient, "get_signing_keys", lambda self: [key])
+    keys = Mock(spec=EntraSigningKeys)
+    keys.find.side_effect = lambda key_id: key if key_id == key.key_id else None
+    monkeypatch.setattr(
+        "modules.notifications.api.event_grid_auth.entra_keys", lambda tenant: keys
+    )
 
     def make_token(private=private_key, **overrides):
         now = int(time())
@@ -82,15 +87,13 @@ def post(client, token, *events, event_type="Notification"):
 
 @pytest.mark.django_db
 def test_worker_receipt_and_bounce_appear_in_admin_api(
-    client, token_factory, django_user_model, monkeypatch
+    client, token_factory, django_user_model
 ):
     log = EmailLog.objects.create(
         to_email=RECIPIENT, template_key="file_approved", language="en"
     )
     message_id = uuid4()
-    mailer = Mock()
-    mailer.send.return_value = DeliveryReceipt(1, message_id)
-    monkeypatch.setattr("modules.notifications.tasks.get_mailer", lambda: mailer)
+    get_fake_mailer().provider_message_id = message_id
     send_email(None, str(log.pk), {}, [])
     log.refresh_from_db()
     assert log.provider_message_id == message_id
@@ -208,3 +211,29 @@ def test_authenticated_subscription_validation(client, token_factory):
     assert (
         post(client, "", event, event_type="SubscriptionValidation").status_code == 403
     )
+
+
+def test_unknown_key_refresh_is_limited_and_new_key_is_accepted(monkeypatch):
+    keys = EntraSigningKeys(TENANT)
+    signing_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    jwk = jwt.algorithms.RSAAlgorithm.to_jwk(signing_key.public_key(), as_dict=True)
+    new_key = jwt.PyJWK.from_dict({**jwk, "kid": "new-key"})
+    get_keys = Mock(side_effect=[[], [new_key], [new_key]])
+    monkeypatch.setattr(keys.client, "get_signing_keys", get_keys)
+    assert keys.find("new-key") is new_key
+    with pytest.raises(jwt.PyJWKClientError, match="entra_key_refresh_deferred"):
+        keys.find("unknown-key")
+    assert [call.kwargs for call in get_keys.call_args_list] == [
+        {},
+        {"refresh": True},
+        {},
+    ]
+
+
+def test_key_service_outage_remains_retryable(client, token_factory, monkeypatch):
+    keys = Mock(spec=EntraSigningKeys)
+    keys.find.side_effect = jwt.PyJWKClientError("private provider diagnostic")
+    monkeypatch.setattr(
+        "modules.notifications.api.event_grid_auth.entra_keys", lambda tenant: keys
+    )
+    assert post(client, token_factory(), report(uuid4())).status_code == 503

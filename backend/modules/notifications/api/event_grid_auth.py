@@ -1,20 +1,12 @@
 # AI contribution: 50% or more AI-generated
 """Authenticate Event Grid delivery with the configured Entra application."""
 
-from functools import lru_cache
-
 import jwt
 from django.conf import settings
 
+from adapters.entra_keys import entra_keys
+
 EVENT_GRID_ROLE = "AzureEventGridSecureWebhookSubscriber"
-
-
-@lru_cache(maxsize=4)
-def _signing_keys(tenant: str) -> jwt.PyJWKClient:
-    return jwt.PyJWKClient(
-        f"https://login.microsoftonline.com/{tenant}/discovery/v2.0/keys",
-        timeout=3,
-    )
 
 
 def verify_event_grid(authorization: str) -> bool:
@@ -34,10 +26,7 @@ def verify_event_grid(authorization: str) -> bool:
         header = jwt.get_unverified_header(token)
         if header.get("alg") != "RS256" or not isinstance(header.get("kid"), str):
             return False
-        # Use the cached key set. Unknown IDs cannot force a remote refresh.
-        signing_key = jwt.PyJWKClient.match_kid(
-            _signing_keys(tenant).get_signing_keys(), header["kid"]
-        )
+        signing_key = entra_keys(tenant).find(header["kid"])
         if signing_key is None:
             return False
         claims = jwt.decode(

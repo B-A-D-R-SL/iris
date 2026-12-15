@@ -26,12 +26,13 @@ it("shows recipient and template in both languages", async () => {
   );
   renderWithProviders(<FailedEmails />);
   expect(await screen.findByText("person@example.test")).toBeInTheDocument();
-  expect(screen.getByText("file_approved")).toBeInTheDocument();
+  expect(screen.getByText("Dossier approuvé")).toBeInTheDocument();
   expect(screen.getByText("Destinataire")).toBeInTheDocument();
   await act(async () => {
     await i18n.changeLanguage("en");
   });
   expect(screen.getByText("Recipient")).toBeInTheDocument();
+  expect(screen.getByText("File approved")).toBeInTheDocument();
 });
 
 it("shows an error for an invalid response", async () => {

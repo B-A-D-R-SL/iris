@@ -55,7 +55,7 @@ def test_smtp_adapter_sends_plain_email() -> None:
         to=["recipient@iris.local"], subject="Test notification", text="Hello Iris"
     )
 
-    assert sent == 1
+    assert sent.accepted == 1
     assert len(mail.outbox) == 1
     assert mail.outbox[0].body == "Hello Iris"
     assert mail.outbox[0].to == ["recipient@iris.local"]

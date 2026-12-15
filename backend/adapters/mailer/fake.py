@@ -3,6 +3,7 @@
 
 from collections.abc import Sequence
 from typing import Any
+from uuid import UUID
 
 from adapters.mailer.base import DeliveryReceipt, MailerError
 
@@ -14,6 +15,7 @@ class FakeMailer:
         self.sent: list[dict[str, Any]] = []
         self.result = result
         self.error = error
+        self.provider_message_id: UUID | None = None
 
     def send(
         self,
@@ -33,7 +35,9 @@ class FakeMailer:
         self.sent.append(
             {"to": list(to), "subject": subject, "html": html, "text": text}
         )
-        return DeliveryReceipt(1 if self.result is None else self.result)
+        return DeliveryReceipt(
+            1 if self.result is None else self.result, self.provider_message_id
+        )
 
 
 _fake_mailer = FakeMailer()
@@ -49,3 +53,4 @@ def reset_fake_mailer() -> None:
     _fake_mailer.sent.clear()
     _fake_mailer.result = None
     _fake_mailer.error = None
+    _fake_mailer.provider_message_id = None
