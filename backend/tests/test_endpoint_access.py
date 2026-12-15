@@ -62,6 +62,7 @@ ACCESS: dict[str, frozenset[str]] = {
     "staff-store-reactivate": frozenset({ADMIN}),
     "categories-list": EVERY_ROLE,
     "audit-search": frozenset({ADMIN}),
+    "failed-email-list": frozenset({ADMIN}),
     "staff-categories": frozenset({ADMIN}),
     "staff-category-detail": frozenset({ADMIN}),
     "store-listing-create": STORE_ROLES,
@@ -97,6 +98,7 @@ PUBLIC: dict[str, str] = {
 
 # Plain Django views under /api/, matched by path prefix, each with the reason.
 NON_DRF: dict[str, str] = {
+    "api/notifications/acs/events/": "Azure Event Grid webhook; verifies Entra tokens and the configured ACS topic.",
     "api/health/": "Availability probe for Docker and App Service; returns no data.",
     "api/auth/": "django-allauth headless sign-in, session and password routes; "
     "allauth enforces its own authentication.",
