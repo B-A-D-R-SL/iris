@@ -5,13 +5,17 @@ import json
 import logging
 from uuid import UUID
 
-import jwt
 from django.conf import settings
-from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.http import HttpResponse, JsonResponse
+from drf_spectacular.utils import extend_schema
+from rest_framework.renderers import JSONRenderer
+from rest_framework.request import Request
+from rest_framework.views import APIView
 
-from modules.notifications.api.event_grid_auth import verify_event_grid
+from modules.notifications.api.event_grid_auth import (
+    EventGridAuthentication,
+    IsEventGridCaller,
+)
 from modules.notifications.bounces import record_bounce
 
 logger = logging.getLogger("iris.notifications")
@@ -25,9 +29,10 @@ def _refuse(status: int, code: str) -> HttpResponse:
     return HttpResponse(status=status)
 
 
-def _read_events(request: HttpRequest) -> list[dict]:
+def _read_events(request: Request) -> list[dict]:
     raw = request.read(MAX_BODY_BYTES + 1)
-    if request.content_type != "application/json" or len(raw) > MAX_BODY_BYTES:
+    media_type = request.content_type.split(";", 1)[0].strip().lower()
+    if media_type != "application/json" or len(raw) > MAX_BODY_BYTES:
         raise ValueError
     events = json.loads(raw)
     if not isinstance(events, list) or not events:
@@ -63,16 +68,20 @@ def _bounce_target(event: dict) -> tuple[UUID, str] | None:
     return UUID(message_id), recipient
 
 
-@csrf_exempt
-@require_POST
-def acs_event_grid(request: HttpRequest) -> HttpResponse:
-    try:
-        allowed = verify_event_grid(request.headers.get("Authorization", ""))
-    except jwt.PyJWKClientError:
-        return _refuse(503, "acs_signing_keys_unavailable")
-    if not allowed:
-        return _refuse(403, "acs_event_unauthorized")
+@extend_schema(exclude=True)
+class AcsEventGridView(APIView):
+    """Azure sends an Entra bearer token. Browser sessions grant no access."""
 
+    authentication_classes = (EventGridAuthentication,)
+    permission_classes = (IsEventGridCaller,)
+    renderer_classes = (JSONRenderer,)
+    http_method_names = ("post",)
+
+    def post(self, request: Request) -> HttpResponse:
+        return _process_events(request)
+
+
+def _process_events(request: Request) -> HttpResponse:
     try:
         events = _read_events(request)
         topic = settings.ACS_EVENT_GRID_TOPIC.casefold()

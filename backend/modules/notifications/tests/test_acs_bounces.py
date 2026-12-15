@@ -9,7 +9,9 @@ from uuid import uuid4
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
+from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from adapters.entra_keys import EntraSigningKeys
 from adapters.mailer.fake import get_fake_mailer
@@ -237,3 +239,30 @@ def test_key_service_outage_remains_retryable(client, token_factory, monkeypatch
         "modules.notifications.api.event_grid_auth.entra_keys", lambda tenant: keys
     )
     assert post(client, token_factory(), report(uuid4())).status_code == 503
+
+
+@pytest.mark.django_db
+def test_event_grid_requires_bearer_even_with_an_admin_session(
+    django_user_model, token_factory
+):
+    """Exercise the real middleware with browser CSRF checks enabled."""
+    message_id = uuid4()
+    log = EmailLog.objects.create(
+        to_email=RECIPIENT,
+        template_key="file_approved",
+        language="en",
+        status="sent",
+        sent_at=timezone.now(),
+        provider_message_id=message_id,
+    )
+    browser = Client(enforce_csrf_checks=True)
+    admin = django_user_model.objects.create_user("admin@example.test", role="admin")
+    browser.force_login(admin)
+    assert post(browser, "", report(message_id)).status_code == 403
+    log.refresh_from_db()
+    assert log.bounced_at is None
+
+    machine = Client(enforce_csrf_checks=True)
+    assert post(machine, token_factory(), report(message_id)).status_code == 204
+    log.refresh_from_db()
+    assert log.bounced_at is not None
