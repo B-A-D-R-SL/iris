@@ -9,6 +9,7 @@ from uuid import uuid4
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
+from django.db import OperationalError
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
@@ -65,6 +66,18 @@ def token_factory(settings, monkeypatch):
     return make_token
 
 
+@pytest.fixture
+def bounce_logs(caplog, monkeypatch):
+    logger = logging.getLogger("iris.notifications")
+    monkeypatch.setattr(logger, "propagate", False)
+    logger.addHandler(caplog.handler)
+    try:
+        with caplog.at_level(logging.INFO, logger=logger.name):
+            yield caplog
+    finally:
+        logger.removeHandler(caplog.handler)
+
+
 def report(message_id, *, status="Bounced", recipient=RECIPIENT, topic=TOPIC):
     return {
         "eventType": DELIVERY_EVENT,
@@ -87,6 +100,8 @@ def post(client, token, *events, event_type="Notification"):
     )
 
 
+# rule: BR-NOTIF-006
+# rule: BR-NOTIF-007
 @pytest.mark.django_db
 def test_worker_receipt_and_bounce_appear_in_admin_api(
     client, token_factory, django_user_model
@@ -135,6 +150,7 @@ def test_worker_receipt_and_bounce_appear_in_admin_api(
     assert PRIVATE not in response.content.decode()
 
 
+# rule: BR-NOTIF-007
 @pytest.mark.django_db
 @pytest.mark.parametrize("include_malformed_report", [False, True])
 def test_early_bounce_is_retried_until_message_id_is_saved(
@@ -160,6 +176,7 @@ def test_early_bounce_is_retried_until_message_id_is_saved(
     assert log.bounced_at is not None
 
 
+# rule: BR-NOTIF-008
 @pytest.mark.parametrize(
     "claims",
     [
@@ -177,36 +194,30 @@ def test_refuses_signed_tokens_with_untrusted_claims(client, token_factory, clai
     assert post(client, token_factory(**claims), report(uuid4())).status_code == 403
 
 
-def test_refusals_log_only_fixed_codes(client, token_factory, caplog):
-    logger = logging.getLogger("iris.notifications")
-    logger.addHandler(caplog.handler)
-    try:
-        bad_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        assert (
-            post(client, token_factory(private=bad_key), report(uuid4())).status_code
-            == 403
-        )
-        assert (
-            post(
-                client, token_factory(), report(uuid4(), topic="other-topic")
-            ).status_code
-            == 403
-        )
-        assert post(client, token_factory(), report("invalid-id")).status_code == 400
-    finally:
-        logger.removeHandler(caplog.handler)
+# rule: BR-NOTIF-008
+def test_refusals_log_only_fixed_codes(client, token_factory, bounce_logs):
+    bad_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    assert (
+        post(client, token_factory(private=bad_key), report(uuid4())).status_code == 403
+    )
+    assert (
+        post(client, token_factory(), report(uuid4(), topic="other-topic")).status_code
+        == 403
+    )
+    assert post(client, token_factory(), report("invalid-id")).status_code == 400
     codes = {
-        record.getMessage() for record in caplog.records if record.name == logger.name
+        r.getMessage() for r in bounce_logs.records if r.name == "iris.notifications"
     }
     assert codes == {
         "acs_event_unauthorized",
         "acs_event_source_mismatch",
         "acs_event_invalid",
     }
-    assert PRIVATE not in caplog.text
-    assert RECIPIENT not in caplog.text
+    assert PRIVATE not in bounce_logs.text
+    assert RECIPIENT not in bounce_logs.text
 
 
+# rule: BR-NOTIF-008
 def test_authenticated_subscription_validation(client, token_factory):
     event = {
         "eventType": VALIDATION_EVENT,
@@ -221,6 +232,7 @@ def test_authenticated_subscription_validation(client, token_factory):
     )
 
 
+# rule: BR-NOTIF-008
 def test_unknown_key_refresh_is_limited_and_new_key_is_accepted(monkeypatch):
     keys = EntraSigningKeys(TENANT)
     signing_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -238,6 +250,7 @@ def test_unknown_key_refresh_is_limited_and_new_key_is_accepted(monkeypatch):
     ]
 
 
+# rule: BR-NOTIF-008
 def test_key_service_outage_remains_retryable(client, token_factory, monkeypatch):
     keys = Mock(spec=EntraSigningKeys)
     keys.find.side_effect = jwt.PyJWKClientError("private provider diagnostic")
@@ -247,6 +260,7 @@ def test_key_service_outage_remains_retryable(client, token_factory, monkeypatch
     assert post(client, token_factory(), report(uuid4())).status_code == 503
 
 
+# rule: BR-NOTIF-008
 @pytest.mark.django_db
 def test_event_grid_requires_bearer_even_with_an_admin_session(
     django_user_model, token_factory
@@ -286,6 +300,48 @@ def sent_log():
     )
 
 
+# rule: BR-NOTIF-007
+@pytest.mark.django_db
+def test_only_first_matching_bounce_logs_a_safe_event(
+    client, token_factory, sent_log, bounce_logs
+):
+    token = token_factory()
+    event = report(sent_log.provider_message_id)
+    assert post(client, token, report(uuid4())).status_code == 204
+    assert post(client, token, event).status_code == 204
+    # A different send to this recipient must not turn a replay into a retry.
+    EmailLog.objects.create(
+        to_email=RECIPIENT,
+        template_key="file_approved",
+        language="en",
+        status="sending",
+    )
+    assert post(client, token, event).status_code == 204
+    [record] = [r for r in bounce_logs.records if r.name == "iris.notifications"]
+    assert record.levelno == logging.INFO
+    assert record.event == record.getMessage() == "acs_bounce_recorded"
+    assert not record.args and record.exc_info is None
+    for value in (RECIPIENT, PRIVATE, token, str(sent_log.provider_message_id)):
+        assert value not in bounce_logs.text
+
+
+# rule: BR-NOTIF-007
+def test_bounce_database_failure_is_retryable_and_private(
+    client, token_factory, monkeypatch, bounce_logs
+):
+    monkeypatch.setattr(
+        "modules.notifications.api.event_grid.record_bounce",
+        Mock(side_effect=OperationalError(PRIVATE)),
+    )
+    response = post(client, token_factory(), report(uuid4()))
+    assert response.status_code == 503
+    assert not response.content
+    assert "acs_bounce_unavailable" in bounce_logs.messages
+    assert PRIVATE not in bounce_logs.text
+    assert RECIPIENT not in bounce_logs.text
+
+
+# rule: BR-NOTIF-007
 @pytest.mark.django_db
 def test_batch_keeps_valid_bounce_when_another_report_is_malformed(
     client, token_factory, sent_log
@@ -297,6 +353,7 @@ def test_batch_keeps_valid_bounce_when_another_report_is_malformed(
     assert sent_log.bounced_at is not None
 
 
+# rule: BR-NOTIF-008
 @pytest.mark.django_db
 def test_batch_checks_every_topic_before_recording_any_bounce(
     client, token_factory, sent_log
@@ -308,24 +365,15 @@ def test_batch_checks_every_topic_before_recording_any_bounce(
     assert sent_log.bounced_at is None
 
 
+# rule: BR-NOTIF-007
 @pytest.mark.parametrize(
     "recipient", ["private\x00@example.test", "private\ud800@example.test"]
 )
 def test_report_refuses_recipients_postgres_cannot_query(
-    client, token_factory, caplog, monkeypatch, recipient
+    client, token_factory, bounce_logs, recipient
 ):
-    logger = logging.getLogger("iris.notifications")
-    monkeypatch.setattr(logger, "propagate", False)
-    logger.addHandler(caplog.handler)
-    try:
-        assert (
-            post(
-                client, token_factory(), report(uuid4(), recipient=recipient)
-            ).status_code
-            == 400
-        )
-    finally:
-        logger.removeHandler(caplog.handler)
-    records = [record for record in caplog.records if record.name == logger.name]
+    response = post(client, token_factory(), report(uuid4(), recipient=recipient))
+    assert response.status_code == 400
+    records = [r for r in bounce_logs.records if r.name == "iris.notifications"]
     assert [record.getMessage() for record in records] == ["acs_event_invalid"]
-    assert "private" not in caplog.text
+    assert "private" not in bounce_logs.text

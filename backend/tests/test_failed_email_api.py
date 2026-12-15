@@ -11,6 +11,7 @@ from modules.stores.tests.factories import StoreFactory
 pytestmark = pytest.mark.django_db
 
 
+# rule: BR-NOTIF-006
 def test_admin_sees_only_failed_metadata(client, django_user_model):
     admin = django_user_model.objects.create_user("admin@example.test", role="admin")
     failed = EmailLog.objects.create(
@@ -42,6 +43,7 @@ def test_admin_sees_only_failed_metadata(client, django_user_model):
     assert client.get(reverse("failed-email-list"), {"page": 2}).status_code == 404
 
 
+# rule: BR-NOTIF-006
 @pytest.mark.parametrize(
     "role", ["beneficiary", "store_staff", "store_manager", "intake_worker"]
 )
@@ -54,6 +56,7 @@ def test_other_roles_are_denied(client, django_user_model, role):
     assert client.get(reverse("failed-email-list")).status_code == 403
 
 
+# rule: BR-NOTIF-006
 def test_anonymous_and_inactive_are_denied(client, django_user_model):
     assert client.get(reverse("failed-email-list")).status_code in (401, 403)
     admin = django_user_model.objects.create_user(
@@ -64,6 +67,7 @@ def test_anonymous_and_inactive_are_denied(client, django_user_model):
     assert api.get(reverse("failed-email-list")).status_code == 403
 
 
+# rule: BR-NOTIF-006
 def test_paginates_failed_records(client, django_user_model):
     admin = django_user_model.objects.create_user("pages@example.test", role="admin")
     EmailLog.objects.bulk_create(

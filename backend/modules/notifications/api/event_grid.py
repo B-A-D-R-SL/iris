@@ -6,6 +6,7 @@ import logging
 from uuid import UUID
 
 from django.conf import settings
+from django.db import DatabaseError
 from django.http import HttpResponse, JsonResponse
 from drf_spectacular.utils import extend_schema
 from rest_framework.renderers import JSONRenderer
@@ -99,7 +100,10 @@ def _process_events(request: Request) -> HttpResponse:
             return _refuse(403, "acs_event_source_mismatch")
     if request.headers.get("aeg-event-type") == "SubscriptionValidation":
         return _validation_response(events)
-    return _process_reports(events)
+    try:
+        return _process_reports(events)
+    except DatabaseError:
+        return _refuse(503, "acs_bounce_unavailable")
 
 
 def _process_reports(events: list[dict]) -> HttpResponse:

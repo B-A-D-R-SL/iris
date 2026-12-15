@@ -47,6 +47,13 @@ def verify_event_grid(authorization: str) -> bool:
     except jwt.InvalidTokenError:
         return False
 
+    return _is_event_grid_application(claims, tenant, event_grid_client)
+
+
+def _is_event_grid_application(
+    claims: dict[str, object], tenant: str, event_grid_client: str
+) -> bool:
+    """Require the configured application identity and reject delegated tokens."""
     roles = claims.get("roles")
     return (
         claims.get("tid") == tenant

@@ -66,6 +66,7 @@ def test_delivery_uses_saved_language_and_records_acceptance_once(
     assert pending_log.sent_at == accepted_at
 
 
+# rule: BR-NOTIF-009
 def test_duplicate_provider_receipt_does_not_send_accepted_email_again(
     pending_log: EmailLog, notification_events: pytest.LogCaptureFixture
 ) -> None:
