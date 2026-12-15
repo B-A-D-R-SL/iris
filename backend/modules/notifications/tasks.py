@@ -2,9 +2,10 @@
 """Queued delivery, exact retries and cleanup of temporary email job payloads."""
 
 import logging
+from uuid import UUID
 
 from asgiref.sync import async_to_sync
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
 from procrastinate import BaseRetryStrategy, JobContext, RetryDecision
@@ -159,13 +160,38 @@ def _deliver(
             job_attempts=job_attempts,
         )
         raise DeliveryFailure("transport_unavailable") from None
-    EmailLog.objects.filter(pk=email_log.pk).update(
-        status=EmailLog.Status.SENT,
-        error="",
-        provider_message_id=receipt.provider_message_id,
-        sent_at=timezone.now(),
-        updated_at=timezone.now(),
-    )
+    _record_acceptance(email_log.pk, receipt.provider_message_id)
+
+
+def _record_acceptance(log_id: UUID, provider_message_id: UUID | None) -> None:
+    email = EmailLog.objects.filter(pk=log_id)
+    accepted_at = timezone.now()
+    fields = {
+        "status": EmailLog.Status.SENT,
+        "error": "",
+        "sent_at": accepted_at,
+        "updated_at": accepted_at,
+    }
+    if provider_message_id is None:
+        email.update(provider_message_id=None, **fields)
+    else:
+        try:
+            # Roll back only the conflicting update before storing acceptance.
+            with transaction.atomic():
+                email.update(provider_message_id=provider_message_id, **fields)
+        except IntegrityError as exc:
+            diagnostic = getattr(exc.__cause__, "diag", None)
+            if getattr(diagnostic, "constraint_name", None) != (
+                "notifications_emaillog_provider_message_id_key"
+            ):
+                raise
+            # Preserve the original owner of the ID. The second send was also
+            # accepted, so a correlation conflict must not trigger another send.
+            email.update(provider_message_id=None, **fields)
+            logger.warning(
+                "azure_message_id_conflict",
+                extra={"event": "azure_message_id_conflict"},
+            )
     logger.info("email_sent", extra={"event": "email_sent"})
 
 

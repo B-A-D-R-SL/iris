@@ -28,6 +28,7 @@
       "description": "Contact recipients another way when an email fails.",
       "empty": "No failed emails",
       "recipient": "Recipient",
+      "recipientUnavailable": "Recipient unavailable",
       "template": "Template",
       "date": "Date",
       "previous": "Previous",

@@ -136,7 +136,10 @@ def test_worker_receipt_and_bounce_appear_in_admin_api(
 
 
 @pytest.mark.django_db
-def test_early_bounce_is_retried_until_message_id_is_saved(client, token_factory):
+@pytest.mark.parametrize("include_malformed_report", [False, True])
+def test_early_bounce_is_retried_until_message_id_is_saved(
+    client, token_factory, include_malformed_report
+):
     log = EmailLog.objects.create(
         to_email=RECIPIENT,
         template_key="file_approved",
@@ -145,11 +148,14 @@ def test_early_bounce_is_retried_until_message_id_is_saved(client, token_factory
     )
     message_id = uuid4()
     token = token_factory()
-    assert post(client, token, report(message_id)).status_code == 503
+    events = [report(message_id)]
+    if include_malformed_report:
+        events.append(report("invalid-id"))
+    assert post(client, token, *events).status_code == 503
     EmailLog.objects.filter(pk=log.pk).update(
         status="sent", sent_at=log.created_at, provider_message_id=message_id
     )
-    assert post(client, token, report(message_id)).status_code == 204
+    assert post(client, token, *events).status_code == 204
     log.refresh_from_db()
     assert log.bounced_at is not None
 
@@ -266,3 +272,60 @@ def test_event_grid_requires_bearer_even_with_an_admin_session(
     assert post(machine, token_factory(), report(message_id)).status_code == 204
     log.refresh_from_db()
     assert log.bounced_at is not None
+
+
+@pytest.fixture
+def sent_log():
+    return EmailLog.objects.create(
+        to_email=RECIPIENT,
+        template_key="file_approved",
+        language="en",
+        status="sent",
+        sent_at=timezone.now(),
+        provider_message_id=uuid4(),
+    )
+
+
+@pytest.mark.django_db
+def test_batch_keeps_valid_bounce_when_another_report_is_malformed(
+    client, token_factory, sent_log
+):
+    valid = report(sent_log.provider_message_id)
+    invalid = report("invalid-id")
+    assert post(client, token_factory(), valid, invalid).status_code == 204
+    sent_log.refresh_from_db()
+    assert sent_log.bounced_at is not None
+
+
+@pytest.mark.django_db
+def test_batch_checks_every_topic_before_recording_any_bounce(
+    client, token_factory, sent_log
+):
+    valid = report(sent_log.provider_message_id)
+    untrusted = report(uuid4(), topic="other-topic")
+    assert post(client, token_factory(), valid, untrusted).status_code == 403
+    sent_log.refresh_from_db()
+    assert sent_log.bounced_at is None
+
+
+@pytest.mark.parametrize(
+    "recipient", ["private\x00@example.test", "private\ud800@example.test"]
+)
+def test_report_refuses_recipients_postgres_cannot_query(
+    client, token_factory, caplog, monkeypatch, recipient
+):
+    logger = logging.getLogger("iris.notifications")
+    monkeypatch.setattr(logger, "propagate", False)
+    logger.addHandler(caplog.handler)
+    try:
+        assert (
+            post(
+                client, token_factory(), report(uuid4(), recipient=recipient)
+            ).status_code
+            == 400
+        )
+    finally:
+        logger.removeHandler(caplog.handler)
+    records = [record for record in caplog.records if record.name == logger.name]
+    assert [record.getMessage() for record in records] == ["acs_event_invalid"]
+    assert "private" not in caplog.text

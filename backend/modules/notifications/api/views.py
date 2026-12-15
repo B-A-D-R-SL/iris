@@ -2,6 +2,8 @@
 """Admin-only access to failed email metadata."""
 
 from django.db.models import Q
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from rest_framework import generics, serializers
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import BasePermission
@@ -26,6 +28,7 @@ class FailedEmailPagination(PageNumberPagination):
     page_size = 20
 
 
+@method_decorator(never_cache, name="dispatch")
 class FailedEmailListView(generics.ListAPIView):
     serializer_class = FailedEmailSerializer
     permission_classes = (IsAdmin,)

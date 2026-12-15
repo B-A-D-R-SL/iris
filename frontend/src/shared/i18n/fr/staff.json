@@ -28,6 +28,7 @@
       "description": "Communiquez autrement avec les destinataires lorsque l’envoi échoue.",
       "empty": "Aucun courriel non envoyé",
       "recipient": "Destinataire",
+      "recipientUnavailable": "Destinataire indisponible",
       "template": "Modèle",
       "date": "Date",
       "previous": "Précédent",

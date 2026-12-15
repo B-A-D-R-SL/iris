@@ -26,6 +26,10 @@ def test_admin_sees_only_failed_metadata(client, django_user_model):
     client.force_login(admin)
     response = client.get(reverse("failed-email-list"))
     assert response.status_code == 200
+    cache_control = {
+        directive.strip() for directive in response["Cache-Control"].split(",")
+    }
+    assert {"private", "no-store"} <= cache_control
     assert response.json()["count"] == 1
     result = response.json()["results"][0]
     assert set(result) == {"id", "to_email", "template_key", "created_at"}

@@ -84,7 +84,7 @@ function FailedEmailTable({ emails, locale }: { emails: FailedEmail[]; locale: s
         <Table.Tbody>
           {emails.map((email) => (
             <Table.Tr key={email.id}>
-              <Table.Td>{email.to_email}</Table.Td>
+              <Table.Td>{email.to_email || t("staff.failedEmails.recipientUnavailable")}</Table.Td>
               <Table.Td>
                 {t(
                   `staff.emailTemplates.${email.template_key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,

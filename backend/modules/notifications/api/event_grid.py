@@ -17,6 +17,7 @@ from modules.notifications.api.event_grid_auth import (
     IsEventGridCaller,
 )
 from modules.notifications.bounces import record_bounce
+from modules.notifications.recipients import recipient_snapshot
 
 logger = logging.getLogger("iris.notifications")
 VALIDATION_EVENT = "Microsoft.EventGrid.SubscriptionValidationEvent"
@@ -24,8 +25,12 @@ DELIVERY_EVENT = "Microsoft.Communication.EmailDeliveryReportReceived"
 MAX_BODY_BYTES = 1024 * 1024
 
 
-def _refuse(status: int, code: str) -> HttpResponse:
+def _warn(code: str) -> None:
     logger.warning(code, extra={"event": code})
+
+
+def _refuse(status: int, code: str) -> HttpResponse:
+    _warn(code)
     return HttpResponse(status=status)
 
 
@@ -59,9 +64,9 @@ def _bounce_target(event: dict) -> tuple[UUID, str] | None:
         raise TypeError
     if data["status"] != "Bounced":
         return None
-    recipient = data.get("recipient")
+    recipient = recipient_snapshot(data.get("recipient"))
     message_id = data.get("messageId")
-    if not isinstance(recipient, str) or not 0 < len(recipient) <= 254:
+    if not recipient:
         raise ValueError
     if not isinstance(message_id, str):
         raise TypeError
@@ -84,15 +89,33 @@ class AcsEventGridView(APIView):
 def _process_events(request: Request) -> HttpResponse:
     try:
         events = _read_events(request)
-        topic = settings.ACS_EVENT_GRID_TOPIC.casefold()
-        if any(str(event.get("topic", "")).casefold() != topic for event in events):
-            return _refuse(403, "acs_event_source_mismatch")
-        if request.headers.get("aeg-event-type") == "SubscriptionValidation":
-            return _validation_response(events)
-        targets = [target for event in events if (target := _bounce_target(event))]
-    except (TypeError, ValueError, RecursionError):
+    except (ValueError, RecursionError):
         return _refuse(400, "acs_event_invalid")
 
-    results = [record_bounce(*target) for target in targets]
-    # Event Grid can retry the batch. Already recorded bounces are idempotent.
-    return HttpResponse(status=204 if all(results) else 503)
+    topic = settings.ACS_EVENT_GRID_TOPIC.casefold()
+    for event in events:
+        source = event.get("topic")
+        if not isinstance(source, str) or source.casefold() != topic:
+            return _refuse(403, "acs_event_source_mismatch")
+    if request.headers.get("aeg-event-type") == "SubscriptionValidation":
+        return _validation_response(events)
+    return _process_reports(events)
+
+
+def _process_reports(events: list[dict]) -> HttpResponse:
+    valid_report = False
+    retry_needed = False
+    for event in events:
+        try:
+            target = _bounce_target(event)
+        except (TypeError, ValueError):
+            _warn("acs_event_invalid")
+            continue
+        valid_report = True
+        if target is not None and not record_bounce(*target):
+            retry_needed = True
+    # Event Grid acknowledges or retries the whole batch. Already recorded
+    # bounces are idempotent, so a pending receipt can safely trigger a retry.
+    if retry_needed:
+        return HttpResponse(status=503)
+    return HttpResponse(status=204 if valid_report else 400)

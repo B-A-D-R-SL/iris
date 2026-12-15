@@ -6,7 +6,7 @@ import i18n from "../../../shared/i18n";
 import { renderWithProviders } from "../../../test/render";
 import { FailedEmails } from "./FailedEmails";
 
-it("shows recipient and template in both languages", async () => {
+it("shows recipient, missing address, and template in both languages", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue(
@@ -18,6 +18,12 @@ it("shows recipient and template in both languages", async () => {
             template_key: "file_approved",
             created_at: "2026-12-01T12:00:00Z",
           },
+          {
+            id: "2",
+            to_email: "",
+            template_key: "file_rejected",
+            created_at: "2026-12-01T11:00:00Z",
+          },
         ],
         next: null,
         previous: null,
@@ -28,11 +34,14 @@ it("shows recipient and template in both languages", async () => {
   expect(await screen.findByText("person@example.test")).toBeInTheDocument();
   expect(screen.getByText("Dossier approuvé")).toBeInTheDocument();
   expect(screen.getByText("Destinataire")).toBeInTheDocument();
+  expect(screen.getByText("Destinataire indisponible")).toBeInTheDocument();
   await act(async () => {
     await i18n.changeLanguage("en");
   });
   expect(screen.getByText("Recipient")).toBeInTheDocument();
   expect(screen.getByText("File approved")).toBeInTheDocument();
+  expect(screen.getByText("Recipient unavailable")).toBeInTheDocument();
+  expect(screen.getByText("person@example.test")).toBeInTheDocument();
 });
 
 it("shows an error for an invalid response", async () => {
