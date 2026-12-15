@@ -1,6 +1,7 @@
 # AI contribution: 50% or more AI-generated
 """Admin-only access to failed email metadata."""
 
+from django.db.models import Q
 from rest_framework import generics, serializers
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import BasePermission
@@ -32,6 +33,6 @@ class FailedEmailListView(generics.ListAPIView):
     http_method_names = ("get", "head", "options")
 
     def get_queryset(self):
-        return EmailLog.objects.filter(status=EmailLog.Status.FAILED).order_by(
-            "-created_at", "-id"
-        )
+        return EmailLog.objects.filter(
+            Q(status=EmailLog.Status.FAILED) | Q(bounced_at__isnull=False)
+        ).order_by("-created_at", "-id")

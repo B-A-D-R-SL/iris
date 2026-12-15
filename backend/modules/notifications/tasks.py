@@ -132,15 +132,13 @@ def _deliver(
     if message is None:
         raise DeliveryFailure("email_configuration_invalid", retryable=False)
     try:
-        if (
-            mailer.send(
-                [email_log.to_email],
-                message.subject,
-                html=message.html,
-                text=message.text,
-            )
-            != 1
-        ):
+        receipt = mailer.send(
+            [email_log.to_email],
+            message.subject,
+            html=message.html,
+            text=message.text,
+        )
+        if receipt.accepted != 1:
             raise MailerError("provider_rejected")
     except MailerError as exc:
         _failure(
@@ -163,6 +161,7 @@ def _deliver(
     EmailLog.objects.filter(pk=email_log.pk).update(
         status=EmailLog.Status.SENT,
         error="",
+        provider_message_id=receipt.provider_message_id,
         sent_at=timezone.now(),
         updated_at=timezone.now(),
     )
@@ -215,7 +214,7 @@ def deliver_household_status_email(
 ) -> None:
     """Compatibility for jobs already queued with the old argument shape."""
     try:
-        if mailer.send([email], subject, text=body) != 1:
+        if mailer.send([email], subject, text=body).accepted != 1:
             raise MailerError("provider_rejected")
     except MailerError as exc:
         raise DeliveryFailure(exc.code, retryable=exc.retryable) from None

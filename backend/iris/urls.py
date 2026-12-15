@@ -9,6 +9,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from iris.views import health
 from modules.accounts.admin import RateLimitedAdminAuthenticationForm
 from modules.accounts.password_reset import SingleUseResetPasswordView
+from modules.notifications.api.event_grid import acs_event_grid
 
 admin.site.login_form = RateLimitedAdminAuthenticationForm
 
@@ -20,6 +21,7 @@ urlpatterns = [
     # Public listing categories
     path("api/categories/", include("modules.categories.api.urls")),
     path("api/staff/audit/", include("modules.audit.api.urls")),
+    path("api/notifications/acs/events/", acs_event_grid, name="acs-event-grid"),
     path("api/staff/failed-emails/", include("modules.notifications.api.urls")),
     # Notice of assessment file links and downloads for staff (US-18)
     path("api/staff/", include("modules.documents.api.urls")),

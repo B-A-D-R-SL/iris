@@ -4,7 +4,7 @@
 from collections.abc import Sequence
 from typing import Any
 
-from adapters.mailer.base import MailerError
+from adapters.mailer.base import DeliveryReceipt, MailerError
 
 
 class FakeMailer:
@@ -21,7 +21,7 @@ class FakeMailer:
         subject: str,
         html: str | None = None,
         text: str | None = None,
-    ) -> int:
+    ) -> DeliveryReceipt:
         if not to:
             raise ValueError("At least one recipient is required")
         if html is None and text is None:
@@ -29,11 +29,11 @@ class FakeMailer:
         if self.error is not None:
             raise self.error from None
         if self.result == 0:
-            return 0
+            return DeliveryReceipt(0)
         self.sent.append(
             {"to": list(to), "subject": subject, "html": html, "text": text}
         )
-        return 1 if self.result is None else self.result
+        return DeliveryReceipt(1 if self.result is None else self.result)
 
 
 _fake_mailer = FakeMailer()

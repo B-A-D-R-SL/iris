@@ -8,7 +8,7 @@ from smtplib import SMTPException, SMTPRecipientsRefused, SMTPResponseException
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 
-from adapters.mailer.base import MailerError
+from adapters.mailer.base import DeliveryReceipt, MailerError
 
 logger = logging.getLogger("iris.mailer")
 
@@ -53,7 +53,7 @@ class SmtpMailer:
         subject: str,
         html: str | None = None,
         text: str | None = None,
-    ) -> int:
+    ) -> DeliveryReceipt:
         if not to:
             raise ValueError("At least one recipient is required")
         if html is None and text is None:
@@ -68,7 +68,7 @@ class SmtpMailer:
         if html is not None:
             message.attach_alternative(html, "text/html")
         try:
-            return message.send(fail_silently=False)
+            return DeliveryReceipt(message.send(fail_silently=False))
         except Exception as exc:  # noqa: BLE001 - provider text must not reach queued jobs.
             _log_delivery_failure(exc)
             raise _delivery_error(exc) from None

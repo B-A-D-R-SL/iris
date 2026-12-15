@@ -166,9 +166,9 @@ def test_unexpected_provider_errors_are_sanitized_and_logged(monkeypatch, mail_l
 @pytest.mark.parametrize("text", [None, "plain body"])
 def test_html_delivery_still_succeeds_without_a_failure_event(mail_logs, text):
     assert (
-        SmtpMailer().send(
-            ["recipient@example.test"], "subject", html="<p>body</p>", text=text
-        )
+        SmtpMailer()
+        .send(["recipient@example.test"], "subject", html="<p>body</p>", text=text)
+        .accepted
         == 1
     )
     [message] = mail.outbox
