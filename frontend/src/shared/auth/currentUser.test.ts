@@ -18,8 +18,16 @@ const validUser = {
 describe("fetchCurrentUser", () => {
   it("returns the signed-in user", async () => {
     respondWith(Response.json(validUser));
-    await expect(fetchCurrentUser()).resolves.toEqual(validUser);
+    await expect(fetchCurrentUser()).resolves.toEqual({
+      ...validUser,
+      can_manage_store_team: false,
+    });
     expect(fetch).toHaveBeenCalledWith("/api/me/", expect.anything());
+  });
+
+  it("keeps the Team capability supplied by the server", async () => {
+    respondWith(Response.json({ ...validUser, can_manage_store_team: true }));
+    await expect(fetchCurrentUser()).resolves.toMatchObject({ can_manage_store_team: true });
   });
 
   it.each([401, 403])("treats %d as signed out", async (status) => {
@@ -37,6 +45,7 @@ describe("fetchCurrentUser", () => {
     ["a missing name", { ...validUser, name: undefined }],
     ["an unsupported language", { ...validUser, language: "es" }],
     ["a numeric store", { ...validUser, store: 7 }],
+    ["an invalid capability", { ...validUser, can_manage_store_team: "yes" }],
     ["no object", "intake_worker"],
   ])("rejects a response with %s", async (_label, body) => {
     respondWith(Response.json(body));

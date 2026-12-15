@@ -6,15 +6,32 @@ import logging
 from asgiref.sync import sync_to_async
 from procrastinate import JobContext
 from procrastinate.contrib.django import app
-from procrastinate.jobs import Status
+from procrastinate.exceptions import UniqueViolation
+from procrastinate.jobs import Job, Status
+from procrastinate.manager import JobManager
 
 from modules.notifications import services as notifications
+from modules.reservations.tasks import TASK_NAME as PICKUP_EXPIRY_TASK_NAME
 
 logger = logging.getLogger("iris.deployment")
 
 
 class StalledJobRecoveryError(RuntimeError):
     """Queue internals and email payloads must not escape recovery diagnostics."""
+
+
+async def _retry_stalled_job(manager: JobManager, job: Job) -> None:
+    try:
+        await manager.retry_job(job)
+    except UniqueViolation as exc:
+        if (
+            job.task_name != PICKUP_EXPIRY_TASK_NAME
+            or exc.queueing_lock != PICKUP_EXPIRY_TASK_NAME
+        ):
+            raise
+        # The waiting sweep covers the same backlog. Release the execution lock
+        # held by the interrupted sweep so the waiting one can run.
+        await manager.finish_job(job, status=Status.FAILED, delete_job=False)
 
 
 # Infrastructure heartbeat recovery cadence, not a notification retry RuleSet.
@@ -38,7 +55,7 @@ async def recover_stalled_jobs(context: JobContext, timestamp: int) -> None:
                     await sync_to_async(notifications.fail_interrupted_delivery)(
                         job.task_kwargs.get("email_log_id")
                     )
-                await manager.retry_job(job)
+                await _retry_stalled_job(manager, job)
             logger.info(
                 "stalled_job_recovered", extra={"event": "stalled_job_recovered"}
             )

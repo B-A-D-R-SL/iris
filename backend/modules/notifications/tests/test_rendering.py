@@ -51,6 +51,12 @@ def _public_origin() -> Iterator[None]:
 
 
 def _context(template_key: str) -> dict[str, str]:
+    if template_key == "pickup_window_open":
+        return {
+            "store_name": "Synthetic shop",
+            "listing_title": "Bread bundle",
+            "pickup_end": "2026-12-06T18:00:00+00:00",
+        }
     if template_key == "partner_application_received":
         return {"business_name": "Commerce Exemple"}
     if template_key in {
@@ -64,6 +70,19 @@ def _context(template_key: str) -> dict[str, str]:
             "store_name": "Épicerie Exemple",
             "listing_title": "Bread bundle",
             "quantity": "3",
+        }
+    if template_key == "reservation_confirmed":
+        return {
+            "store_name": "Épicerie Exemple",
+            "listing_title": "Bread bundle",
+            "quantity": "3",
+            "store_street_number": "1234",
+            "store_street_name": "rue Exemple",
+            "store_city": "Montréal",
+            "store_postal_code": "H2X 1Y4",
+            "pickup_start": "2026-12-12T21:00:00+00:00",
+            "pickup_end": "2026-12-12T23:00:00+00:00",
+            "pickup_code": "K7M2QX",
         }
     for key, field, url in LINK_CONTEXTS:
         if key == template_key:

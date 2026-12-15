@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import TypedDict
 
 from django.core.exceptions import ValidationError
+from django.db.models import QuerySet
 from django.utils import timezone
 
 from modules.rules.domain.schemas import RuleValidationError, validate_rule_values
@@ -16,6 +17,16 @@ class NotificationPolicy(TypedDict):
     job_retention_hours: int
 
 
+def _rule_versions(rule_type: str, at: datetime) -> QuerySet[RuleSetVersion]:
+    if not isinstance(rule_type, str) or not (
+        normalized_rule_type := rule_type.strip()
+    ):
+        raise ValidationError("rule_type must be a non-empty string.")
+    if timezone.is_naive(at):
+        raise ValidationError("at must be timezone-aware.")
+    return RuleSetVersion.objects.filter(rule_type=normalized_rule_type)
+
+
 def active(rule_type: str, at: datetime | None = None) -> RuleSetVersion | None:
     """Return the rule version in effect for ``rule_type`` at ``at``.
 
@@ -23,21 +34,22 @@ def active(rule_type: str, at: datetime | None = None) -> RuleSetVersion | None:
     Ordering by effective time first therefore keeps historical lookups correct
     when a correction is published with a backdated effective date.
     """
-    if not isinstance(rule_type, str) or not (
-        normalized_rule_type := rule_type.strip()
-    ):
-        raise ValidationError("rule_type must be a non-empty string.")
-
     effective_at = timezone.now() if at is None else at
-    if timezone.is_naive(effective_at):
-        raise ValidationError("at must be timezone-aware.")
-
     return (
-        RuleSetVersion.objects.filter(
-            rule_type=normalized_rule_type,
-            effective_from__lte=effective_at,
-        )
+        _rule_versions(rule_type, effective_at)
+        .filter(effective_from__lte=effective_at)
         .order_by("-effective_from", "-version")
+        .first()
+    )
+
+
+def next_effective_from(rule_type: str, *, at: datetime) -> datetime | None:
+    """Return the first scheduled activation strictly after ``at``."""
+    return (
+        _rule_versions(rule_type, at)
+        .filter(effective_from__gt=at)
+        .order_by("effective_from")
+        .values_list("effective_from", flat=True)
         .first()
     )
 

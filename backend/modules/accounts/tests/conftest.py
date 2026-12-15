@@ -1,6 +1,8 @@
 # AI contribution: 50% or more AI-generated
-"""US-04 fixtures exercise the real services with generated invitation data."""
+"""Account invitation fixtures for workflow and logging tests."""
 
+import logging
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from types import SimpleNamespace
@@ -12,6 +14,21 @@ from modules.accounts import services
 from modules.accounts.models import Invitation
 from modules.accounts.tests.factories import InvitationInputFactory, UserFactory
 from modules.rules.models import RuleSetVersion
+
+
+@pytest.fixture
+def invitation_logs(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[pytest.LogCaptureFixture]:
+    """Capture account events without relying on the application's root handlers."""
+    logger = logging.getLogger("iris.accounts")
+    monkeypatch.setattr(logger, "propagate", False)
+    logger.addHandler(caplog.handler)
+    try:
+        with caplog.at_level(logging.INFO, logger=logger.name):
+            yield caplog
+    finally:
+        logger.removeHandler(caplog.handler)
 
 
 @pytest.fixture

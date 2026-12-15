@@ -16,19 +16,6 @@ pytestmark = pytest.mark.django_db
 PASSWORD = "logging-test-invitation-657"
 
 
-@pytest.fixture
-def invitation_logs(caplog, monkeypatch):
-    """Capture account events without relying on the application's root handlers."""
-    logger = logging.getLogger("iris.accounts")
-    monkeypatch.setattr(logger, "propagate", False)
-    logger.addHandler(caplog.handler)
-    try:
-        with caplog.at_level(logging.INFO, logger=logger.name):
-            yield caplog
-    finally:
-        logger.removeHandler(caplog.handler)
-
-
 def _assert_private_event(record, event, sensitive_values):
     """Inspect the raw record so formatter filtering cannot hide leaked extras."""
     assert record.name == "iris.accounts"

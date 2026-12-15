@@ -44,10 +44,12 @@ an account signs in only once that email is verified. Online sign-ups verify it 
 a link valid 24 hours; every other account, and every account that existed before
 US-02, has it verified when created.
 An invited person accepts a one-use invitation to create a new active User carrying
-the invited role and optional store assignment. Existing active or inactive accounts
-with the invited email are refused case-insensitively and are not overwritten
-(the #430 clarification). Acceptance neither signs in nor switches an existing
-session. A store can have multiple managers and staff. Settings prefer Argon2
+the invited role and optional store assignment. Ordinary invitations refuse an
+existing confirmed sign-in email case-insensitively. An unconfirmed online signup
+can be replaced under BR-SIGNUP-005. Acceptance neither signs in nor switches an
+existing session. A store can have multiple managers and staff. Removing store
+staff deactivates the account and retains its store assignment. A restoration
+invitation for that staff account sets a new password on acceptance. Settings prefer Argon2
 password hashes and retain PBKDF2 for verification of existing hashes.
 
 Sources: [Issue #422](https://github.com/B-A-D-R-SL/iris/issues/422), [Issue #426](https://github.com/B-A-D-R-SL/iris/issues/426), [Issue #428](https://github.com/B-A-D-R-SL/iris/issues/428), [Issue #433](https://github.com/B-A-D-R-SL/iris/issues/433), [Django password storage](https://docs.djangoproject.com/en/stable/topics/auth/passwords/).
@@ -72,6 +74,7 @@ A person who can sign in to Iris.
 | role | string | — | `beneficiary`, `store_staff`, `store_manager`, `intake_worker`, or `admin`. |
 | store | reference | Foreign key | Required for store staff and managers; nullable for other roles. Deletion is protected while users reference the store. |
 | is_active | boolean | — | Whether the account is active. |
+| store_team_removed_at | datetime | — | Current store-team removal time. Cleared by acceptance of a restoration invitation. Nullable. |
 | last_login | datetime | — | Most recent sign-in time; Django authentication metadata. Nullable. |
 | is_superuser | boolean | — | Django permission bypass flag; distinct from the Iris admin role. |
 | is_staff | boolean | — | Django admin-site access flag; distinct from the Iris role. |
@@ -100,7 +103,8 @@ Sources: [Issue #424](https://github.com/B-A-D-R-SL/iris/issues/424), [Issue #43
 
 **Owner module:** `accounts`.
 
-An invitation to create a new active account with an assigned role. Acceptance does not sign the user in or switch an existing session.
+A link to create a new active account or restore a removed same-store staff
+account. Acceptance does not sign the user in or switch an existing session.
 
 | Field | Logical type | Key | Details |
 | --- | --- | --- | --- |
@@ -112,6 +116,10 @@ An invitation to create a new active account with an assigned role. Acceptance d
 | token_hash | string | Unique key | SHA-256 hash of the invitation token; not the raw token. |
 | expires_at | datetime | — | Expiration saved when issued, using the active `invitations.expires_after_days` rule. |
 | accepted_at | datetime | — | Acceptance time; unset before acceptance. Nullable. |
+| store_slot_released_at | datetime | — | When an expired store invitation released its pending slot. Nullable. |
+| delivery_log_id | uuid | — | Identifier of this team invitation's Notifications record. Nullable. |
+| restoration_user_id | uuid | — | The specific staff account a restoration link can reactivate. Nullable. |
+| restoration_removed_at | datetime | — | The removal event captured by a restoration link. Nullable. |
 | invited_by | reference | Foreign key | Person who issued the invitation, when applicable. Nullable. |
 | household | reference | Foreign key | Walk-in household whose holder the accepted account becomes (US-93). No reverse accessor on Household. Nullable. |
 | id | uuid | Primary key | Stable UUID identifier. |
@@ -121,8 +129,9 @@ An invitation to create a new active account with an assigned role. Acceptance d
 | Rule | Enforcement |
 | --- | --- |
 | Invitations are refused at or after the saved expiry and can be accepted once. The default lifetime is seven days. | Issuance reads the active `invitations.expires_after_days` RuleSet value; later rule versions affect only new invitations. Acceptance checks the saved expiry and marks acceptance atomically with user creation. |
+| One unused invitation reserves each store and case-insensitive email. | Partial unique constraint on store and lowercased email for unaccepted invitations with an unreleased slot. Acceptance releases the slot. Issuance releases expired slots before creating a new link. The exact delivery record allows replacement of links after a terminal failure before transport. |
 | Generate a token from 32 random bytes and store only its unique SHA-256 hash. | Invitation generation service and database uniqueness. The raw token is returned to the caller for its invitation email. |
-| Acceptance creates a new user; an existing active or inactive user whose confirmed sign-in email is the invited email is refused case-insensitively. An online user whose sign-in email nobody confirmed is replaced, unless records it holds block its deletion (BR-SIGNUP-005). | Invitation acceptance service and the User email constraint. |
+| Standard acceptance creates a new user and refuses an existing confirmed sign-in email. An unconfirmed online signup can be replaced under BR-SIGNUP-005. Restoration rechecks a specific disabled staff user and removal event for the same store. | Invitation acceptance service, the restoration field check constraint and the User email constraint. |
 | Accepting an invitation that names a household makes the new user its holder in the same transaction; a file that already has a holder or was anonymized refuses the acceptance and no user is created (US-93). | `invitation_accepted` signal received by `households.account_link_services`. |
 | A household file linked to an account keeps its holder's `preferred_language` (US-08, BR-LANG-003). | `language_changed` signal received by `households.account_link_services.follow_holder_language`; set again when the account is linked. |
 | Resending a household's invitation expires its earlier unaccepted links (and older beneficiary links for the same email that name no household) before issuing a new one. | `accounts.services.reissue_household_invitation`, called by `households.account_link_services.resend_invitation` (US-93). |
@@ -520,6 +529,7 @@ A household claim on goods from a listing.
 | made_by_type | string | — | Whether the reservation was made by the household or staff. |
 | made_by | reference | Foreign key | Person who created the reservation. |
 | picked_up_at | datetime | — | Collection confirmation time. Nullable. |
+| pickup_reminder_queued_at | datetime | — | US-58 coverage time, saved atomically with its household/listing/window receipt. Nullable until covered; shared reservations need no second EmailLog. Does not imply delivery. |
 | confirmed_by | reference | Foreign key | Person who confirmed collection. Nullable. |
 | id | uuid | Primary key | Stable UUID identifier. |
 | created_at | datetime | — | Reservation creation time. |
@@ -539,6 +549,28 @@ A household claim on goods from a listing.
 | listing, pickup_code | Composite unique constraint provides a per-listing code lookup index. |
 
 Sources: [Issue #513](https://github.com/B-A-D-R-SL/iris/issues/513), [Issue #515](https://github.com/B-A-D-R-SL/iris/issues/515), [Issue #520](https://github.com/B-A-D-R-SL/iris/issues/520).
+
+### PickupReminder
+
+**Owner module:** `reservations`.
+
+One issuance receipt per household, listing and pickup window (US-58).
+
+| Field | Logical type | Key | Details |
+| --- | --- | --- | --- |
+| id | uuid | Primary key | Stable receipt identifier. |
+| household | reference | Foreign key | Receiving household; PROTECT. |
+| listing | reference | Foreign key | Listing being collected; PROTECT. |
+| pickup_start | datetime | Composite unique | Window start captured at issuance. |
+| pickup_end | datetime | Composite unique | Window end captured at issuance. |
+| created_at | datetime | — | Issuance time, not a provider delivery receipt. |
+| email_log_id | uuid | — | Optional correlation metadata; notifications owns EmailLog. |
+
+Database constraint `pickup_reminder_window_uniq` covers `(household, listing,
+pickup_start, pickup_end)`. Multiple reservations in that window share one email.
+Migration 0004 backfills receipts from existing reservation issuance timestamps;
+historical receipts have no correlated log ID. Upgrade sends no emails. Reversal
+drops the new receipt table while preserving reservations and their timestamps.
 
 ### AuditEvent
 
@@ -662,13 +694,15 @@ not a claim of identical PostgreSQL cascade clauses.
 | Household | Reservation.household | One-to-many | No | PROTECT |
 | User | Reservation.made_by | One-to-many | No | PROTECT |
 | User | Reservation.confirmed_by | One-to-many | Yes | PROTECT |
+| Household | PickupReminder.household | One-to-many | No | PROTECT |
+| Listing | PickupReminder.listing | One-to-many | No | PROTECT |
 | User | AuditEvent.actor | One-to-many | Yes | PROTECT |
 | User | EmailLog.user | One-to-many | Yes | SET_NULL |
 
 ## ERD
 
-The existing diagram now includes all 15 models, their concrete fields and all
-27 application foreign keys. Fields match the tables above; UUID/bigint
+The existing diagram now includes all 16 models, their concrete fields and all
+29 application foreign keys. Fields match the tables above; UUID/bigint
 identify the stored key types. `FK, UK` denotes a one-to-one relationship.
 An optional parent endpoint reflects SQL nullability. Partial uniqueness
 (one holder Member or current notice) remains in the constraint notes.
@@ -710,6 +744,8 @@ erDiagram
     Household ||--o{ Reservation : household
     User ||--o{ Reservation : made_by
     User o|--o{ Reservation : confirmed_by
+    Household ||--o{ PickupReminder : household
+    Listing ||--o{ PickupReminder : listing
     User o|--o{ AuditEvent : actor
     User o|--o{ EmailLog : user
 
@@ -941,9 +977,20 @@ erDiagram
         string made_by_type "Whether the reservation was made by the household or staff."
         uuid made_by FK "Person who created the reservation."
         datetime picked_up_at "Collection confirmation time. Nullable."
+        datetime pickup_reminder_queued_at "Window reminder coverage time. Nullable; not a delivery receipt."
         uuid confirmed_by FK "Person who confirmed collection. Nullable."
         datetime created_at "Reservation creation time."
         datetime updated_at "Reservation last-save time; bulk/status-only writes do not automatically refresh it."
+    }
+
+    PickupReminder {
+        uuid id PK "Stable receipt identifier."
+        uuid household FK "Receiving household."
+        uuid listing FK "Listing being collected."
+        datetime pickup_start "Captured window start; part of the composite unique constraint."
+        datetime pickup_end "Captured window end; part of the composite unique constraint."
+        datetime created_at "Reminder issuance time."
+        uuid email_log_id "Optional delivery metadata correlation; not a foreign key."
     }
 
     AuditEvent {

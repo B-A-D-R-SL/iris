@@ -435,7 +435,7 @@ def cancel_all_for_store(store_id: UUID, *, now: datetime) -> list[UUID]:
     Locks the rows first, so a reservation waiting in ``take_units`` sees the
     cancelled status once this transaction commits and takes nothing. Listings
     whose pickup already ended are left as they are: their unclaimed
-    reservations become no-shows (US-45), not store cancellations. Reserved
+    reservations become no-shows (US-46), not store cancellations. Reserved
     counts stay as history. Returns the cancelled listing ids, oldest id first.
     """
     if not connection.in_atomic_block:
@@ -454,3 +454,20 @@ def cancel_all_for_store(store_id: UUID, *, now: datetime) -> list[UUID]:
             status=ListingStatus.CANCELLED, cancelled_at=now
         )
     return listing_ids
+
+
+def close_expired_listings(*, now: datetime, limit: int) -> int:
+    """Close a batch of available expired listings in the caller's transaction."""
+    if not connection.in_atomic_block:
+        raise RuntimeError("Listing closure must run inside a transaction.")
+    if now.utcoffset() is None:
+        raise ValueError("The supplied clock must be timezone-aware.")
+    listing_ids = list(
+        Listing.objects.select_for_update(skip_locked=True)
+        .filter(status=ListingStatus.PUBLISHED, pickup_end__lt=now)
+        .order_by("pk")
+        .values_list("pk", flat=True)[:limit]
+    )
+    return Listing.objects.filter(pk__in=listing_ids).update(
+        status=ListingStatus.CLOSED, updated_at=now
+    )

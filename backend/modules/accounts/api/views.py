@@ -206,7 +206,7 @@ def invitation_exception_handler(
 
 
 class AcceptInvitationView(GenericAPIView):
-    """A valid invitation token authorizes creation of its assigned new account."""
+    """An invitation token authorizes only its assigned account action."""
 
     serializer_class = AcceptInvitationSerializer
     # Public by design: possession of an unused invitation token is required.
@@ -219,10 +219,11 @@ class AcceptInvitationView(GenericAPIView):
 
     @extend_schema(
         operation_id="invitations_accept",
-        summary="Accept an invitation and create a new account",
+        summary="Accept an invitation and set an account password",
         description=(
-            "Public token-authorized action. Creates a new account without "
-            "signing in or replacing an existing browser session."
+            "Public token-authorized action. Creates a new account or restores "
+            "access for the staff account named by a restoration invitation. "
+            "Acceptance leaves browser sign-in state alone."
         ),
         tags=["accounts"],
         responses={

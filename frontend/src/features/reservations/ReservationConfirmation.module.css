@@ -26,3 +26,11 @@
   line-height: 20px;
   color: var(--h1-muted, var(--mantine-color-dimmed));
 }
+
+/* "Une confirmation a aussi été envoyée par courriel.": WF/Caption, 12/16, in
+   the secondary colour (Figma H1.5). */
+.caption {
+  font-size: var(--mantine-font-size-xs);
+  line-height: 16px;
+  color: var(--h1-muted, var(--mantine-color-dimmed));
+}

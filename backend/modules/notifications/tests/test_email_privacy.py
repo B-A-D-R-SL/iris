@@ -15,6 +15,11 @@ ORIGIN = "https://iris.example.test"
 SENSITIVE_FIELDS = ("income", "score", "tier", "notice_value", "date_of_birth")
 MARKERS = {field: f"PRIVATE_{field.upper()}_VALUE" for field in SENSITIVE_FIELDS}
 ACTION_CONTEXT = {
+    "pickup_window_open": {
+        "store_name": "Synthetic shop",
+        "listing_title": "Bread bundle",
+        "pickup_end": "2026-12-06T18:00:00+00:00",
+    },
     "account_confirmation": {"confirmation_url": f"{ORIGIN}/confirm/token"},
     "password_reset": {"reset_url": f"{ORIGIN}/reset/token"},
     "account_exists": {"reset_url": f"{ORIGIN}/forgot-password"},
@@ -31,6 +36,19 @@ ACTION_CONTEXT = {
         "store_name": "Example shop",
         "listing_title": "Bread",
         "quantity": "2",
+    },
+    # US-42: the confirmation carries the reservation's pickup details.
+    "reservation_confirmed": {
+        "listing_title": "Bread",
+        "quantity": "2",
+        "store_name": "Example shop",
+        "store_street_number": "1234",
+        "store_street_name": "Example Street",
+        "store_city": "Montréal",
+        "store_postal_code": "H2X 1Y4",
+        "pickup_start": "2026-12-12T21:00:00+00:00",
+        "pickup_end": "2026-12-12T23:00:00+00:00",
+        "pickup_code": "K7M2QX",
     },
 }
 TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "templates" / "notifications"
@@ -125,7 +143,13 @@ def test_account_notices_direct_recipients_to_sign_in(
 
 @pytest.mark.parametrize(
     "key",
-    ["household_suspended", "household_reactivated", "reservation_cancelled_by_store"],
+    [
+        "household_suspended",
+        "household_reactivated",
+        "reservation_cancelled_by_store",
+        "pickup_window_open",
+        "reservation_confirmed",
+    ],
 )
 @pytest.mark.parametrize(
     "language, instruction", [("en", "Sign in"), ("fr", "Connectez-vous")]

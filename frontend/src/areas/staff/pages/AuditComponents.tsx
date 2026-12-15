@@ -112,6 +112,9 @@ export function AuditResultsTable({
                   {labels[event.target_type] ?? event.target_type}: {event.target_id}
                   {event.action === "rule_published" && <RuleDetails metadata={event.metadata} />}
                   {event.target_type === "store" && <StoreDetails metadata={event.metadata} />}
+                  {event.target_type === "invitation" && (
+                    <InvitationDetails metadata={event.metadata} />
+                  )}
                 </Table.Td>
                 <Table.Td>{outcome ? (labels[outcome] ?? outcome) : "—"}</Table.Td>
               </Table.Tr>
@@ -120,6 +123,25 @@ export function AuditResultsTable({
         </Table.Tbody>
       </Table>
     </Table.ScrollContainer>
+  );
+}
+
+function InvitationDetails({ metadata }: { metadata: unknown }) {
+  const { t } = useTranslation();
+  if (typeof metadata !== "object" || metadata === null || !("role" in metadata)) return null;
+  if (metadata.role !== "store_manager" && metadata.role !== "store_staff") return null;
+  const role = t(
+    metadata.role === "store_manager"
+      ? "audit.search.roleStoreManager"
+      : "audit.search.roleStoreStaff",
+  );
+  const cancelled = "operation" in metadata && metadata.operation === "cancel";
+  return (
+    <>
+      {" "}
+      ({t(cancelled ? "audit.search.invitationCancelled" : "audit.search.invitationRole", { role })}
+      )
+    </>
   );
 }
 

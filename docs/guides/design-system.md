@@ -55,7 +55,7 @@ Menus and guards already exist. `src/app/navigation.ts` decides which roles see 
 role groups come from `src/shared/auth/roles.ts`, built from the generated API `Role` type: a
 role added to the API must be given an area there before the app compiles. `RequireRole` sends
 signed-out visitors to `/sign-in` and other roles to their own home (`homePathFor`), which is
-the first built screen of their area: `/listings`, `/store/listings/new` or `/staff/households`.
+the first screen of their area: `/home`, `/store/listings/new` or `/staff/households`.
 The story that builds an area's home screen changes it there.
 After sign-in, it returns a visitor to the requested protected path when the role permits it.
 These only shape the interface: **every endpoint must still check permissions on the server.**

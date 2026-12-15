@@ -93,6 +93,26 @@ def pickup_listings(store_id: UUID) -> QuerySet[Listing, Any]:
     )
 
 
+def pickup_reminder_listings(now: datetime) -> QuerySet[Listing]:
+    """US-58: open published pickup windows, even when all stock is reserved."""
+    return Listing.objects.filter(
+        status=ListingStatus.PUBLISHED,
+        pickup_start__lte=now,
+        pickup_end__gte=now,
+    )
+
+
+def pickup_reminder_details(listing_id: UUID, now: datetime) -> dict[str, Any] | None:
+    """Current window and bounded public pickup details for one reminder."""
+    details = (
+        pickup_reminder_listings(now)
+        .filter(pk=listing_id)
+        .values("pickup_start", "pickup_end", "title", store_name=F("store__name"))
+        .first()
+    )
+    return None if details is None else dict(details)
+
+
 def visible_listings(household_id: UUID | None, now: datetime) -> QuerySet[Listing]:
     """The listings a household can see at ``now``; the only place this is decided.
 
@@ -200,10 +220,30 @@ def open_listing_ids(store_id: UUID, now: datetime) -> list[UUID]:
     )
 
 
+def closed_pickup_listing_ids(now: datetime) -> QuerySet[Listing, UUID]:
+    """Past pickup windows on closed listings, as a subquery of listing IDs."""
+    return Listing.objects.filter(
+        status=ListingStatus.CLOSED, pickup_end__lt=now
+    ).values_list("pk", flat=True)
+
+
 def cancellation_details(listing_ids: list[UUID]) -> dict[UUID, str]:
     """Listing titles for the store cancellation emails (US-14)."""
     rows = Listing.objects.filter(pk__in=listing_ids).values_list("pk", "title")
     return dict(rows)
+
+
+def confirmation_details(listing_id: UUID) -> dict[str, Any]:
+    """What the reservation confirmation email shows about a listing (US-42).
+
+    The title, the pickup window, and the store's name and address under the
+    same names as on a browse card. One query.
+    """
+    return dict(
+        Listing.objects.filter(pk=listing_id).values(
+            "title", "pickup_start", "pickup_end", **STORE_EXPRESSIONS
+        )[0]
+    )
 
 
 def pickup_window_of(listing_ref: Any) -> dict[str, Subquery]:
