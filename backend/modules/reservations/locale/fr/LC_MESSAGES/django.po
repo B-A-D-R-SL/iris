@@ -127,3 +127,23 @@ msgstr ""
 
 msgid "Enter a date and time, as in the next page link."
 msgstr "Entrez une date et une heure, comme dans le lien de la page suivante."
+
+msgid "This reservation does not exist."
+msgstr "Cette réservation n'existe pas."
+
+msgid "This reservation was already picked up."
+msgstr "Cette réservation a déjà été récupérée."
+
+msgid "This reservation is already cancelled."
+msgstr "Cette réservation est déjà annulée."
+
+msgid "The pickup window has ended. This reservation can no longer be cancelled."
+msgstr ""
+"La plage de cueillette est terminée. Cette réservation ne peut plus être "
+"annulée."
+
+msgid "Sign in to cancel a reservation."
+msgstr "Connectez-vous pour annuler une réservation."
+
+msgid "Reservations can only be cancelled here."
+msgstr "Les réservations peuvent seulement être annulées ici."

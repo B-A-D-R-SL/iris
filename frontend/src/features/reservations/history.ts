@@ -4,7 +4,7 @@
  * upcoming ones first, then the past ones, 20 a page. The server decides which
  * are upcoming and whether a pickup code is sent; the screen only shows them.
  */
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { type InfiniteData, type QueryClient, useInfiniteQuery } from "@tanstack/react-query";
 
 import type { components } from "../../shared/api/generated";
 
@@ -71,6 +71,7 @@ function isHistoryEntry(value: unknown): value is HistoryEntry {
     isRecord(value) &&
     areStrings(value, ENTRY_TEXT) &&
     typeof value.upcoming === "boolean" &&
+    typeof value.pickup_started === "boolean" &&
     typeof value.quantity === "number" &&
     isTextOrNull(value.picked_up_at) &&
     isTextOrNull(value.pickup_code) &&
@@ -99,13 +100,45 @@ export async function fetchHistoryPage(param: HistoryPageParam = FIRST_PAGE): Pr
   return data;
 }
 
+const HISTORY_KEY = ["reservations", "mine"];
+
+/** Reads the reservations again; until that works, what was shown stays. */
+export function refreshHistory(client: QueryClient) {
+  void client.invalidateQueries({ queryKey: HISTORY_KEY });
+}
+
+/** The loaded pages once the server confirmed that reservation `id` is cancelled. */
+export function withCancelled(
+  data: InfiniteData<HistoryPage> | undefined,
+  id: string,
+): InfiniteData<HistoryPage> | undefined {
+  const isIt = (entry: HistoryEntry) => entry.id === id && entry.upcoming;
+  if (!data?.pages.some((page) => page.results.some(isIt))) return data;
+  const pages = data.pages.map((page) => ({
+    ...page,
+    // Every page carries the count of them all.
+    upcoming_count: page.upcoming_count - 1,
+    results: page.results.map((entry) =>
+      isIt(entry)
+        ? { ...entry, status: "cancelled" as const, upcoming: false, pickup_code: null }
+        : entry,
+    ),
+  }));
+  return { ...data, pages };
+}
+
+/** Shows the cancellation at once, even if reading the reservations again fails. */
+export function showCancelled(client: QueryClient, id: string) {
+  client.setQueryData<InfiniteData<HistoryPage>>(HISTORY_KEY, (data) => withCancelled(data, id));
+}
+
 /**
  * Pages of the household's reservations; load the next 20 with fetchNextPage().
  * A server answer is shown at once; only a lost connection is retried, twice.
  */
 export function useReservationHistory() {
   return useInfiniteQuery({
-    queryKey: ["reservations", "mine"],
+    queryKey: HISTORY_KEY,
     queryFn: ({ pageParam }) => fetchHistoryPage(pageParam),
     initialPageParam: FIRST_PAGE,
     getNextPageParam: (last: HistoryPage) => nextPageParam(last.next),

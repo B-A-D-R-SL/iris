@@ -255,6 +255,23 @@
       "tryAgain": "Reserving is not available right now. Try again later.",
       "failed": "The reservation could not be made. Try again."
     },
+    "cancel": {
+      "button": "Cancel the reservation",
+      "buttonFor": "Cancel the reservation: {{summary}}",
+      "keep": "Keep my reservation",
+      "title": "Cancel this reservation?",
+      "body": "“{{title}} × {{quantity}}” will be offered to another household. Pickup has not started: no warning.",
+      "lateTitle": "Cancel now?",
+      "lateBody": "Pickup for “{{title}}” started at {{time}}. You can still cancel: it will be noted as a late cancellation, with no warning.",
+      "doneTitle": "Reservation cancelled",
+      "done": "“{{title}}” is available to other households again.",
+      "doneLate": "“{{title}}” is available to other households again. Pickup had started: this was noted as a late cancellation, with no warning.",
+      "unknown": "This reservation could not be found.",
+      "alreadyPickedUp": "This reservation was already picked up. It can no longer be cancelled.",
+      "alreadyCancelled": "This reservation is already cancelled.",
+      "windowEnded": "The pickup window has ended. This reservation can no longer be cancelled.",
+      "failed": "The reservation could not be cancelled. Try again."
+    },
     "confirm": {
       "cameraPreview": "Camera preview for the pickup QR code",
       "cameraTitle": "Camera unavailable",

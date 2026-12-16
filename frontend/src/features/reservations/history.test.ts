@@ -1,13 +1,21 @@
 // AI contribution: 50% or more AI-generated
 import { describe, expect, it, vi } from "vitest";
 
-import { fetchHistoryPage, HistoryFailed, historyUrl, nextPageParam } from "./history";
+import {
+  fetchHistoryPage,
+  HistoryFailed,
+  type HistoryPage,
+  historyUrl,
+  nextPageParam,
+  withCancelled,
+} from "./history";
 
 /** A complete entry, as the API sends it (synthetic data). */
 const ENTRY = {
   id: "00000000-0000-4000-8000-000000000301",
   status: "reserved",
   upcoming: true,
+  pickup_started: false,
   title: "Pains de la veille",
   unit: "item",
   quantity: 1,
@@ -35,6 +43,33 @@ function without<T extends object>(record: T, key: keyof T): Partial<T> {
 
 const page = (results: unknown[], next: string | null = null) =>
   Response.json({ count: results.length, upcoming_count: 1, next, previous: null, results });
+
+describe("withCancelled (US-43)", () => {
+  const OTHER = { ...ENTRY, id: "00000000-0000-4000-8000-000000000302" };
+  const loaded = (...pages: unknown[][]) => ({
+    pageParams: pages.map((_, index) => ({ page: index + 1 })),
+    pages: pages.map(
+      (results) =>
+        ({ count: 2, upcoming_count: 2, next: null, previous: null, results }) as HistoryPage,
+    ),
+  });
+
+  it("cancels the reservation on its page, drops its code and counts one less everywhere", () => {
+    const data = withCancelled(loaded([OTHER], [ENTRY]), ENTRY.id);
+
+    expect(data?.pages.map((page) => page.upcoming_count)).toEqual([1, 1]);
+    expect(data?.pages[0].results).toEqual([OTHER]);
+    expect(data?.pages[1].results).toEqual([
+      { ...ENTRY, status: "cancelled", upcoming: false, pickup_code: null },
+    ]);
+  });
+
+  it("changes nothing when it is not loaded or no longer upcoming", () => {
+    const data = loaded([OTHER, { ...ENTRY, upcoming: false }]);
+    expect(withCancelled(data, ENTRY.id)).toBe(data);
+    expect(withCancelled(undefined, ENTRY.id)).toBeUndefined();
+  });
+});
 
 describe("historyUrl", () => {
   it("asks for page 1 bare, and later pages with their number and page 1's time", () => {

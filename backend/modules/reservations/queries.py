@@ -172,6 +172,7 @@ HISTORY_FIELDS = (
     "pickup_start",
     "pickup_end",
     "upcoming",
+    "pickup_started",
 )
 
 
@@ -205,7 +206,7 @@ def household_history(
     the ID. Pass the time page 1 was read as ``as_of`` (default ``now``) for
     every page: a window that ends between two pages then cannot move a row
     across them. ``upcoming`` itself, which decides the pickup code, is at
-    ``now``. ``status`` keeps one status only. No household (None) gives no rows.
+    ``now``, and so is ``pickup_started``. ``status`` keeps one status only. No household (None) gives no rows.
 
     Rows only, so the caller can page them; ``history_entries`` then adds the
     listing and store of one page.
@@ -222,6 +223,12 @@ def household_history(
     ).annotate(
         upcoming=_upcoming_at(now),
         listed_upcoming=_upcoming_at(now if as_of is None else as_of),
+        # rule: BR-RES-016 cancelling from the start of the window is late.
+        pickup_started=Case(
+            When(pickup_start__lte=now, then=Value(True)),
+            default=Value(False),
+            output_field=BooleanField(),
+        ),
     )
     soonest_upcoming = Case(
         When(listed_upcoming=True, then=F("pickup_start")),

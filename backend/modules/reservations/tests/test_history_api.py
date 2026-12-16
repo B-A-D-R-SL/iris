@@ -103,6 +103,7 @@ def test_picked_up_reservation_shows_date_store_item_quantity_and_status(
         "id": str(reservation.pk),
         "status": "picked_up",
         "upcoming": False,
+        "pickup_started": True,
         "title": "Légumes racines",
         "unit": "item",
         "quantity": 2,

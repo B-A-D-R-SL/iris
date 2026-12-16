@@ -2,7 +2,7 @@
 # Reservations module
 
 **Owner pair:** Goods
-**Status:** Reservation table added for the SET-18 seed. The browse endpoint (US-36), reserving (US-41) with its confirmation email (US-42), pickup lookup/confirmation (US-44) and the pickup history (US-48) are implemented.
+**Status:** Reservation table added for the SET-18 seed. The browse endpoint (US-36), reserving (US-41) with its confirmation email (US-42), pickup lookup/confirmation (US-44), the pickup history (US-48) and cancelling (US-43) are implemented.
 
 ## Responsibility
 
@@ -46,6 +46,11 @@ indexes `(household, status)` and `(status, listing)`.
   reservations. Returns the number of messages recorded for queueing. Uses the
   household's saved email/language and filters missing contacts before locking.
   Each email names the store, item and Montreal closing date/time. No new endpoint.
+- `cancellation_services.cancel_reservation(reservation_id, household_id, now=None)`
+  (US-43): cancel the household's own reservation and give its units back in one
+  transaction. It locks the listing, then the reservation; `domain/cancellation.py`
+  decides whether it is late or too late. Raises `CancellationRefused(code)` with
+  nothing changed. Rules BR-RES-015 and BR-RES-016.
 - `services.cancel_open_for_household(household_id)`: cancel reserved claims for
   a household without a late-cancellation strike (must run in a transaction).
 - `services.cancel_for_cancelled_listings(listing_ids, store_name=)` (US-14):
@@ -88,6 +93,9 @@ Confirming does not change listing stock.
   its status, 20 a page; the `next` link carries `as_of`. Signed out gets 401,
   other roles 403, an unknown status or a bad `as_of` 400. No household, or an
   anonymized one, gets an empty list.
+- `POST /api/reservations/{id}/cancel/` (US-43, `api/cancel_views.py`): cancel a
+  reservation of the household the signed-in beneficiary holds, whatever the
+  file's status; 200 with `late_cancel`. Refusals are in `docs/03-design/api.md`.
 
 The view is here, not in `listings/api/`, because reservations is the module
 allowed to read both `households.queries` (is the household approved?) and
@@ -148,8 +156,8 @@ contact filtering, independent retention and upgrade/backfill behavior.
 ## Future implementation
 
 Browse (US-36), reserving (US-41), pickup lookup and confirmation (US-44)
-and the pickup history (US-48) are implemented above. Cancelling a reservation
-(US-43) and no-shows are still open.
+the pickup history (US-48) and cancelling (US-43) are implemented above. Strikes
+(US-54) and late confirmation (US-45) are still open.
 
 ## Audit events
 
@@ -157,5 +165,5 @@ No audit events yet: `AuditEvent` only has the actions `view` and
 `decision`. The reservation row keeps who made it and when (`made_by`,
 `made_by_type`, `created_at`) and who confirmed the pickup and when
 (`confirmed_by`, `picked_up_at`). A reservation logs `reservation_created` and
-a confirmed pickup logs `pickup_confirmed` after the commit, with no names or
-codes.
+a confirmed pickup logs `pickup_confirmed` and a cancellation
+`reservation_cancelled` after the commit, with no names or codes.

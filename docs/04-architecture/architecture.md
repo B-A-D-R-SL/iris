@@ -58,8 +58,8 @@ working. A file without email is served at the counter. The seed still creates
 no beneficiary accounts (one admin, two intake workers and store accounts), so a
 fresh instance has no household that can browse until a walk-in file is
 approved and its invitation accepted. Browse (US-36) and reserve (US-41) are
-implemented and tested at API level, including for a holder linked by invitation. Expiry status jobs, a "my reservations" screen, household
-cancellation, no-show processing and late pickup confirmation are also deferred.
+implemented and tested at API level, including for a holder linked by invitation. The "my reservations" screen (US-48) and household cancellation (US-43)
+followed in Release 2. Expiry status jobs and late pickup confirmation are also deferred.
 
 Automatic notice reading belongs to the later online registration flow. The
 provider is not chosen: [ADR 0005](../adr/0005-notice-reading.md) proposes Gemini
@@ -235,9 +235,8 @@ files, not the full field-level API catalog:
 
 Listing detail is a React route, not a registered `GET /api/listings/{id}/`
 endpoint. The frontend uses a cached card or searches up to ten browse pages
-(200 cards). Neither My reservations nor household cancellation has a Release 1
-API/screen. The reservation confirmation still links to `/reservations`, which
-has no registered React route and therefore reaches Page not found.
+(200 cards). My reservations (`/reservations`, US-48) and cancelling from it
+(`POST /api/reservations/{id}/cancel/`, US-43) were added in Release 2.
 
 DRF defaults to authenticated access, with role and ownership checks on built
 views. `test_endpoint_access.py` maintains the endpoint permission inventory;
@@ -683,7 +682,7 @@ initial architecture draft only gained a "superseded" banner (FIX-32).
 | Reservation allocation | General conditional stock update and insert | Household row locking serializes the cumulative per-listing quantity and active-claim limits; conditional stock UPDATE and insert share one transaction. Six-character code collisions retry in up to five savepoints; an exhausted insert rolls back stock. |
 | Pickup lookup | Ambiguity refusal only proposed | Assigned-store lookup selects the sole reserved match, refuses multiple live local matches, and returns privacy-limited refusal details otherwise. Confirmation locks/rechecks the reservation and the inclusive pickup window; stock stays allocated. |
 | QR output | Reservation sequence promises pickup code and QR | The confirmation displays a text code. US-44 provides camera QR scanning and typed-code fallback, but the household confirmation does not generate a QR image. No reservation-ID QR payload is invented. |
-| Cancellation | Household self-cancellation/no-show arrows implied active | Only suspension-driven and store-deactivation-driven cancellation are implemented. Suspension releases stock; store cancellation keeps counters on cancelled listings. Both lock listings before reservations. No-show and late correction remain later stories. |
+| Cancellation | Household self-cancellation/no-show arrows implied active | Suspension-driven, store-deactivation-driven and household (US-43) cancellation are implemented. Suspension and household cancellation release stock; store cancellation keeps counters on cancelled listings. All lock listings before reservations. Late correction remains a later story. |
 | Store administration | No transaction/cancellation details | US-14 edits, deactivates and reactivates stores. Only published listings with future pickup end are cancelled; one email is queued per affected reservation. B.A.D.R. cannot be deactivated; reactivation restores no cancelled goods/claims. Reasons are kept in audit, not a new Store field. |
 | Storage | One generic file adapter | Notices use a staff/session-bound Iris proxy; listing photos use a separate processor/Blob adapter with up-to-five-minute read SAS. Sign-out does not revoke an issued SAS. Future reader adapters are not active dependencies. |
 | Email and worker | Generic queued delivery or planned worker | US-57 implements bilingual templates, EmailLog, captured retries and terminal-payload cleanup. SET-17 adds stalled-job recovery. Compose now runs a worker; the release container supervises worker and Gunicorn together. No exactly-once or atomic outbox claim is made. |
