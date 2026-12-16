@@ -17,10 +17,6 @@ import pytest
 from django.db import connection, transaction
 
 from modules.accounts.tests.factories import UserFactory
-from modules.households.tests.linking.helpers import (
-    backend_pid,
-    until_blocked_by_this_connection,
-)
 from modules.listings.services import cancel_all_for_store
 from modules.reservations.cancellation_services import cancel_reservation
 from modules.reservations.domain.cancellation import CancellationRefused
@@ -36,6 +32,7 @@ from modules.reservations.tests.factories import (
 pytestmark = pytest.mark.django_db(transaction=True)
 
 NOW = datetime(2026, 12, 15, 21, 30, tzinfo=UTC)
+POLL = threading.Event()  # never set: its wait() is the pause between checks
 
 
 @pytest.fixture
@@ -78,6 +75,27 @@ def _run_together(calls: list[Callable[[], str]]) -> list[str]:
     with ThreadPoolExecutor(len(calls)) as pool:
         futures = [pool.submit(run, call) for call in calls]
         return [future.result(30) for future in futures]
+
+
+def _connection_pid() -> int:
+    """The PostgreSQL process of this thread's connection."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_backend_pid()")
+        return int(cursor.fetchone()[0])
+
+
+def _wait_until_this_connection_blocks(other: list[int]) -> None:
+    """Return once the connection whose PID is in ``other`` waits for this one."""
+    for _ in range(500):  # at most about 10 seconds
+        if other:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT pg_backend_pid() = ANY(pg_blocking_pids(%s))", [other[0]]
+                )
+                if cursor.fetchone()[0]:
+                    return
+        POLL.wait(0.02)
+    raise AssertionError("The cancellation never waited for the deactivation.")
 
 
 # rule: BR-RES-016 a double tap gives the units back once.
@@ -129,12 +147,12 @@ def test_cancelling_during_a_store_deactivation_does_not_deadlock(
         with transaction.atomic():
             ids = cancel_all_for_store(reservation.listing.store_id, now=NOW)
             listing_locked.set()
-            until_blocked_by_this_connection(cancelling)
+            _wait_until_this_connection_blocks(cancelling)
             return str(cancel_for_cancelled_listings(ids, store_name="Demo"))
 
     def cancel() -> str:
         assert listing_locked.wait(10)
-        cancelling.append(backend_pid())
+        cancelling.append(_connection_pid())
         return _cancel(reservation)
 
     outcomes: list[Any] = _run_together([deactivate, cancel])
