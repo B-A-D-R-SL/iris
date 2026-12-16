@@ -4,7 +4,8 @@
  * H2.2 and H2.2a: upcoming reservations with their pickup code first, then the
  * pickup history (date, store, item, quantity, status), 20 at a time. The
  * server decides which reservations are upcoming. « Afficher le code QR »
- * shows a code's QR (US-42, H2.3); "Annuler la réservation" is US-43.
+ * shows a code's QR (US-42, H2.3); « Annuler la réservation » asks first, then
+ * says at the top what happened (US-43, H3).
  */
 import { Button, Title } from "@mantine/core";
 import { IconShoppingBag, IconTicket } from "@tabler/icons-react";
@@ -14,8 +15,10 @@ import { Link } from "react-router";
 
 import { type HistoryEntry, useReservationHistory } from "../../../features/reservations/history";
 import { AppBar, EmptyState, ErrorState, LoadingState, Notice } from "../../../shared/ui";
+import { CancelReservationDialog } from "../components/CancelReservationDialog";
 import { ReservationCard } from "../components/ReservationCard";
 import household from "../household.module.css";
+import { type CancelOutcome, useCancelReservation } from "../useCancelReservation";
 import classes from "./Reservations.module.css";
 
 export function Reservations() {
@@ -30,10 +33,31 @@ export function Reservations() {
 }
 
 type History = ReturnType<typeof useReservationHistory>;
+type OnCancel = ReturnType<typeof useCancelReservation>["ask"];
+
+/** The button that was pressed is gone, so focus moves to what happened. */
+const focusOnArrival = (node: HTMLDivElement | null) => node?.focus();
+
+/** H3.4: what happened to the reservation, at the top of the page. */
+function CancelNotice({ outcome }: { outcome: CancelOutcome }) {
+  const { t } = useTranslation();
+  return (
+    <div ref={focusOnArrival} tabIndex={-1} className={classes.outcome}>
+      {outcome.type === "cancelled" ? (
+        <Notice type="success" title={t("reservation.cancel.doneTitle")}>
+          {t("reservation.cancel.done", { title: outcome.title })}
+        </Notice>
+      ) : (
+        <Notice type="error">{t(outcome.messageKey)}</Notice>
+      )}
+    </div>
+  );
+}
 
 /** Loading, failure, or the two sections with "show more". */
 function HistoryContent({ history }: { history: History }) {
   const { t } = useTranslation();
+  const cancel = useCancelReservation();
 
   if (history.isPending) return <LoadingState />;
   // Only a failed first load replaces the page; later failures keep what is shown.
@@ -50,11 +74,26 @@ function HistoryContent({ history }: { history: History }) {
 
   return (
     <div className={classes.content}>
-      <UpcomingSection entries={upcoming} count={upcomingCount} now={now} />
+      {cancel.outcome && <CancelNotice outcome={cancel.outcome} />}
+      <UpcomingSection entries={upcoming} count={upcomingCount} now={now} onCancel={cancel.ask} />
       {past.length > 0 && (
-        <EntrySection title={t("reservation.common.pickupHistory")} entries={past} now={now} />
+        <EntrySection
+          title={t("reservation.common.pickupHistory")}
+          entries={past}
+          now={now}
+          onCancel={cancel.ask}
+        />
       )}
       <LoadMore history={history} />
+      {cancel.request && (
+        <CancelReservationDialog
+          request={cancel.request}
+          pending={cancel.pending}
+          failed={cancel.failed}
+          onKeep={cancel.keep}
+          onConfirm={cancel.confirm}
+        />
+      )}
     </div>
   );
 }
@@ -80,8 +119,13 @@ function LoadMore({ history }: { history: History }) {
 }
 
 /** The reservations still to pick up, or one clear way to make one (H2.2a). */
-function UpcomingSection(props: { entries: HistoryEntry[]; count: number; now: Date }) {
-  const { entries, count, now } = props;
+function UpcomingSection(props: {
+  entries: HistoryEntry[];
+  count: number;
+  now: Date;
+  onCancel: OnCancel;
+}) {
+  const { entries, count, now, onCancel } = props;
   const { t } = useTranslation();
   if (entries.length === 0) {
     return (
@@ -101,11 +145,16 @@ function UpcomingSection(props: { entries: HistoryEntry[]; count: number; now: D
     count === 1
       ? t("reservation.history.upcomingOne")
       : t("reservation.history.upcomingMany", { count });
-  return <EntrySection title={title} entries={entries} now={now} />;
+  return <EntrySection title={title} entries={entries} now={now} onCancel={onCancel} />;
 }
 
-function EntrySection(props: { title: string; entries: HistoryEntry[]; now: Date }) {
-  const { title, entries, now } = props;
+function EntrySection(props: {
+  title: string;
+  entries: HistoryEntry[];
+  now: Date;
+  onCancel: OnCancel;
+}) {
+  const { title, entries, now, onCancel } = props;
   const titleId = useId();
   return (
     <section className={classes.section} aria-labelledby={titleId}>
@@ -115,7 +164,7 @@ function EntrySection(props: { title: string; entries: HistoryEntry[]; now: Date
       <ul className={classes.list}>
         {entries.map((entry) => (
           <li key={entry.id}>
-            <ReservationCard entry={entry} now={now} />
+            <ReservationCard entry={entry} now={now} onCancel={onCancel} />
           </li>
         ))}
       </ul>

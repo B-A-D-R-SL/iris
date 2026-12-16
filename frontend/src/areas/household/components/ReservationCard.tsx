@@ -1,5 +1,5 @@
 // AI contribution: 50% or more AI-generated
-import { Title } from "@mantine/core";
+import { Button, Title } from "@mantine/core";
 import { IconBuildingStore, IconClock, IconMapPin } from "@tabler/icons-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,17 +13,23 @@ import { useReservationText } from "../useReservationText";
 export interface ReservationCardProps {
   entry: HistoryEntry;
   now: Date;
+  /** Asks to cancel this reservation (US-43); gets the button, to return focus to it. */
+  onCancel: (entry: HistoryEntry, button: HTMLElement) => void;
 }
 
 /**
  * One reservation (H2.2): item × quantity and status, then store, address and
  * date. The code, and its QR on demand (US-42), appear only when the API sends
- * a code (upcoming reservations).
+ * a code (upcoming reservations). Those can also be cancelled (US-43, H3.2).
  */
-export function ReservationCard({ entry, now }: ReservationCardProps) {
+export function ReservationCard({ entry, now, onCancel }: ReservationCardProps) {
   const { t } = useTranslation();
   const text = useReservationText();
   const titleId = useId();
+  const summary = t("reservation.reserve.summary", {
+    title: entry.title,
+    quantity: entry.quantity,
+  });
 
   return (
     <article
@@ -33,7 +39,7 @@ export function ReservationCard({ entry, now }: ReservationCardProps) {
     >
       <div className={classes.cardHead}>
         <Title order={3} id={titleId} className={classes.cardTitle}>
-          {t("reservation.reserve.summary", { title: entry.title, quantity: entry.quantity })}
+          {summary}
         </Title>
         <StatusBadge record="reservation" status={entry.status} />
       </div>
@@ -52,9 +58,28 @@ export function ReservationCard({ entry, now }: ReservationCardProps) {
         </li>
       </ul>
       {entry.pickup_code && <ReservationCode reservationId={entry.id} code={entry.pickup_code} />}
+      {entry.upcoming && (
+        <CancelButton summary={summary} onClick={(button) => onCancel(entry, button)} />
+      )}
       {entry.status === "cancelled_by_store" && (
         <Notice>{t("reservation.history.cancelledByStore")}</Notice>
       )}
     </article>
+  );
+}
+
+/** Each card has one, so its accessible name says which reservation it cancels. */
+function CancelButton(props: { summary: string; onClick: (button: HTMLElement) => void }) {
+  const { summary, onClick } = props;
+  const { t } = useTranslation();
+  return (
+    <Button
+      variant="subtle"
+      fullWidth
+      aria-label={t("reservation.cancel.buttonFor", { summary })}
+      onClick={(event) => onClick(event.currentTarget)}
+    >
+      {t("reservation.cancel.button")}
+    </Button>
   );
 }

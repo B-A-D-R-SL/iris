@@ -255,6 +255,22 @@
       "tryAgain": "La réservation n'est pas disponible pour le moment. Réessayez plus tard.",
       "failed": "La réservation n'a pas pu être faite. Réessayez."
     },
+    "cancel": {
+      "button": "Annuler la réservation",
+      "buttonFor": "Annuler la réservation : {{summary}}",
+      "keep": "Garder ma réservation",
+      "title": "Annuler cette réservation?",
+      "body": "«\u00a0{{title}} × {{quantity}}\u00a0» sera offert à un autre foyer. La cueillette n'a pas commencé : aucun avertissement.",
+      "lateTitle": "Annuler maintenant?",
+      "lateBody": "La cueillette de «\u00a0{{title}}\u00a0» a commencé à {{time}}. Vous pouvez quand même annuler : ce sera noté comme annulation tardive, sans avertissement.",
+      "doneTitle": "Réservation annulée",
+      "done": "«\u00a0{{title}}\u00a0» est de nouveau offert aux autres foyers.",
+      "unknown": "Cette réservation est introuvable.",
+      "alreadyPickedUp": "Cette réservation a déjà été récupérée. Elle ne peut plus être annulée.",
+      "alreadyCancelled": "Cette réservation est déjà annulée.",
+      "windowEnded": "La plage de cueillette est terminée. Cette réservation ne peut plus être annulée.",
+      "failed": "La réservation n'a pas pu être annulée. Vérifiez votre connexion Internet, puis réessayez."
+    },
     "confirm": {
       "cameraPreview": "Aperçu de la caméra pour le code QR de cueillette",
       "cameraTitle": "Caméra indisponible",

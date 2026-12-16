@@ -59,13 +59,20 @@ export function historyPage(
   });
 }
 
-/** Fakes /api/me/ (a household's user) and GET /api/reservations/me/. */
-export function mockHistoryApi(history: (url: URL) => Response) {
+const CANCEL_PATH = /^\/api\/reservations\/([^/]+)\/cancel\/$/;
+
+/** Fakes /api/me/ (a household's user), GET /api/reservations/me/ and, if given, cancelling. */
+export function mockHistoryApi(
+  history: (url: URL) => Response,
+  cancel?: (reservationId: string) => Response | Promise<Response>,
+) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const href = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(href, "http://localhost");
     if (url.pathname === "/api/me/") return Response.json(testUser("beneficiary"));
     if (url.pathname === "/api/reservations/me/") return history(url);
+    const cancelled = CANCEL_PATH.exec(url.pathname);
+    if (cancelled && cancel) return cancel(cancelled[1]);
     return new Response(null, { status: 404 });
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -77,4 +84,9 @@ export function historyRequests(fetchMock: ReturnType<typeof mockHistoryApi>) {
   return fetchMock.mock.calls
     .map(([input]) => String(input))
     .filter((url) => url.startsWith("/api/reservations/me/"));
+}
+
+/** The reservations asked to be cancelled so far, in order. */
+export function cancelRequests(fetchMock: ReturnType<typeof mockHistoryApi>) {
+  return fetchMock.mock.calls.flatMap(([input]) => CANCEL_PATH.exec(String(input))?.[1] ?? []);
 }

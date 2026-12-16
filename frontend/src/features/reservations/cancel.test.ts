@@ -1,0 +1,65 @@
+// AI contribution: 50% or more AI-generated
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { CancelFailed, cancelReservation, finalRefusalKey } from "./cancel";
+
+const ID = "00000000-0000-4000-8000-000000000301";
+
+function mockFetch(response: Response) {
+  const fetchMock = vi.fn<typeof fetch>(async () => response);
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+afterEach(() => {
+  document.cookie = "csrftoken=; max-age=0";
+});
+
+describe("cancelReservation (US-43)", () => {
+  it("posts to the reservation with the CSRF token and returns the answer", async () => {
+    document.cookie = "csrftoken=token-123";
+    const answer = { id: ID, status: "cancelled", late_cancel: true };
+    const fetchMock = mockFetch(Response.json(answer));
+
+    await expect(cancelReservation(ID)).resolves.toEqual(answer);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`/api/reservations/${ID}/cancel/`);
+    expect(init).toMatchObject({ method: "POST", headers: { "X-CSRFToken": "token-123" } });
+  });
+
+  it("reports the server's refusal code", async () => {
+    mockFetch(Response.json({ code: "window_ended", message: "…", fields: {} }, { status: 409 }));
+    await expect(cancelReservation(ID)).rejects.toMatchObject({
+      status: 409,
+      code: "window_ended",
+    });
+  });
+
+  it("gives a generic code when the answer is not JSON", async () => {
+    mockFetch(new Response("<html>", { status: 502 }));
+    await expect(cancelReservation(ID)).rejects.toMatchObject({
+      status: 502,
+      code: "request_refused",
+    });
+  });
+});
+
+describe("finalRefusalKey", () => {
+  it.each([
+    ["unknown_reservation", "reservation.cancel.unknown"],
+    ["already_picked_up", "reservation.cancel.alreadyPickedUp"],
+    ["already_cancelled", "reservation.cancel.alreadyCancelled"],
+    ["window_ended", "reservation.cancel.windowEnded"],
+  ])("explains %s", (code, key) => {
+    expect(finalRefusalKey(new CancelFailed(409, code))).toBe(key);
+  });
+
+  it.each([
+    ["a server error", new CancelFailed(500, "request_refused")],
+    ["an inherited property name", new CancelFailed(409, "toString")],
+    ["a lost connection", new TypeError("Failed to fetch")],
+  ])("lets the household try again after %s", (_case, error) => {
+    expect(finalRefusalKey(error)).toBeNull();
+  });
+});

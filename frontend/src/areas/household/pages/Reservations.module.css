@@ -9,6 +9,11 @@
   padding: 16px 16px 24px;
 }
 
+/* Focused by script after a cancellation (US-43); it is not a control. */
+.outcome:focus {
+  outline: none;
+}
+
 .section {
   display: flex;
   flex-direction: column;
