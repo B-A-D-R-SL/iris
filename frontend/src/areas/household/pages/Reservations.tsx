@@ -42,7 +42,7 @@ const focusOnArrival = (node: HTMLDivElement | null) => node?.focus();
 function CancelNotice({ outcome }: { outcome: CancelOutcome }) {
   const { t } = useTranslation();
   return (
-    <div ref={focusOnArrival} tabIndex={-1} className={classes.outcome}>
+    <div ref={focusOnArrival} tabIndex={-1}>
       {outcome.type === "cancelled" ? (
         <Notice type="success" title={t("reservation.cancel.doneTitle")}>
           {t(outcome.late ? "reservation.cancel.doneLate" : "reservation.cancel.done", {
