@@ -2,7 +2,11 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import { cancelReservation, finalRefusalKey, isSignedOut } from "../../features/reservations/cancel";
+import {
+  cancelReservation,
+  finalRefusalKey,
+  isSignedOut,
+} from "../../features/reservations/cancel";
 import type { HistoryEntry } from "../../features/reservations/history";
 import { CURRENT_USER_QUERY_KEY } from "../../shared/auth/currentUser";
 

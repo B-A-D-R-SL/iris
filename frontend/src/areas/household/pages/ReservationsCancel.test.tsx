@@ -219,7 +219,9 @@ describe("Cancel a reservation (US-43)", () => {
 
     expect(screen.getByRole("dialog")).toBeVisible();
     expect(cancelRequests(fetchMock)).toHaveLength(1);
-    await act(async () => answer(Response.json({ id: entry().id, status: "cancelled", late_cancel: false })));
+    await act(async () =>
+      answer(Response.json({ id: entry().id, status: "cancelled", late_cancel: false })),
+    );
     expect(await screen.findByRole("status")).toHaveTextContent("Réservation annulée");
   });
 
