@@ -155,8 +155,36 @@ transport attempts started by the worker. `sent`/`sent_at` mean provider
 acceptance, rather than inbox delivery. Subject, bodies, context and tokens are
 absent from this table.
 Recipient addresses are permitted in this protected table, never stdout logs.
-The staff failure/bounce interface is US-61. Provider delivery/bounce events are
-not implemented here.
+Administrators can view failed records at `/staff/failed-emails`; the paginated
+API exposes the record ID, recipient, template key and creation time. It also
+includes verified hard bounces (ACS status `Bounced`). Iris saves the Azure
+message ID on acceptance and matches the report to that ID and the recipient.
+A bounce preserves `sent_at`, which records transport acceptance. The event
+body and delivery diagnostics are discarded, and duplicate reports preserve the
+first recorded bounce time. Older sends without a provider ID cannot be matched.
+
+### Enable ACS bounce reporting
+
+Configure the web service with the following values and apply migrations before
+enabling the subscription.
+
+- `ACS_EVENT_GRID_TENANT_ID` is the Microsoft Entra tenant ID.
+- `ACS_EVENT_GRID_AUDIENCE` is the webhook application's client ID (the v2
+  token audience). Set the app manifest's `api.requestedAccessTokenVersion`
+  to `2`.
+- `ACS_EVENT_GRID_CLIENT_ID` is the application ID of `Microsoft.EventGrid`
+  in the tenant. Assign it the `AzureEventGridSecureWebhookSubscriber` app
+  role on the webhook application.
+- `ACS_EVENT_GRID_TOPIC` is the full ARM resource ID of the sending ACS
+  resource, matching the Event Grid event's `topic`.
+
+Subscribe that ACS resource to `Microsoft.Communication.EmailDeliveryReportReceived`
+using the Event Grid event schema and Microsoft Entra authenticated delivery.
+Point the subscription at the deployment's HTTPS `/api/notifications/acs/events/`.
+The same endpoint answers Azure's authenticated subscription validation
+handshake. See Microsoft's [secure webhook setup](https://learn.microsoft.com/en-us/azure/event-grid/secure-webhook-delivery).
+Use `MAILER_ADAPTER=azure` on the email worker and verify in staging that a live
+bounce appears in the failed-email list.
 
 Missing/invalid notification rules produce a failed log with
 `notification_rules_unavailable`; there is no runtime policy fallback. Queue

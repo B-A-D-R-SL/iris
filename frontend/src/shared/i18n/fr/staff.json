@@ -1,6 +1,40 @@
 {
   "_meta": "AI contribution: 50% or more AI-generated",
   "staff": {
+    "emailTemplates": {
+      "accountConfirmation": "Confirmation du compte",
+      "passwordReset": "Réinitialisation du mot de passe",
+      "accountExists": "Avis de compte existant",
+      "invitation": "Invitation",
+      "walkInSetPassword": "Mot de passe après une inscription en personne",
+      "partnerApplicationReceived": "Demande de partenariat reçue",
+      "partnerApplicationApproved": "Demande de partenariat approuvée",
+      "partnerApplicationRejected": "Demande de partenariat refusée",
+      "fileApproved": "Dossier approuvé",
+      "fileInReview": "Dossier en cours de traitement",
+      "fileInvitedInPerson": "Invitation à se présenter en personne",
+      "fileRejected": "Dossier refusé",
+      "expiryReminder": "Rappel d’expiration",
+      "reservationConfirmed": "Réservation confirmée",
+      "pickupWindowOpen": "Plage de collecte ouverte",
+      "reservationCancelledByStore": "Réservation annulée par le commerce",
+      "strike": "Avis d’avertissement",
+      "digest": "Résumé",
+      "needMatch": "Correspondance avec un besoin",
+      "householdSuspended": "Foyer suspendu",
+      "householdReactivated": "Foyer réactivé"
+    },
+    "failedEmails": {
+      "description": "Communiquez autrement avec les destinataires lorsque l’envoi échoue.",
+      "empty": "Aucun courriel non envoyé",
+      "recipient": "Destinataire",
+      "recipientUnavailable": "Destinataire indisponible",
+      "template": "Modèle",
+      "date": "Date",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "page": "Page {{page}}"
+    },
     "priority": {
       "priority": "Priorité",
       "priorityScore": "Pointage de priorité",

@@ -1,6 +1,40 @@
 {
   "_meta": "AI contribution: 50% or more AI-generated",
   "staff": {
+    "emailTemplates": {
+      "accountConfirmation": "Account confirmation",
+      "passwordReset": "Password reset",
+      "accountExists": "Existing account notice",
+      "invitation": "Invitation",
+      "walkInSetPassword": "Walk-in password setup",
+      "partnerApplicationReceived": "Partnership application received",
+      "partnerApplicationApproved": "Partnership application approved",
+      "partnerApplicationRejected": "Partnership application rejected",
+      "fileApproved": "File approved",
+      "fileInReview": "File under review",
+      "fileInvitedInPerson": "Invitation to visit in person",
+      "fileRejected": "File rejected",
+      "expiryReminder": "Expiry reminder",
+      "reservationConfirmed": "Reservation confirmed",
+      "pickupWindowOpen": "Pickup window open",
+      "reservationCancelledByStore": "Reservation cancelled by store",
+      "strike": "Strike notice",
+      "digest": "Digest",
+      "needMatch": "Need match",
+      "householdSuspended": "Household suspended",
+      "householdReactivated": "Household reactivated"
+    },
+    "failedEmails": {
+      "description": "Contact recipients another way when an email fails.",
+      "empty": "No failed emails",
+      "recipient": "Recipient",
+      "recipientUnavailable": "Recipient unavailable",
+      "template": "Template",
+      "date": "Date",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {{page}}"
+    },
     "priority": {
       "priority": "Priority",
       "priorityScore": "Priority score",

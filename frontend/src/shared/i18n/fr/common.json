@@ -35,6 +35,7 @@
       "closeMenu": "Fermer le menu"
     },
     "staffNav": {
+      "failedEmails": "Courriels non envoyés",
       "workspace": "Votre espace",
       "households": "Foyers",
       "reviews": "Vérifications",

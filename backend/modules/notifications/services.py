@@ -4,7 +4,7 @@
 import logging
 from collections.abc import Iterable, Mapping
 from functools import partial
-from typing import Any, Literal, cast
+from typing import Any, Literal
 from uuid import UUID
 
 from django.conf import settings
@@ -23,6 +23,7 @@ from modules.notifications.outcomes import (
     RECIPIENT_INVALID,
     RULES_UNAVAILABLE,
 )
+from modules.notifications.recipients import recipient_snapshot
 from modules.notifications.rendering import TEMPLATE_KEYS, validate_context
 from modules.notifications.tasks import send_email
 from modules.rules import queries as rule_queries
@@ -116,19 +117,6 @@ def _enqueue(
         logger.error("email_queue_failed", extra={"event": "email_queue_failed"})
 
 
-def _recipient_snapshot(email: object) -> str:
-    """Preserve a DB-safe address exactly; an empty failed snapshot means unavailable."""
-    limit = cast(int, EmailLog._meta.get_field("to_email").max_length)
-    if (
-        not isinstance(email, str)
-        or len(email) > limit
-        or "\x00" in email
-        or any("\ud800" <= character <= "\udfff" for character in email)
-    ):
-        return ""
-    return email
-
-
 def _language(user_or_email: Any, context: Mapping[str, object]) -> str:
     if isinstance(user_or_email, str):
         preference = (
@@ -179,7 +167,7 @@ def send(
     user_id = None if is_address else getattr(user_or_email, "pk", None)
     with transaction.atomic():
         email_log = EmailLog.objects.create(
-            to_email=_recipient_snapshot(email),
+            to_email=recipient_snapshot(email),
             user_id=user_id,
             template_key=template_key,
             language=_language(user_or_email, context),

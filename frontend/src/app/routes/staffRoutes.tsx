@@ -6,6 +6,7 @@
  */
 import { Navigate, Route } from "react-router";
 
+import { FailedEmails } from "../../areas/staff/pages/FailedEmails";
 import { Audit } from "../../areas/staff/pages/Audit";
 import { Household } from "../../areas/staff/pages/Household";
 import { PartnerApplications } from "../../areas/staff/pages/PartnerApplications";
@@ -40,6 +41,7 @@ export const staffRoutes = (
           <Route path="staff/stores" element={<Stores />} />
           <Route path="staff/stores/:id" element={<StoreEdit />} />
           <Route path="staff/categories" element={<CategoriesPage />} />
+          <Route path="staff/failed-emails" element={<FailedEmails />} />
           <Route path="staff/audit" element={<Audit />} />
         </Route>
       </Route>

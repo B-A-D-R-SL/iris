@@ -7,6 +7,7 @@ from math import isfinite
 from threading import Event
 from time import monotonic
 from typing import Any
+from uuid import UUID
 
 from azure.communication.email import EmailClient
 from azure.core.exceptions import HttpResponseError
@@ -14,7 +15,7 @@ from azure.core.polling import PollingMethod
 from azure.core.polling.base_polling import LROBasePolling
 from django.conf import settings
 
-from adapters.mailer.base import MailerError
+from adapters.mailer.base import DeliveryReceipt, MailerError
 
 logger = logging.getLogger("iris.notifications")
 
@@ -86,7 +87,7 @@ class AzureMailer:
         subject: str,
         html: str | None = None,
         text: str | None = None,
-    ) -> int:
+    ) -> DeliveryReceipt:
         if not to:
             raise ValueError("At least one recipient is required")
         if html is None and text is None:
@@ -137,4 +138,17 @@ class AzureMailer:
             raise MailerError("mailer_not_configured", retryable=False) from None
         except Exception:  # noqa: BLE001 - SDK errors may contain content or credentials.
             raise MailerError("transport_unavailable") from None
-        return 1
+        return DeliveryReceipt(1, _message_id(result.get("id")))
+
+
+def _message_id(value: object) -> UUID | None:
+    if isinstance(value, str):
+        try:
+            return UUID(value)
+        except ValueError:
+            pass
+    # Azure already accepted the message. Retrying here could send a duplicate.
+    logger.warning(
+        "azure_message_id_missing", extra={"event": "azure_message_id_missing"}
+    )
+    return None
