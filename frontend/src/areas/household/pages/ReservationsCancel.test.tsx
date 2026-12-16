@@ -25,13 +25,13 @@ const refuse = (code: string, status = 409) =>
   Response.json({ code, message: "server text", fields: {} }, { status });
 
 /** A small fake server: cancelling moves the reservation to the history. */
-function mockServer(reservation: HistoryEntry = entry()) {
+function mockServer(reservation: HistoryEntry = entry(), late = reservation.pickup_started) {
   let current = reservation;
   return mockHistoryApi(
     () => historyPage([current, pickedUp()]),
     (id) => {
       current = { ...current, status: "cancelled", upcoming: false, pickup_code: null };
-      return Response.json({ id, status: "cancelled", late_cancel: false });
+      return Response.json({ id, status: "cancelled", late_cancel: late });
     },
   );
 }
@@ -78,6 +78,7 @@ describe("Cancel a reservation (US-43)", () => {
     expect(done).toHaveTextContent(
       "« Pains de la veille » est de nouveau offert aux autres foyers.",
     );
+    expect(done).not.toHaveTextContent("annulation tardive");
     expect(done.parentElement).toHaveFocus();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(cancelRequests(fetchMock)).toEqual([entry().id]);
@@ -85,17 +86,15 @@ describe("Cancel a reservation (US-43)", () => {
     expect(await within(bread).findByText("Annulée")).toBeVisible();
     expect(within(bread).queryByRole("button")).toBeNull();
     expect(screen.getByRole("heading", { name: "Aucune réservation en cours" })).toBeVisible();
-    expect(historyRequests(fetchMock)).toHaveLength(2);
+    // On arrival, when asking, and once cancelled.
+    expect(historyRequests(fetchMock)).toHaveLength(3);
     await expectNoAxeViolations(document.body);
   });
 
   // Acceptance criterion 2, as the household sees it.
-  it.each([
-    ["at the start of the window", "2026-11-12T21:00:00Z"],
-    ["during the window", "2026-11-12T22:00:00Z"],
-  ])("says it will be noted as late, without a warning, %s", async (_when, now) => {
-    vi.setSystemTime(new Date(now));
-    const fetchMock = mockServer();
+  it("says it is noted as late, without a warning, once the server says pickup started", async () => {
+    // This device's clock still reads 9 h, before the window: the server decides.
+    const fetchMock = mockServer(entry({ pickup_started: true }));
     const { dialog } = await askToCancel();
 
     expect(dialog).toHaveAccessibleName("Annuler maintenant?");
@@ -104,8 +103,32 @@ describe("Cancel a reservation (US-43)", () => {
     );
     await press(dialog, CANCEL);
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Réservation annulée");
+    const done = await screen.findByRole("status");
+    expect(done).toHaveTextContent("Réservation annulée");
+    expect(done).toHaveTextContent(
+      "La cueillette avait commencé : c'est noté comme annulation tardive, sans avertissement.",
+    );
     expect(cancelRequests(fetchMock)).toHaveLength(1);
+  });
+
+  it("asks the server again when opened, in case pickup started since the page loaded", async () => {
+    let started = false;
+    mockHistoryApi(() => historyPage([entry({ pickup_started: started })]));
+    renderWithProviders(<App />, { route: "/reservations" });
+    const button = await screen.findByRole("button", { name: `${CANCEL} : ${BREAD}` });
+    started = true;
+    await userEvent.click(button);
+
+    expect(await screen.findByRole("dialog", { name: "Annuler maintenant?" })).toBeVisible();
+  });
+
+  it("says it was late when pickup started while the dialog was open", async () => {
+    mockServer(entry({ pickup_started: false }), true);
+    const { dialog } = await askToCancel();
+    expect(dialog).toHaveAccessibleName("Annuler cette réservation?");
+    await press(dialog, CANCEL);
+
+    expect(await screen.findByRole("status")).toHaveTextContent("annulation tardive");
   });
 
   it("keeps the reservation, sends nothing and returns to the button", async () => {
@@ -117,7 +140,6 @@ describe("Cancel a reservation (US-43)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(button).toHaveFocus();
     expect(cancelRequests(fetchMock)).toEqual([]);
-    expect(historyRequests(fetchMock)).toHaveLength(1);
   });
 
   it("offers it only on upcoming reservations", async () => {
@@ -145,7 +167,7 @@ describe("Cancel a reservation (US-43)", () => {
     expect(alert).toHaveTextContent(message);
     expect(alert).not.toHaveTextContent("server text");
     expect(screen.queryByRole("dialog")).toBeNull();
-    await waitFor(() => expect(historyRequests(fetchMock)).toHaveLength(2));
+    await waitFor(() => expect(historyRequests(fetchMock)).toHaveLength(3));
   });
 
   it("stays open after a failure, so the household can try again", async () => {
@@ -185,26 +207,30 @@ describe("Cancel a reservation (US-43)", () => {
 
     expect(screen.getByRole("dialog")).toBeVisible();
     expect(cancelRequests(fetchMock)).toHaveLength(1);
-    await act(async () => answer(Response.json({ id: entry().id, status: "cancelled" })));
+    await act(async () => answer(Response.json({ id: entry().id, status: "cancelled", late_cancel: false })));
     expect(await screen.findByRole("status")).toHaveTextContent("Réservation annulée");
   });
 
   it("reads in English, before and during the window", async () => {
-    mockServer();
+    let started = false;
+    mockHistoryApi(
+      () => historyPage([entry({ pickup_started: started })]),
+      (id) => Response.json({ id, status: "cancelled", late_cancel: started }),
+    );
     const { dialog } = await askToCancel();
     await act(() => i18n.changeLanguage("en"));
 
     expect(dialog).toHaveAccessibleName("Cancel this reservation?");
     expect(dialog).toHaveTextContent("Pickup has not started: no warning.");
     await press(dialog, "Keep my reservation");
-    vi.setSystemTime(new Date("2026-11-12T22:00:00Z"));
+    started = true;
     await userEvent.click(screen.getByRole("button", { name: /^Cancel the reservation/ }));
     const late = await screen.findByRole("dialog", { name: "Cancel now?" });
     expect(late).toHaveTextContent("Pickup for “Pains de la veille” started at 4 p.m.");
     await press(late, "Cancel the reservation");
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "“Pains de la veille” is available to other households again.",
+      "“Pains de la veille” is available to other households again. Pickup had started: this was noted as a late cancellation, with no warning.",
     );
   });
 });

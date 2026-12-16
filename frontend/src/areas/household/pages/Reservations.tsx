@@ -45,7 +45,9 @@ function CancelNotice({ outcome }: { outcome: CancelOutcome }) {
     <div ref={focusOnArrival} tabIndex={-1} className={classes.outcome}>
       {outcome.type === "cancelled" ? (
         <Notice type="success" title={t("reservation.cancel.doneTitle")}>
-          {t("reservation.cancel.done", { title: outcome.title })}
+          {t(outcome.late ? "reservation.cancel.doneLate" : "reservation.cancel.done", {
+            title: outcome.title,
+          })}
         </Notice>
       ) : (
         <Notice type="error">{t(outcome.messageKey)}</Notice>
@@ -69,6 +71,8 @@ function HistoryContent({ history }: { history: History }) {
   const entries = pages.flatMap((page) => page.results);
   const upcoming = entries.filter((entry) => entry.upcoming);
   const past = entries.filter((entry) => !entry.upcoming);
+  // The dialog follows the latest answer: pickup may have started meanwhile.
+  const asked = entries.find((entry) => entry.id === cancel.request?.id) ?? cancel.request;
   // The API counts every upcoming reservation, not only the pages loaded here.
   const upcomingCount = pages[pages.length - 1].upcoming_count;
 
@@ -85,9 +89,9 @@ function HistoryContent({ history }: { history: History }) {
         />
       )}
       <LoadMore history={history} />
-      {cancel.request && (
+      {asked && (
         <CancelReservationDialog
-          request={cancel.request}
+          entry={asked}
           pending={cancel.pending}
           failed={cancel.failed}
           onKeep={cancel.keep}

@@ -499,9 +499,10 @@ first, soonest first: still `reserved` and the pickup window not ended (the end
 included). Every other reservation follows, latest pickup window first
 (BR-RES-012). `?status=` keeps one status (`reserved`, `picked_up`,
 `cancelled`, `cancelled_by_store` or `no_show`). Each entry is
-`{id, status, upcoming, title, unit, quantity, store, pickup_start, pickup_end,
-picked_up_at, pickup_code}`, where `store` has the same fields as a browse
-card's store, `picked_up_at` is null until the store confirms the pickup, and
+`{id, status, upcoming, pickup_started, title, unit, quantity, store,
+pickup_start, pickup_end, picked_up_at, pickup_code}`, where `pickup_started` is
+true from the start of the window (cancelling then counts as late, US-43),
+`store` has the same fields as a browse card's store, `picked_up_at` is null until the store confirms the pickup, and
 `pickup_code` is null unless the reservation is upcoming. Next to `count`, each
 page has `upcoming_count`: the upcoming reservations across every page, so the
 screen never counts only the pages it has loaded. A beneficiary with no
@@ -511,9 +512,9 @@ every other role 403 (`permission_denied`); an unknown `status` gets 400
 `Cache-Control: private, no-store`, because they hold pickup codes. The
 `next` link carries `as_of`, the time page 1 was read: later pages are ordered
 as at that time, so a pickup window ending between two pages never repeats or
-skips a row, while `upcoming` and `pickup_code` still follow the current time.
-A later `as_of` than now counts as now; one that is not a date and time gets
-400 `validation_error`.
+skips a row, while `upcoming`, `pickup_started` and `pickup_code` still follow
+the current time. A later `as_of` than now counts as now; one that is not a
+date and time gets 400 `validation_error`.
 
 US-43 adds cancelling. `POST /api/reservations/{id}/cancel/` has no body. It
 cancels a reservation of the household the signed-in beneficiary holds,

@@ -107,6 +107,27 @@ def test_window_end_is_included_then_the_reservation_is_past(household: Any) -> 
     assert entries[ended.pk]["pickup_code"] is None
 
 
+# rule: BR-RES-016
+@pytest.mark.parametrize(
+    ("starts_in", "started"),
+    [
+        (timedelta(microseconds=1), False),
+        (timedelta(0), True),
+        (-timedelta(microseconds=1), True),
+    ],
+)
+def test_pickup_started_from_the_start_of_the_window(
+    household: Any, starts_in: timedelta, started: bool
+) -> None:
+    """It turns true at the start itself, the moment a cancellation counts as late."""
+    _reserve(household, "Pains", starts_in=starts_in)
+
+    # An older ``as_of`` keeps the order only; the answer is always at ``now``.
+    for as_of in (None, NOW - timedelta(days=1)):
+        [entry] = _history(household.pk, as_of=as_of)
+        assert entry["pickup_started"] is started
+
+
 # rule: BR-RES-012
 def test_as_of_keeps_the_order_while_upcoming_follows_now(household: Any) -> None:
     """Rows are listed as at ``as_of``; ``upcoming`` and the code are at ``now``."""

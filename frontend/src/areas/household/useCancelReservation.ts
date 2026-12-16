@@ -1,19 +1,20 @@
 // AI contribution: 50% or more AI-generated
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { cancelReservation, finalRefusalKey } from "../../features/reservations/cancel";
 import type { HistoryEntry } from "../../features/reservations/history";
 
-/** The reservation being cancelled, and whether its pickup had started when asked. */
-export interface CancelRequest {
-  entry: HistoryEntry;
-  started: boolean;
-}
-
 /** What the page says once the dialog has closed. */
 export type CancelOutcome =
-  { type: "cancelled"; title: string } | { type: "refused"; messageKey: string };
+  { type: "cancelled"; title: string; late: boolean } | { type: "refused"; messageKey: string };
+
+/** The units are on offer again, so the listings changed too. */
+function readAgain(client: QueryClient) {
+  for (const queryKey of [["reservations", "mine"], ["listings"], ["listing"]]) {
+    void client.invalidateQueries({ queryKey });
+  }
+}
 
 /**
  * Cancelling from "Mes réservations" (US-43, Figma H3): ask, send, then show the
@@ -23,21 +24,18 @@ export type CancelOutcome =
 export function useCancelReservation() {
   const client = useQueryClient();
   const trigger = useRef<HTMLElement | null>(null);
-  const [request, setRequest] = useState<CancelRequest | null>(null);
+  const [request, setRequest] = useState<HistoryEntry | null>(null);
   const [outcome, setOutcome] = useState<CancelOutcome | null>(null);
 
   const finish = (result: CancelOutcome) => {
     setRequest(null);
     setOutcome(result);
-    // The units are on offer again, so the listings changed too.
-    for (const queryKey of [["reservations", "mine"], ["listings"], ["listing"]]) {
-      void client.invalidateQueries({ queryKey });
-    }
+    readAgain(client);
   };
 
   const mutation = useMutation({
     mutationFn: (entry: HistoryEntry) => cancelReservation(entry.id),
-    onSuccess: (_cancelled, entry) => finish({ type: "cancelled", title: entry.title }),
+    onSuccess: ({ late_cancel: late }, { title }) => finish({ type: "cancelled", title, late }),
     onError: (error) => {
       const messageKey = finalRefusalKey(error);
       if (messageKey) finish({ type: "refused", messageKey });
@@ -48,7 +46,9 @@ export function useCancelReservation() {
     trigger.current = button;
     mutation.reset();
     setOutcome(null);
-    setRequest({ entry, started: new Date(entry.pickup_start) <= new Date() });
+    setRequest(entry);
+    // The server says whether pickup has started; this page may have been open a while.
+    void client.invalidateQueries({ queryKey: ["reservations", "mine"] });
   };
   const keep = () => {
     if (mutation.isPending) return; // too late to change one's mind
@@ -56,7 +56,7 @@ export function useCancelReservation() {
     trigger.current?.focus();
   };
   const confirm = () => {
-    if (request) mutation.mutate(request.entry);
+    if (request) mutation.mutate(request);
   };
 
   return {

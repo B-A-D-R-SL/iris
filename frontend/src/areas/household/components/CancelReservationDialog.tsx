@@ -2,14 +2,14 @@
 import { Button, Modal, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 
+import type { HistoryEntry } from "../../../features/reservations/history";
 import { Notice } from "../../../shared/ui";
 import household from "../household.module.css";
 import { formatTime } from "../listingFormat";
-import type { CancelRequest } from "../useCancelReservation";
 import classes from "./CancelReservationDialog.module.css";
 
 export interface CancelReservationDialogProps {
-  request: CancelRequest;
+  entry: HistoryEntry;
   pending: boolean;
   /** The last try failed, and trying again may work. */
   failed: boolean;
@@ -24,13 +24,13 @@ const DIALOG_CLASSES = {
 };
 
 /**
- * Confirm a cancellation (US-43), following Figma H3.3 and, once the pickup
- * window has started, H3.3a: it says cancelling is still allowed, is noted as
+ * Confirm a cancellation (US-43), following Figma H3.3 and, once the server
+ * says the pickup window has started, H3.3a: it says cancelling is still allowed, is noted as
  * late and gives no warning, so nobody is afraid to free the goods.
  */
 export function CancelReservationDialog(props: Readonly<CancelReservationDialogProps>) {
-  const { request, pending, failed, onKeep, onConfirm } = props;
-  const { entry, started } = request;
+  const { entry, pending, failed, onKeep, onConfirm } = props;
+  const started = entry.pickup_started;
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage === "en" ? "en" : "fr";
   const body = started

@@ -265,6 +265,7 @@
       "lateBody": "La cueillette de «\u00a0{{title}}\u00a0» a commencé à {{time}}. Vous pouvez quand même annuler : ce sera noté comme annulation tardive, sans avertissement.",
       "doneTitle": "Réservation annulée",
       "done": "«\u00a0{{title}}\u00a0» est de nouveau offert aux autres foyers.",
+      "doneLate": "«\u00a0{{title}}\u00a0» est de nouveau offert aux autres foyers. La cueillette avait commencé : c'est noté comme annulation tardive, sans avertissement.",
       "unknown": "Cette réservation est introuvable.",
       "alreadyPickedUp": "Cette réservation a déjà été récupérée. Elle ne peut plus être annulée.",
       "alreadyCancelled": "Cette réservation est déjà annulée.",

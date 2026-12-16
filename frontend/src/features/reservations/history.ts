@@ -71,6 +71,7 @@ function isHistoryEntry(value: unknown): value is HistoryEntry {
     isRecord(value) &&
     areStrings(value, ENTRY_TEXT) &&
     typeof value.upcoming === "boolean" &&
+    typeof value.pickup_started === "boolean" &&
     typeof value.quantity === "number" &&
     isTextOrNull(value.picked_up_at) &&
     isTextOrNull(value.pickup_code) &&

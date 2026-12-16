@@ -466,6 +466,8 @@ export interface components {
       pickup_end: string;
       /** Format: date-time */
       pickup_start: string;
+      /** @description True from the start of the pickup window: cancelling now counts as late. */
+      pickup_started: boolean;
       quantity: number;
       status: components["schemas"]["ReservationStatusEnum"];
       store: components["schemas"]["ListingStore"];

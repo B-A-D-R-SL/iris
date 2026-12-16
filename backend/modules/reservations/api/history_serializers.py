@@ -34,6 +34,11 @@ class HistoryEntrySerializer(serializers.Serializer):
         help_text="True while it can still be picked up: reserved, and the "
         "pickup window not ended.",
     )
+    pickup_started = serializers.BooleanField(
+        read_only=True,
+        help_text="True from the start of the pickup window: cancelling now "
+        "counts as late.",
+    )
     title = serializers.CharField(read_only=True, help_text="The listing's title.")
     unit = serializers.CharField(read_only=True, help_text="item or bundle.")
     quantity = serializers.IntegerField(read_only=True)

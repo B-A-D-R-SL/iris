@@ -8,6 +8,7 @@ const ENTRY = {
   id: "00000000-0000-4000-8000-000000000301",
   status: "reserved",
   upcoming: true,
+  pickup_started: false,
   title: "Pains de la veille",
   unit: "item",
   quantity: 1,
