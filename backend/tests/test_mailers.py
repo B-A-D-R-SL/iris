@@ -7,6 +7,7 @@ from collections.abc import Iterator
 # Adapter contract tests simulate SMTP failures without network delivery.
 from smtplib import SMTPDataError  # noqa: TID251
 from unittest.mock import MagicMock
+from uuid import UUID
 
 import pytest
 from azure.core.exceptions import HttpResponseError
@@ -14,10 +15,12 @@ from azure.core.polling import LROPoller
 from django.test import override_settings
 
 from adapters.mailer.azure import AzureMailer, _DeadlinePolling
-from adapters.mailer.base import MailerError
+from adapters.mailer.base import DeliveryReceipt, MailerError
 from adapters.mailer.factory import get_mailer
 from adapters.mailer.fake import FakeMailer, get_fake_mailer, reset_fake_mailer
 from adapters.mailer.smtp import SmtpMailer
+
+AZURE_MESSAGE_ID = UUID("bee08635-e8bc-495d-afda-81a8b5fb4923")
 
 
 @pytest.fixture
@@ -25,7 +28,10 @@ def azure_client(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     client = MagicMock()
     client.__enter__.return_value = client
     client.begin_send.return_value.done.return_value = True
-    client.begin_send.return_value.result.return_value = {"status": "Succeeded"}
+    client.begin_send.return_value.result.return_value = {
+        "status": "Succeeded",
+        "id": str(AZURE_MESSAGE_ID),
+    }
     constructor = MagicMock(return_value=client)
     monkeypatch.setattr(
         "adapters.mailer.azure.EmailClient.from_connection_string", constructor
@@ -55,10 +61,9 @@ def mailer_events(
     AZURE_EMAIL_SEND_TIMEOUT_SECONDS=3,
 )
 def test_azure_maps_multipart_and_waits_for_acceptance(azure_client: MagicMock) -> None:
-    assert (
-        AzureMailer().send(["recipient@example.test"], "Subject", "<p>Body</p>", "Body")
-        == 1
-    )
+    assert AzureMailer().send(
+        ["recipient@example.test"], "Subject", "<p>Body</p>", "Body"
+    ) == DeliveryReceipt(1, AZURE_MESSAGE_ID)
     payload = azure_client.begin_send.call_args.args[0]
     assert payload == {
         "senderAddress": "DoNotReply@verified.azurecomm.net",
@@ -75,6 +80,22 @@ def test_azure_maps_multipart_and_waits_for_acceptance(azure_client: MagicMock) 
         0 < azure_client.begin_send.return_value.wait.call_args.kwargs["timeout"] <= 3
     )
     azure_client.begin_send.return_value.result.assert_called_once_with(timeout=0)
+
+
+@pytest.mark.parametrize("message_id", [None, "private provider detail"])
+def test_azure_missing_id_does_not_retry_accepted_email(
+    azure_client, mailer_events, message_id
+):
+    azure_client.begin_send.return_value.result.return_value = {
+        "status": "Succeeded",
+        "id": message_id,
+    }
+    assert AzureMailer().send(
+        ["recipient@example.test"], "Subject", text="Body"
+    ) == DeliveryReceipt(1)
+    assert [record.getMessage() for record in mailer_events.records] == [
+        "azure_message_id_missing"
+    ]
 
 
 def test_azure_does_not_count_an_unfinished_operation(azure_client: MagicMock) -> None:
@@ -232,7 +253,9 @@ def test_smtp_network_errors_are_sanitized(monkeypatch: pytest.MonkeyPatch) -> N
 
 def test_fake_records_success_and_can_refuse_or_fail() -> None:
     mailer = FakeMailer()
-    assert mailer.send(["one@example.test"], "Subject", "<p>Body</p>", "Body") == 1
+    assert mailer.send(
+        ["one@example.test"], "Subject", "<p>Body</p>", "Body"
+    ) == DeliveryReceipt(1)
     assert mailer.sent == [
         {
             "to": ["one@example.test"],
@@ -242,7 +265,9 @@ def test_fake_records_success_and_can_refuse_or_fail() -> None:
         }
     ]
     mailer.result = 0
-    assert mailer.send(["one@example.test"], "Subject", text="Body") == 0
+    assert mailer.send(["one@example.test"], "Subject", text="Body") == DeliveryReceipt(
+        0
+    )
     mailer.error = MailerError("transport_unavailable")
     with pytest.raises(MailerError):
         mailer.send(["one@example.test"], "Subject", text="Body")

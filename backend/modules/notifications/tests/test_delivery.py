@@ -66,6 +66,38 @@ def test_delivery_uses_saved_language_and_records_acceptance_once(
     assert pending_log.sent_at == accepted_at
 
 
+# rule: BR-NOTIF-009
+def test_duplicate_provider_receipt_does_not_send_accepted_email_again(
+    pending_log: EmailLog, notification_events: pytest.LogCaptureFixture
+) -> None:
+    second_log = EmailLog.objects.create(
+        to_email="second@example.test", template_key="file_approved", language="en"
+    )
+    mailer = get_fake_mailer()
+    message_id = uuid4()
+    mailer.provider_message_id = message_id
+    send_email(DIRECT_CONTEXT, str(pending_log.pk), {}, DELAYS)
+    send_email(DIRECT_CONTEXT, str(second_log.pk), {}, DELAYS)
+    send_email(DIRECT_CONTEXT, str(second_log.pk), {}, DELAYS)
+
+    pending_log.refresh_from_db()
+    second_log.refresh_from_db()
+    assert pending_log.provider_message_id == message_id
+    assert second_log.status == EmailLog.Status.SENT
+    assert second_log.sent_at is not None
+    assert second_log.provider_message_id is None
+    assert second_log.attempts == 1
+    assert [message["to"] for message in mailer.sent] == [
+        [pending_log.to_email],
+        [second_log.to_email],
+    ]
+    assert [
+        record.getMessage()
+        for record in notification_events.records
+        if record.levelno == logging.WARNING
+    ] == ["azure_message_id_conflict"]
+
+
 # rule: BR-NOTIF-001
 def test_three_retries_end_in_failure_after_four_transport_attempts(
     pending_log: EmailLog,

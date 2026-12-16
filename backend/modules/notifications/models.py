@@ -37,6 +37,8 @@ class EmailLog(models.Model):
     attempts = models.PositiveSmallIntegerField(default=0)
     error = models.CharField(max_length=64, blank=True)
     sent_at = models.DateTimeField(null=True, blank=True)
+    provider_message_id = models.UUIDField(null=True, blank=True, unique=True)
+    bounced_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -48,6 +50,14 @@ class EmailLog(models.Model):
             ),
         ]
         constraints = [  # noqa: RUF012 - enforce metadata consistency.
+            models.CheckConstraint(
+                condition=models.Q(bounced_at__isnull=True)
+                | (
+                    models.Q(status="sent")
+                    & models.Q(provider_message_id__isnull=False)
+                ),
+                name="notifications_email_bounce_correlation",
+            ),
             models.CheckConstraint(
                 condition=models.Q(language__in=["fr", "en"]),
                 name="notifications_email_language",

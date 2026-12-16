@@ -62,6 +62,8 @@ ACCESS: dict[str, frozenset[str]] = {
     "staff-store-reactivate": frozenset({ADMIN}),
     "categories-list": EVERY_ROLE,
     "audit-search": frozenset({ADMIN}),
+    "failed-email-list": frozenset({ADMIN}),
+    "acs-event-grid": frozenset(),
     "staff-categories": frozenset({ADMIN}),
     "staff-category-detail": frozenset({ADMIN}),
     "store-listing-create": STORE_ROLES,
@@ -93,6 +95,11 @@ PUBLIC: dict[str, str] = {
     "separately in test_api.py; gen:api builds it with manage.py.",
     "swagger-ui": "Local documentation for the same schema. Production access "
     "is restricted and tested separately with FIX-04.",
+}
+
+# Endpoints that allow a machine identity and refuse every Iris role.
+MACHINE_ONLY = {
+    "acs-event-grid": "Azure Event Grid authenticates with an Entra bearer token.",
 }
 
 # Plain Django views under /api/, matched by path prefix, each with the reason.
@@ -261,10 +268,16 @@ def test_every_endpoint_has_an_access_entry() -> None:
     )
     assert not stale, f"ACCESS lists routes that no longer exist: {stale}"
     assert set(PUBLIC) <= set(ACCESS), "Every PUBLIC entry also needs an ACCESS entry."
-    assert all(ACCESS.values()), "An ACCESS entry must allow at least one role."
-    assert all(reason.strip() for reason in [*PUBLIC.values(), *NON_DRF.values()]), (
-        "Each PUBLIC and NON_DRF exception needs a written reason."
+    assert {name for name, roles in ACCESS.items() if not roles} == set(MACHINE_ONLY), (
+        "Only documented machine endpoints may allow no Iris roles."
     )
+    assert not set(MACHINE_ONLY) & set(PUBLIC), (
+        "Machine endpoints must require authentication."
+    )
+    assert all(
+        reason.strip()
+        for reason in [*PUBLIC.values(), *NON_DRF.values(), *MACHINE_ONLY.values()]
+    ), "Each PUBLIC, NON_DRF and MACHINE_ONLY exception needs a written reason."
     no_methods = sorted(e.name for e in DRF_ENDPOINTS if not e.methods)
     assert not no_methods, (
         f"No HTTP methods found for {no_methods}, so they would never be called."

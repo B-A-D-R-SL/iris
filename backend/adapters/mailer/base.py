@@ -2,7 +2,9 @@
 """Contract for email delivery adapters, separate from business modules."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Protocol
+from uuid import UUID
 
 
 class MailerError(Exception):
@@ -27,6 +29,12 @@ class MailerError(Exception):
         super().__init__(self.code)
 
 
+@dataclass(frozen=True)
+class DeliveryReceipt:
+    accepted: int
+    provider_message_id: UUID | None = None
+
+
 class Mailer(Protocol):
     def send(
         self,
@@ -34,4 +42,4 @@ class Mailer(Protocol):
         subject: str,
         html: str | None = None,
         text: str | None = None,
-    ) -> int: ...
+    ) -> DeliveryReceipt: ...
