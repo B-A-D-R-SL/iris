@@ -59,7 +59,9 @@ function CancelNotice({ outcome }: { outcome: CancelOutcome }) {
 /** Loading, failure, or the two sections with "show more". */
 function HistoryContent({ history }: { history: History }) {
   const { t } = useTranslation();
-  const cancel = useCancelReservation();
+  const pages = history.data?.pages ?? [];
+  const entries = pages.flatMap((page) => page.results);
+  const cancel = useCancelReservation(entries);
 
   if (history.isPending) return <LoadingState />;
   // Only a failed first load replaces the page; later failures keep what is shown.
@@ -67,12 +69,8 @@ function HistoryContent({ history }: { history: History }) {
   // Dates read from when the shown reservations were fetched. The query fetches
   // again when the page comes back into view, so "today" moves with the data.
   const now = new Date(history.dataUpdatedAt);
-  const { pages } = history.data;
-  const entries = pages.flatMap((page) => page.results);
   const upcoming = entries.filter((entry) => entry.upcoming);
   const past = entries.filter((entry) => !entry.upcoming);
-  // The dialog follows the latest answer: pickup may have started meanwhile.
-  const asked = entries.find((entry) => entry.id === cancel.request?.id) ?? cancel.request;
   // The API counts every upcoming reservation, not only the pages loaded here.
   const upcomingCount = pages[pages.length - 1].upcoming_count;
 
@@ -89,9 +87,9 @@ function HistoryContent({ history }: { history: History }) {
         />
       )}
       <LoadMore history={history} />
-      {asked && (
+      {cancel.request && (
         <CancelReservationDialog
-          entry={asked}
+          entry={cancel.request}
           pending={cancel.pending}
           failed={cancel.failed}
           onKeep={cancel.keep}

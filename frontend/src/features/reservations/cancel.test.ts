@@ -1,7 +1,14 @@
 // AI contribution: 50% or more AI-generated
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CancelFailed, cancelReservation, finalRefusalKey, isSignedOut } from "./cancel";
+import {
+  CancelFailed,
+  cancelReservation,
+  changedKey,
+  finalRefusalKey,
+  isSignedOut,
+} from "./cancel";
+import type { HistoryEntry } from "./history";
 
 const ID = "00000000-0000-4000-8000-000000000301";
 
@@ -52,6 +59,24 @@ describe("isSignedOut", () => {
     ["a lost connection", new TypeError("Failed to fetch"), false],
   ])("after %s", (_case, error, expected) => {
     expect(isSignedOut(error)).toBe(expected);
+  });
+});
+
+describe("changedKey", () => {
+  it.each([
+    ["picked_up", false, "reservation.cancel.alreadyPickedUp"],
+    ["cancelled", false, "reservation.cancel.alreadyCancelled"],
+    ["cancelled_by_store", false, "reservation.cancel.alreadyCancelled"],
+    ["no_show", false, "reservation.cancel.windowEnded"],
+    // Not closed yet, but its window has ended.
+    ["reserved", false, "reservation.cancel.windowEnded"],
+    ["reserved", true, null],
+  ] as const)("for %s, upcoming %s", (status, upcoming, key) => {
+    expect(changedKey({ status, upcoming } as HistoryEntry)).toBe(key);
+  });
+
+  it("says a reservation that is no longer listed was not found", () => {
+    expect(changedKey(undefined)).toBe("reservation.cancel.unknown");
   });
 });
 

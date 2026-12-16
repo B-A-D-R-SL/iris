@@ -144,6 +144,28 @@ describe("Cancel a reservation (US-43)", () => {
     expect(await screen.findByRole("dialog", { name: "Annuler maintenant?" })).toBeVisible();
   });
 
+  it.each([
+    [
+      "was picked up",
+      [entry({ status: "picked_up", upcoming: false, pickup_started: true, pickup_code: null })],
+      "Cette réservation a déjà été récupérée.",
+    ],
+    ["is no longer listed", [], "Cette réservation est introuvable."],
+  ])("stops asking and sends nothing when the reservation %s", async (_case, latest, message) => {
+    let opened = false;
+    const fetchMock = mockHistoryApi(() => historyPage(opened ? latest : [entry()]));
+    renderWithProviders(<App />, { route: "/reservations" });
+    const button = await screen.findByRole("button", { name: `${CANCEL} : ${BREAD}` });
+    opened = true;
+    await userEvent.click(button);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(message);
+    expect(alert.parentElement).toHaveFocus();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(cancelRequests(fetchMock)).toEqual([]);
+  });
+
   it("says it was late when pickup started while the dialog was open", async () => {
     mockServer(entry({ pickup_started: false }), true);
     const { dialog } = await askToCancel();

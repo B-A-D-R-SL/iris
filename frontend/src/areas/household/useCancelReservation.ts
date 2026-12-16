@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 
 import {
   cancelReservation,
+  changedKey,
   finalRefusalKey,
   isSignedOut,
 } from "../../features/reservations/cancel";
@@ -43,12 +44,28 @@ function useSendCancellation(client: QueryClient, finish: (result: CancelOutcome
   });
 }
 
+/** Once the reservation can no longer be cancelled, say why instead of asking. */
+function followChanges(
+  entries: HistoryEntry[],
+  request: HistoryEntry | null,
+  outcome: CancelOutcome | null,
+  pending: boolean,
+): { request: HistoryEntry | null; outcome: CancelOutcome | null } {
+  // While it is being sent, the server's answer decides.
+  if (!request || pending) return { request, outcome };
+  const latest = entries.find((entry) => entry.id === request.id);
+  const messageKey = changedKey(latest);
+  if (messageKey) return { request: null, outcome: { type: "refused", messageKey } };
+  return { request: latest ?? request, outcome };
+}
+
 /**
  * Cancelling from "Mes réservations" (US-43, Figma H3): ask, send, then show the
  * outcome on the page and read the reservations and listings again. An error
- * that a new try may fix stays in the dialog (`failed`).
+ * that a new try may fix stays in the dialog (`failed`). `entries` are the
+ * reservations now shown: if the one asked about changes, the dialog follows it.
  */
-export function useCancelReservation() {
+export function useCancelReservation(entries: HistoryEntry[]) {
   const client = useQueryClient();
   const trigger = useRef<HTMLElement | null>(null);
   const [request, setRequest] = useState<HistoryEntry | null>(null);
@@ -80,8 +97,7 @@ export function useCancelReservation() {
   };
 
   return {
-    request,
-    outcome,
+    ...followChanges(entries, request, outcome, mutation.isPending),
     pending: mutation.isPending,
     failed: mutation.isError,
     ask,

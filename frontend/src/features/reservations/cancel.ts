@@ -6,6 +6,7 @@
  */
 import { csrfToken } from "../../shared/api/csrf";
 import type { components } from "../../shared/api/generated";
+import type { HistoryEntry } from "./history";
 
 export type CancelledReservation = components["schemas"]["CancelledReservation"];
 
@@ -59,4 +60,21 @@ const FINAL_REFUSALS: Record<string, string> = {
 export function finalRefusalKey(error: unknown): string | null {
   if (!(error instanceof CancelFailed) || !Object.hasOwn(FINAL_REFUSALS, error.code)) return null;
   return FINAL_REFUSALS[error.code];
+}
+
+// Why the server no longer lists a reservation as upcoming, by its status.
+const CHANGES: Partial<Record<HistoryEntry["status"], string>> = {
+  picked_up: "reservation.cancel.alreadyPickedUp",
+  cancelled: "reservation.cancel.alreadyCancelled",
+  cancelled_by_store: "reservation.cancel.alreadyCancelled",
+};
+
+/**
+ * The message key when the reservations, read again, show that this one can no
+ * longer be cancelled (or no longer list it), or null while it is upcoming.
+ */
+export function changedKey(entry: HistoryEntry | undefined): string | null {
+  if (!entry) return "reservation.cancel.unknown";
+  if (entry.upcoming) return null;
+  return CHANGES[entry.status] ?? "reservation.cancel.windowEnded";
 }
