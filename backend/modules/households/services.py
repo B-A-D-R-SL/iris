@@ -55,6 +55,22 @@ CONSENT_TEXT_VERSION = "2026-11-v1"
 POSSIBLE_DUPLICATE = "POSSIBLE_DUPLICATE"
 
 
+def expire_approved_households(*, at: datetime) -> int:
+    """US-28: persist expired approvals without changing their retained history.
+
+    One conditional UPDATE makes retries harmless and rechecks status/expiry
+    after concurrent row writers finish. Reservation approval checks take the
+    same household row lock and continue to reject expiry between nightly runs.
+    """
+    if timezone.is_naive(at):
+        raise ValueError("at must be timezone-aware.")
+    return Household.objects.filter(
+        status=Household.Status.APPROVED,
+        expires_at__lte=at,
+        anonymized_at__isnull=True,
+    ).update(status=Household.Status.RENEWAL_NEEDED, updated_at=at)
+
+
 def _status_reason(reason: str) -> str:
     """Normalize a reason and enforce the active privacy and length rules."""
     value = " ".join(reason.split())

@@ -9,11 +9,25 @@ the ``file_validity.approved_months`` rule; callers pass it in.
 import calendar
 from datetime import UTC, datetime, time, timedelta
 from math import ceil
+from zoneinfo import ZoneInfo
 
 # Household.Status in models.py builds its choices from these.
 STATUS_APPROVED = "approved"
 STATUS_RENEWAL_NEEDED = "renewal_needed"
 STATUS_SUSPENDED = "suspended"
+
+
+def is_nightly_expiry_tick(scheduled_at: datetime) -> bool:
+    """Select 02:00 Montreal, or 03:00 when the spring clock skips 02:00.
+
+    Procrastinate 3.10 schedules in UTC. Compare instants after converting the
+    local 02:00 back to UTC, which also resolves the nonexistent spring hour.
+    """
+    if scheduled_at.tzinfo is None:
+        raise ValueError("scheduled_at must be timezone-aware.")
+    local = scheduled_at.astimezone(ZoneInfo("America/Montreal"))
+    due = local.replace(hour=2, minute=0, second=0, microsecond=0, fold=0)
+    return scheduled_at.astimezone(UTC) == due.astimezone(UTC)
 
 
 class InvalidApprovedMonths(ValueError):

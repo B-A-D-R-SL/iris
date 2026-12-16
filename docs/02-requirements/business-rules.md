@@ -270,6 +270,13 @@ exclude a file.
 | BR-HH-HOME-001 | Only an active beneficiary can see the status and expiry of their own linked, non-anonymized file. The signed-in session identifies the holder. The response contains only status, expiry, days left, the banner flag and refresh timing. |
 | BR-HH-HOME-002 | Days left are Montréal calendar days, never below zero. A current approval shows a renewal banner once days left is at or below the active `file_validity.renewal_banner_days` value (default 30). A file with no expiry has no countdown. A missing or invalid banner setting leaves the file summary visible and hides the banner. An approval that reaches its expiry displays `renewal_needed` without changing its stored status. When visible, Home refreshes at the next countdown day. For a current approval it refreshes sooner if the approval expires or a scheduled `file_validity` rule takes effect. |
 
+## Automatic household expiry (US-28)
+
+| Rule ID | Business rule |
+| --- | --- |
+| BR-HH-EXPIRY-001 | At 02:00 America/Montreal, mark non-anonymized approved files whose `expires_at` is at or before execution time as `renewal_needed`. On the spring clock change, run at 03:00 because 02:00 does not exist. Repeat runs are harmless. Files with no expiry and files in other statuses are unchanged. |
+| BR-HH-EXPIRY-002 | Expiry preserves reservations and history. Reservation guards refuse expired, renewal-needed and suspended files independently of the nightly worker (BR-RES-006); history remains available to its holder (BR-RES-011). |
+
 ## Household suspension (US-32)
 
 | Rule ID | Business rule |
@@ -505,7 +512,7 @@ start at BR-RES-006 because US-44 (#520) uses BR-RES-001 to BR-RES-005.
 
 | Rule ID | Business rule |
 | --- | --- |
-| BR-RES-006 | Only a household with status `approved` that has not expired can reserve. Expiry is checked against `expires_at`, so an expired file whose saved status is still `approved` is refused (there is no scheduled expiry job yet). Only the moment of reserving counts: the pickup window may fall after the file expires (team decision, 2026-12-15). Being blocked by strikes will be added with the strikes story. |
+| BR-RES-006 | Only a household with status `approved` that has not expired can reserve. Expiry is checked against `expires_at`, so an expired file whose saved status is still `approved` is refused (including between nightly expiry jobs). Only the moment of reserving counts: the pickup window may fall after the file expires (team decision, 2026-12-15). Being blocked by strikes will be added with the strikes story. |
 | BR-RES-007 | A household's reservations on one listing, counting only those still `reserved`, add up to at most the listing's `max_per_household`. Two reservations of 1 on a listing with a maximum of 2 are allowed; a third is not. |
 | BR-RES-008 | A household has fewer active (`reserved`) reservations than `reservations.max_active_per_household` (default 3, a setting) before it can reserve again. Picked-up, cancelled and no-show reservations do not count. The household's row is locked while reserving, so two phones at once cannot pass the limit together. |
 | BR-RES-009 | Units are taken with one conditional SQL update, only while the listing is published, its pickup has not ended and enough units are left, in the same transaction as the reservation insert. Simultaneous reservations never over-book. |
