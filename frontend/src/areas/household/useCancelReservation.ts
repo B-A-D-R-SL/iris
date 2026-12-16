@@ -7,7 +7,11 @@ import {
   finalRefusalKey,
   isSignedOut,
 } from "../../features/reservations/cancel";
-import type { HistoryEntry } from "../../features/reservations/history";
+import {
+  type HistoryEntry,
+  refreshHistory,
+  showCancelled,
+} from "../../features/reservations/history";
 import { CURRENT_USER_QUERY_KEY } from "../../shared/auth/currentUser";
 
 /** What the page says once the dialog has closed. */
@@ -16,9 +20,27 @@ export type CancelOutcome =
 
 /** The units are on offer again, so the listings changed too. */
 function readAgain(client: QueryClient) {
-  for (const queryKey of [["reservations", "mine"], ["listings"], ["listing"]]) {
+  refreshHistory(client);
+  for (const queryKey of [["listings"], ["listing"]]) {
     void client.invalidateQueries({ queryKey });
   }
+}
+
+/** Sends the cancellation; `finish` gets every answer another try cannot change. */
+function useSendCancellation(client: QueryClient, finish: (result: CancelOutcome) => void) {
+  return useMutation({
+    mutationFn: (entry: HistoryEntry) => cancelReservation(entry.id),
+    onSuccess: ({ late_cancel: late }, { id, title }) => {
+      showCancelled(client, id);
+      finish({ type: "cancelled", title, late });
+    },
+    onError: (error) => {
+      // Without a user, the route guard shows sign-in and then comes back here.
+      if (isSignedOut(error)) client.setQueryData(CURRENT_USER_QUERY_KEY, null);
+      const messageKey = finalRefusalKey(error);
+      if (messageKey) finish({ type: "refused", messageKey });
+    },
+  });
 }
 
 /**
@@ -38,16 +60,7 @@ export function useCancelReservation() {
     readAgain(client);
   };
 
-  const mutation = useMutation({
-    mutationFn: (entry: HistoryEntry) => cancelReservation(entry.id),
-    onSuccess: ({ late_cancel: late }, { title }) => finish({ type: "cancelled", title, late }),
-    onError: (error) => {
-      // Without a user, the route guard shows sign-in and then comes back here.
-      if (isSignedOut(error)) client.setQueryData(CURRENT_USER_QUERY_KEY, null);
-      const messageKey = finalRefusalKey(error);
-      if (messageKey) finish({ type: "refused", messageKey });
-    },
-  });
+  const mutation = useSendCancellation(client, finish);
 
   const ask = (entry: HistoryEntry, button: HTMLElement) => {
     trigger.current = button;
@@ -55,7 +68,7 @@ export function useCancelReservation() {
     setOutcome(null);
     setRequest(entry);
     // The server says whether pickup has started; this page may have been open a while.
-    void client.invalidateQueries({ queryKey: ["reservations", "mine"] });
+    refreshHistory(client);
   };
   const keep = () => {
     if (mutation.isPending) return; // too late to change one's mind

@@ -111,6 +111,28 @@ describe("Cancel a reservation (US-43)", () => {
     expect(cancelRequests(fetchMock)).toHaveLength(1);
   });
 
+  it("shows the reservation as cancelled even when reading the list again fails", async () => {
+    let cancelled = false;
+    const fetchMock = mockHistoryApi(
+      () => (cancelled ? new Response(null, { status: 503 }) : historyPage([entry()])),
+      (id) => {
+        cancelled = true;
+        return Response.json({ id, status: "cancelled", late_cancel: false });
+      },
+    );
+    const { dialog } = await askToCancel();
+    await press(dialog, CANCEL);
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Réservation annulée");
+    await waitFor(() => expect(historyRequests(fetchMock)).toHaveLength(3));
+    const bread = screen.getByRole("article", { name: BREAD });
+    expect(within(bread).getByText("Annulée")).toBeVisible();
+    // No code, no QR code and no cancel button.
+    expect(bread).not.toHaveTextContent("K7M2QX");
+    expect(within(bread).queryByRole("button")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Aucune réservation en cours" })).toBeVisible();
+  });
+
   it("asks the server again when opened, in case pickup started since the page loaded", async () => {
     let started = false;
     mockHistoryApi(() => historyPage([entry({ pickup_started: started })]));
