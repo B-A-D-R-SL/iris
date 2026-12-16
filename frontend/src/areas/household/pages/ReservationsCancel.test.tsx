@@ -183,13 +183,25 @@ describe("Cancel a reservation (US-43)", () => {
     await press(dialog, CANCEL);
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      "La réservation n'a pas pu être annulée.",
+      "La réservation n'a pas pu être annulée. Réessayez.",
     );
     fail = false;
     await press(dialog, CANCEL);
 
     expect(await screen.findByRole("status")).toHaveTextContent("Réservation annulée");
     expect(cancelRequests(fetchMock)).toHaveLength(2);
+  });
+
+  it("asks to sign in again when the session has ended", async () => {
+    mockHistoryApi(
+      () => historyPage([entry()]),
+      () => refuse("not_authenticated", 401),
+    );
+    const { dialog } = await askToCancel();
+    await press(dialog, CANCEL);
+
+    expect(await screen.findByRole("heading", { name: "Connexion" })).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("sends one request while waiting, and cannot be closed meanwhile", async () => {

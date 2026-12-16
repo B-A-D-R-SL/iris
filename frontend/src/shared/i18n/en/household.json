@@ -270,7 +270,7 @@
       "alreadyPickedUp": "This reservation was already picked up. It can no longer be cancelled.",
       "alreadyCancelled": "This reservation is already cancelled.",
       "windowEnded": "The pickup window has ended. This reservation can no longer be cancelled.",
-      "failed": "The reservation could not be cancelled. Check your Internet connection, then try again."
+      "failed": "The reservation could not be cancelled. Try again."
     },
     "confirm": {
       "cameraPreview": "Camera preview for the pickup QR code",

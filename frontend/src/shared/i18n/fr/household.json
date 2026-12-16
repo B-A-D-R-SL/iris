@@ -270,7 +270,7 @@
       "alreadyPickedUp": "Cette réservation a déjà été récupérée. Elle ne peut plus être annulée.",
       "alreadyCancelled": "Cette réservation est déjà annulée.",
       "windowEnded": "La plage de cueillette est terminée. Cette réservation ne peut plus être annulée.",
-      "failed": "La réservation n'a pas pu être annulée. Vérifiez votre connexion Internet, puis réessayez."
+      "failed": "La réservation n'a pas pu être annulée. Réessayez."
     },
     "confirm": {
       "cameraPreview": "Aperçu de la caméra pour le code QR de cueillette",

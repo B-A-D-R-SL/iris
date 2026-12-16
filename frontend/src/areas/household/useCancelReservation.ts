@@ -2,8 +2,9 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import { cancelReservation, finalRefusalKey } from "../../features/reservations/cancel";
+import { cancelReservation, finalRefusalKey, isSignedOut } from "../../features/reservations/cancel";
 import type { HistoryEntry } from "../../features/reservations/history";
+import { CURRENT_USER_QUERY_KEY } from "../../shared/auth/currentUser";
 
 /** What the page says once the dialog has closed. */
 export type CancelOutcome =
@@ -37,6 +38,8 @@ export function useCancelReservation() {
     mutationFn: (entry: HistoryEntry) => cancelReservation(entry.id),
     onSuccess: ({ late_cancel: late }, { title }) => finish({ type: "cancelled", title, late }),
     onError: (error) => {
+      // Without a user, the route guard shows sign-in and then comes back here.
+      if (isSignedOut(error)) client.setQueryData(CURRENT_USER_QUERY_KEY, null);
       const messageKey = finalRefusalKey(error);
       if (messageKey) finish({ type: "refused", messageKey });
     },

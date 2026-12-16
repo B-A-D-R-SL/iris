@@ -1,7 +1,7 @@
 // AI contribution: 50% or more AI-generated
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CancelFailed, cancelReservation, finalRefusalKey } from "./cancel";
+import { CancelFailed, cancelReservation, finalRefusalKey, isSignedOut } from "./cancel";
 
 const ID = "00000000-0000-4000-8000-000000000301";
 
@@ -42,6 +42,16 @@ describe("cancelReservation (US-43)", () => {
       status: 502,
       code: "request_refused",
     });
+  });
+});
+
+describe("isSignedOut", () => {
+  it.each([
+    ["a 401", new CancelFailed(401, "not_authenticated"), true],
+    ["a 403", new CancelFailed(403, "permission_denied"), false],
+    ["a lost connection", new TypeError("Failed to fetch"), false],
+  ])("after %s", (_case, error, expected) => {
+    expect(isSignedOut(error)).toBe(expected);
   });
 });
 

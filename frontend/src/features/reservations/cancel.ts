@@ -39,6 +39,11 @@ export async function cancelReservation(reservationId: string): Promise<Cancelle
   throw new CancelFailed(response.status, code);
 }
 
+/** The session ended: only signing in again helps, not another try. */
+export function isSignedOut(error: unknown): boolean {
+  return error instanceof CancelFailed && error.status === 401;
+}
+
 // Trying again cannot change these answers.
 const FINAL_REFUSALS: Record<string, string> = {
   unknown_reservation: "reservation.cancel.unknown",
