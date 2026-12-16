@@ -37,9 +37,11 @@ function useSendCancellation(client: QueryClient, finish: (result: CancelOutcome
     },
     onError: (error) => {
       // Without a user, the route guard shows sign-in and then comes back here.
-      if (isSignedOut(error)) client.setQueryData(CURRENT_USER_QUERY_KEY, null);
+      if (isSignedOut(error)) return void client.setQueryData(CURRENT_USER_QUERY_KEY, null);
       const messageKey = finalRefusalKey(error);
       if (messageKey) finish({ type: "refused", messageKey });
+      // It may have been cancelled without a clear answer: the list will tell.
+      else refreshHistory(client);
     },
   });
 }

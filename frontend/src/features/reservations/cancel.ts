@@ -23,6 +23,13 @@ export class CancelFailed extends Error {
   }
 }
 
+/** Whether the answer confirms that this reservation is cancelled. */
+function confirms(value: unknown, reservationId: string): value is CancelledReservation {
+  if (typeof value !== "object" || value === null) return false;
+  const { id, status, late_cancel: late } = value as Record<string, unknown>;
+  return id === reservationId && status === "cancelled" && typeof late === "boolean";
+}
+
 /** Cancels one of the signed-in household's reservations. */
 export async function cancelReservation(reservationId: string): Promise<CancelledReservation> {
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -33,9 +40,13 @@ export async function cancelReservation(reservationId: string): Promise<Cancelle
     headers,
     credentials: "same-origin",
   });
-  if (response.ok) return (await response.json()) as CancelledReservation;
+  const answer: unknown = await response.json().catch(() => null);
+  if (response.ok) {
+    if (confirms(answer, reservationId)) return answer;
+    throw new CancelFailed(response.status, "unexpected_response");
+  }
 
-  const error = (await response.json().catch(() => null)) as { code?: unknown } | null;
+  const error = answer as { code?: unknown } | null;
   const code = typeof error?.code === "string" ? error.code : "request_refused";
   throw new CancelFailed(response.status, code);
 }

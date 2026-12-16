@@ -236,6 +236,23 @@ describe("Cancel a reservation (US-43)", () => {
     expect(cancelRequests(fetchMock)).toHaveLength(2);
   });
 
+  it("checks the list instead of claiming success after an unclear answer", async () => {
+    let current = entry();
+    mockHistoryApi(
+      () => historyPage([current]),
+      () => {
+        current = entry({ status: "cancelled", upcoming: false, pickup_code: null });
+        return Response.json({});
+      },
+    );
+    const { dialog } = await askToCancel();
+    await press(dialog, CANCEL);
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("alert")).toHaveTextContent("Cette réservation est déjà annulée.");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("asks to sign in again when the session has ended", async () => {
     mockHistoryApi(
       () => historyPage([entry()]),

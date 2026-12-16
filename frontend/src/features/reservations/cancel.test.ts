@@ -35,6 +35,20 @@ describe("cancelReservation (US-43)", () => {
     expect(init).toMatchObject({ method: "POST", headers: { "X-CSRFToken": "token-123" } });
   });
 
+  it.each([
+    ["is empty", {}],
+    ["is not an object", null],
+    ["is about another reservation", { id: "other", status: "cancelled", late_cancel: false }],
+    ["has another status", { id: ID, status: "reserved", late_cancel: false }],
+    ["does not say whether it was late", { id: ID, status: "cancelled" }],
+  ])("does not claim success when a 200 %s", async (_case, answer) => {
+    mockFetch(Response.json(answer));
+    await expect(cancelReservation(ID)).rejects.toMatchObject({
+      status: 200,
+      code: "unexpected_response",
+    });
+  });
+
   it("reports the server's refusal code", async () => {
     mockFetch(Response.json({ code: "window_ended", message: "…", fields: {} }, { status: 409 }));
     await expect(cancelReservation(ID)).rejects.toMatchObject({
