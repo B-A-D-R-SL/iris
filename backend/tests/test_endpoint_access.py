@@ -75,6 +75,8 @@ ACCESS: dict[str, frozenset[str]] = {
     "store-pickup-confirm": STORE_ROLES,
     "listings-browse": frozenset({BENEFICIARY}),
     "reservations-create": frozenset({BENEFICIARY}),
+    # US-43: only a reservation of the household the beneficiary holds.
+    "reservations-cancel": frozenset({BENEFICIARY}),
     # US-48: the pickup history of the household the beneficiary holds.
     "reservations-mine": frozenset({BENEFICIARY}),
     "partner-application-create": EVERY_ROLE,

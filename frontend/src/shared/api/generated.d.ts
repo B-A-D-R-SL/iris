@@ -59,6 +59,13 @@ export interface paths {
      */
     post: operations["reservations_create"];
   };
+  "/api/reservations/{id}/cancel/": {
+    /**
+     * Cancel a reservation of the signed-in household
+     * @description Cancel, or answer why the reservation cannot be cancelled.
+     */
+    post: operations["reservations_cancel"];
+  };
   "/api/reservations/me/": {
     /**
      * The signed-in household's reservations and pickup history
@@ -379,6 +386,14 @@ export interface components {
       | "farm_producer"
       | "community_organization"
       | "other";
+    /** @description The reservation after cancelling; its pickup code is no longer usable. */
+    CancelledReservation: {
+      /** Format: uuid */
+      id: string;
+      /** @description True when it was cancelled during the pickup window. No strike. */
+      late_cancel: boolean;
+      status: components["schemas"]["ReservationStatusEnum"];
+    };
     /** @description Expose public category fields without internal database IDs. */
     Category: {
       code: string;
@@ -1750,6 +1765,44 @@ export interface operations {
         };
       };
       503: {
+        content: {
+          "application/json": components["schemas"]["BrowseError"];
+        };
+      };
+    };
+  };
+  /**
+   * Cancel a reservation of the signed-in household
+   * @description Cancel, or answer why the reservation cannot be cancelled.
+   */
+  reservations_cancel: {
+    parameters: {
+      path: {
+        id: string;
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": components["schemas"]["CancelledReservation"];
+        };
+      };
+      401: {
+        content: {
+          "application/json": components["schemas"]["BrowseError"];
+        };
+      };
+      403: {
+        content: {
+          "application/json": components["schemas"]["BrowseError"];
+        };
+      };
+      404: {
+        content: {
+          "application/json": components["schemas"]["BrowseError"];
+        };
+      };
+      409: {
         content: {
           "application/json": components["schemas"]["BrowseError"];
         };
