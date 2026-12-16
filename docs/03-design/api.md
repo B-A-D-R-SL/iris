@@ -515,6 +515,15 @@ skips a row, while `upcoming` and `pickup_code` still follow the current time.
 A later `as_of` than now counts as now; one that is not a date and time gets
 400 `validation_error`.
 
+US-43 adds cancelling. `POST /api/reservations/{id}/cancel/` has no body. It
+cancels a reservation of the household the signed-in beneficiary holds,
+whatever its file status, gives its units back and answers 200 with
+`{id, status, late_cancel}`; `late_cancel` is true once the pickup window has
+started. Errors use `{code, message, fields}`: 401 signed out; 403 other roles;
+404 `unknown_reservation` (also for another household's reservation); 409
+`already_picked_up`, `already_cancelled` (by the household or the store) or
+`window_ended` (also for a no-show). Rules BR-RES-015 and BR-RES-016.
+
 | Method   | Path                                       | Who                  | Purpose                                          | Status  |
 | -------- | ------------------------------------------ | -------------------- | ------------------------------------------------ | ------- |
 | GET      | `/api/listings/?category=&store=&today=`   | Approved beneficiary | Visible listings; no Release 1 tier timing        | Implemented (US-36); tier timing future/non-R1 (US-51) |
@@ -525,7 +534,7 @@ A later `as_of` than now counts as now; one that is not a date and time gets
 | POST     | `/api/store/listings/{id}/cancel/`         | Store staff          | Cancel; reservations cancelled without strikes   | Planned — future/non-R1 |
 | POST     | `/api/reservations/`                       | Approved beneficiary | `{listing_id, quantity}` → reservation with code | Implemented (US-41) |
 | GET      | `/api/reservations/me/?status=`            | Beneficiary          | My reservations and history                      | Implemented (US-48) |
-| POST     | `/api/reservations/{id}/cancel/`           | Beneficiary          | Cancel                                           | Planned — future/non-R1 |
+| POST     | `/api/reservations/{id}/cancel/`           | Beneficiary          | Cancel; units return, late during the window     | Implemented (US-43) |
 | GET      | `/api/store/pickups/?date=`                | Store staff          | Today's expected pickups                         | Planned — future/non-R1 |
 | POST     | `/api/store/pickups/lookup/`               | Store staff          | `{code}` → who and what                          | Implemented (US-44); `{qr}` future/non-R1 (US-42) |
 | POST     | `/api/store/pickups/{id}/confirm/`         | Store staff          | Mark picked up                                   | Implemented (US-44) |

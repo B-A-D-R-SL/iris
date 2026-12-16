@@ -401,7 +401,7 @@ The household half of this sequence is implemented and tested at API level. A
 walk-in household can use it once its account is linked to its file, by
 accepting the set-password invitation or by staff at the counter (US-93,
 [#704](https://github.com/B-A-D-R-SL/iris/issues/704), sequence 6b); the seed
-creates no linked account. There is no "my reservations" view and no household cancellation yet.
+creates no linked account. The household sees its reservations (US-48) and can cancel them (US-43) on `/reservations`.
 
 The Listings module owns the stock UPDATE.
 Reservations owns the reservation INSERT.
@@ -559,6 +559,7 @@ stateDiagram-v2
     state "no_show (deferred)" as no_show
     [*] --> reserved: Atomic stock allocation and reservation commit
     reserved --> picked_up: Assigned store confirms inside inclusive pickup window
+    reserved --> cancelled: Household cancels before the window ends, releases units
     reserved --> cancelled: Admin suspends household, releases units
     reserved --> cancelled_by_store: Admin deactivates store, cancels open listing
 
@@ -568,7 +569,8 @@ stateDiagram-v2
 
     note right of cancelled
         late_cancel is a flag, not a state.
-        Household self-cancellation is deferred.
+        It is true only when the household cancels
+        during the pickup window (US-43).
     end note
 
     note right of no_show
@@ -598,7 +600,7 @@ This table distinguishes decisions resolved in code from work still deferred.
 | Pickup lookup | Implemented: per-listing uniqueness, five insert attempts on code collision, assigned-store lookup and ambiguity refusal. Text code confirmation and browser QR scanning exist; household QR generation does not. |
 | Household flags and reasons | `status_reason` is implemented. Duplicate submission and evidence review leave the file in `review_required`; the review queue/resolution is deferred. |
 | Lifecycle timing | Approval uses calendar months from `file_validity.approved_months` (12 by default). US-44 accepts the inclusive pickup window only. US-45's later 24-hour correction is not implemented. |
-| Cancellation/no-show stock | Suspension releases units and cancels reserved claims. Store deactivation cancels eligible listings and claims without releasing counters. No-show, late correction and household cancellation remain later stories. |
+| Cancellation/no-show stock | Suspension releases units and cancels reserved claims. Household cancellation (US-43) releases its units and locks the listing before the reservation, like the other two. Store deactivation cancels eligible listings and claims without releasing counters. Late correction remains a later story. |
 | Worker deployment | Implemented in `backend/iris/release.py`: one release container couples Gunicorn and Procrastinate, stops both if either exits, and forwards shutdown to both process groups. Staging targets one App Service instance. Live Azure startup/shutdown and queue/email verification remain pending; `/api/ready/` checks process existence, not queue progress. |
 | Dependency contracts | Reconciled with current import-linter permissions, including Eligibility → Households queries and the suspension/deactivation coordination calls. Domain purity and public cross-module interfaces remain enforced. |
 

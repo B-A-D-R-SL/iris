@@ -49,6 +49,7 @@ server allows it; "–" means it refuses it.
 | See my file status and expiry | `GET /api/households/me/` (`IsActiveBeneficiary`; the household the account holds) | – | – | – | – | Yes | – | `/home`: `RequireRole` household (B) |
 | Browse listings | `GET /api/listings/` (`IsBeneficiary` + linked approved, unexpired household) | – | – | – | – | Yes | – | `/listings`, `/listings/:id`: `RequireRole` household (B) |
 | Reserve | `POST /api/reservations/` (`IsBeneficiary` + linked approved, unexpired household) | – | – | – | – | Yes | – | from `/listings/:id` |
+| Cancel my reservation | `POST /api/reservations/{id}/cancel/` (`IsBeneficiary`; only a reservation of the household the account holds, any file status) | – | – | – | – | Yes | – | from `/reservations` (US-43) |
 | See my reservations and pickup history | `GET /api/reservations/me/` (`IsBeneficiary`; the household the account holds, any file status) | – | – | – | – | Yes | – | `/reservations`: `RequireRole` household (B) |
 | Read the API schema and docs | `/api/schema/`, `/api/docs/` (`IsActiveAdmin` in `backend/iris/api.py`, deployed settings only) | Yes | – | – | – | – | – | none |
 
@@ -500,7 +501,7 @@ start at BR-RES-006 because US-44 (#520) uses BR-RES-001 to BR-RES-005.
 
 | Rule ID | Business rule |
 | --- | --- |
-| BR-RES-006 | Only a household with status `approved` that has not expired can reserve. Expiry is checked against `expires_at`, so an expired file whose saved status is still `approved` is refused (there is no scheduled expiry job yet). Being blocked by strikes will be added with the strikes story. |
+| BR-RES-006 | Only a household with status `approved` that has not expired can reserve. Expiry is checked against `expires_at`, so an expired file whose saved status is still `approved` is refused (there is no scheduled expiry job yet). Only the moment of reserving counts: the pickup window may fall after the file expires (team decision, 2026-12-15). Being blocked by strikes will be added with the strikes story. |
 | BR-RES-007 | A household's reservations on one listing, counting only those still `reserved`, add up to at most the listing's `max_per_household`. Two reservations of 1 on a listing with a maximum of 2 are allowed; a third is not. |
 | BR-RES-008 | A household has fewer active (`reserved`) reservations than `reservations.max_active_per_household` (default 3, a setting) before it can reserve again. Picked-up, cancelled and no-show reservations do not count. The household's row is locked while reserving, so two phones at once cannot pass the limit together. |
 | BR-RES-009 | Units are taken with one conditional SQL update, only while the listing is published, its pickup has not ended and enough units are left, in the same transaction as the reservation insert. Simultaneous reservations never over-book. |
@@ -538,3 +539,16 @@ The following rule IDs are introduced for review with US-42 (#518).
 BR-RES-013 is built in `frontend/src/features/reservations/qr.ts`, BR-RES-014 in
 `backend/modules/reservations/domain/confirmation.py`, the notifications
 `reservation_confirmed` templates and `domain/pickup_details.py`.
+
+## Cancelling a reservation (US-43)
+
+The following rule IDs are introduced for review with US-43 (#519).
+
+| Rule ID | Business rule |
+| --- | --- |
+| BR-RES-015 | A household can cancel its own reservation while it is `reserved` and its pickup window has not ended (the end included, as in BR-RES-002). A reservation that is picked up, already cancelled, a no-show or past its window is refused and nothing changes. Another household's reservation is answered as unknown. The file's status does not matter: an expired household can still cancel, because that only gives goods back. |
+| BR-RES-016 | Cancelling returns every unit to the listing at once, so another household can reserve them. Before the window starts it is an ordinary cancellation; from the start of the window it is marked `late_cancel`. Neither gives a strike. The status and the units change in one transaction, so simultaneous cancellations return the units once, and a reservation is never both cancelled and picked up. No email is sent. |
+
+BR-RES-015 and BR-RES-016 are decided in
+`backend/modules/reservations/domain/cancellation.py` and applied in
+`cancellation_services.py`.

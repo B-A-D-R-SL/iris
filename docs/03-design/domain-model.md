@@ -176,6 +176,8 @@ Walk-in household account linking is implemented by US-93 (#704).
 - Stock allocation and reservation creation are atomic.
 - Household eligibility and configured reservation limits are checked.
 - Pickup confirmation records who confirmed collection and when.
+- A household can cancel its own reserved claim until the pickup window ends,
+  which releases its stock; during the window it is marked late (US-43).
 - Household suspension cancels reserved claims and releases their stock. Store
   deactivation cancels open listings and their reserved claims without releasing
   counters; reactivation restores neither. No-show processing and late correction

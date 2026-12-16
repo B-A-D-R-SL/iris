@@ -115,7 +115,7 @@ deployment status: an implemented endpoint is not proof that staging is live.
 | Registration and notices | Staff creates/edits walk-in drafts, uploads adult notices or records non-filing reasons, submits and requests a decision | Beneficiary online application/upload, AI-read-value confirmation, automatic online approval and renewal APIs |
 | Eligibility and review | Staff-requested eligibility decision; a flagged file can remain `review_required` | Review-case queue/decision API, priority scores, tiers, overrides and strikes |
 | Rules | Versioned rules, seed/publish services and audited rule history | Staff rule-management/preview HTTP endpoints |
-| Listings and reservations | Posting, staff safety checks, approved-household browse/reserve and store pickup confirmation | Listing-detail HTTP endpoint, listing editing/self-service, household cancellation, late confirmation and strike/tier behavior |
+| Listings and reservations | Posting, staff safety checks, approved-household browse/reserve and store pickup confirmation | Listing-detail HTTP endpoint, listing editing/self-service, late confirmation and strike/tier behavior |
 | Staff insight | Audit search and email delivery services | Reporting/export and failed-email administration APIs |
 | Privacy and stretch modules | Baseline access/privacy controls still apply | Privacy-rights APIs, needs, resource assistant and furniture APIs |
 
