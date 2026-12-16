@@ -10,6 +10,11 @@ account. The record also preserves staff verification and creation timestamps.
 
 ## Public interfaces
 
+- `services.expire_approved_households(at=...) -> int` (US-28): marks approved,
+  non-anonymized files with `expires_at <= at` as `renewal_needed`. One conditional
+  database update rechecks concurrent edits and leaves reservations, expiry dates,
+  and retained history intact. Missing expiry dates are not changed and still
+  cannot reserve.
 - `services.create_walk_in(data, staff_user) -> Household`
 - `services.update_draft(household_id, data, staff_user) -> Household`
 - `approval_services.approve_walk_in(household, staff) -> Household`: checks current
@@ -394,3 +399,29 @@ not retain it. This decision is recorded in the US-57 PR #697 review follow-up.
 Known-template email validation/configuration failures become failed delivery
 records and do not undo a valid suspension/reactivation. The household's own
 reason, privacy and authorization checks still refuse invalid business actions.
+
+## Nightly file expiry (US-28)
+
+The shared Procrastinate worker discovers `tasks.expire_approved_files` and runs
+it at **02:00 America/Montreal**. The locked Procrastinate 3.10 version evaluates
+cron in UTC, so `0 6,7 * * *` supplies both possible UTC hours and a domain check
+selects the local nightly tick. On the spring-forward day, when 02:00 does not
+exist, expiry runs at 03:00. The autumn change still produces one selected tick.
+
+The task uses execution time as its cutoff, so delayed jobs include files that
+expired while waiting. The conditional update is idempotent and the worker
+retries failures up to three times. A running worker is required; if it misses
+both scheduling and the scheduler's ten-minute startup catch-up window, the
+next nightly run catches the backlog. Reservation guards check `expires_at`
+on every request, including while the worker is unavailable.
+
+Expiry only changes household status and `updated_at`. It does not cancel
+existing reservations or remove history; approval at reservation time is the
+rule. Home already displays renewal-needed files in French and English.
+
+Validation lives in `tests/test_nightly_expiry.py` (UTC scheduling, daylight
+saving, boundaries, excluded states, repeat runs, and concurrent edits) and
+`../reservations/tests/test_household_expiry_api.py` (real worker execution and
+retry, reservation refusal, home status, and retained history in both languages).
+Existing `test_reserve_api.py`, `test_history_api.py`, and
+`tests/home/test_api.py` cover the endpoint role matrix. No endpoint is added.
