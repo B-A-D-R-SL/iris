@@ -17,6 +17,10 @@ import pytest
 from django.db import connection, transaction
 
 from modules.accounts.tests.factories import UserFactory
+from modules.households.tests.linking.helpers import (
+    backend_pid,
+    until_blocked_by_this_connection,
+)
 from modules.listings.services import cancel_all_for_store
 from modules.reservations.cancellation_services import cancel_reservation
 from modules.reservations.domain.cancellation import CancellationRefused
@@ -32,7 +36,6 @@ from modules.reservations.tests.factories import (
 pytestmark = pytest.mark.django_db(transaction=True)
 
 NOW = datetime(2026, 12, 15, 21, 30, tzinfo=UTC)
-POLL = threading.Event()  # never set: its wait() is the pause between checks
 
 
 @pytest.fixture
@@ -75,16 +78,6 @@ def _run_together(calls: list[Callable[[], str]]) -> list[str]:
     with ThreadPoolExecutor(len(calls)) as pool:
         futures = [pool.submit(run, call) for call in calls]
         return [future.result(30) for future in futures]
-
-
-def _wait_until_another_session_waits_for_a_lock() -> None:
-    for _ in range(500):  # at most about 10 seconds
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT 1 FROM pg_locks WHERE NOT granted LIMIT 1")
-            if cursor.fetchone():
-                return
-        POLL.wait(0.02)
-    raise AssertionError("The cancellation never waited for a lock.")
 
 
 # rule: BR-RES-016 a double tap gives the units back once.
@@ -130,16 +123,18 @@ def test_cancelling_during_a_store_deactivation_does_not_deadlock(
     reservation: Reservation,
 ) -> None:
     listing_locked = threading.Event()
+    cancelling: list[int] = []
 
     def deactivate() -> str:
         with transaction.atomic():
             ids = cancel_all_for_store(reservation.listing.store_id, now=NOW)
             listing_locked.set()
-            _wait_until_another_session_waits_for_a_lock()
+            until_blocked_by_this_connection(cancelling)
             return str(cancel_for_cancelled_listings(ids, store_name="Demo"))
 
     def cancel() -> str:
         assert listing_locked.wait(10)
+        cancelling.append(backend_pid())
         return _cancel(reservation)
 
     outcomes: list[Any] = _run_together([deactivate, cancel])
